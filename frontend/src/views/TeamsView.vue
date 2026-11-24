@@ -15,12 +15,13 @@
  * defaults and agent prompts live in `.voxarium_studio/config.yaml` (§10.2, §10.3).
  */
 import { UserPlus, Users } from 'lucide-vue-next'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import EmptyState from '@/components/ui/EmptyState.vue'
 import MemberEditor from '@/components/teams/MemberEditor.vue'
 import OrgChart from '@/components/teams/OrgChart.vue'
 import TeamSettings from '@/components/teams/TeamSettings.vue'
+import { AiAccessError, loadAiAssignments, type AiAssignment } from '@/api/ai-access'
 import type { MemberKind } from '@/api/types'
 import { t } from '@/i18n'
 import { useSkillsStore } from '@/stores/skills'
@@ -31,8 +32,31 @@ const skills = useSkillsStore()
 
 const memberFormOpen = ref(false)
 const newMember = ref({ name: '', roleTitle: '', kind: 'agent' as MemberKind, managerId: '' })
+const localAgents = computed(() => teams.members.filter(member => member.kind === 'agent'))
+const assignments = shallowRef<AiAssignment[]>([])
+const directory = ref<'loading' | 'ready' | 'unavailable' | 'notBound'>('loading')
+let disposed = false
+
+function remoteLabel(row: AiAssignment) {
+  const label = t('aiAccess.assignment.member', { name: row.memberName, source: row.source, team: row.teamName })
+  const duplicate = assignments.value.some(other => other !== row && other.memberName === row.memberName
+    && other.teamName === row.teamName && other.source === row.source)
+  return duplicate ? `${label} · ${row.target.executor_registration_id}/${row.teamId}/${row.memberId}/${row.grantId}` : label
+}
+
+async function loadAssignments() {
+  assignments.value = []
+  directory.value = 'loading'
+  try {
+    const rows = await loadAiAssignments()
+    if (!disposed) { assignments.value = rows; directory.value = 'ready' }
+  } catch (cause) {
+    if (!disposed) directory.value = cause instanceof AiAccessError && cause.code === 'not_bound' ? 'notBound' : 'unavailable'
+  }
+}
 
 onMounted(async () => {
+  void loadAssignments()
   teams.subscribe()
   // Beside the roster, not after it: the cards name each agent's skills either way, and the
   // folder only decides which of those names are marked as gone from it (§10.10).
@@ -41,6 +65,7 @@ onMounted(async () => {
   await teams.load()
   void teams.loadOptions()
 })
+onUnmounted(() => { disposed = true })
 
 function openMemberForm() {
   newMember.value = {
@@ -88,6 +113,31 @@ async function addMember() {
           {{ t('teams.page.addMember') }}
         </button>
       </header>
+
+      <!-- A remote executor is an authorized destination, not a member of the local org. -->
+      <details class="shrink-0 border-b border-line px-pane py-2" open>
+        <summary class="cursor-pointer text-small font-medium">{{ t('aiAccess.assignment.teamExecutors') }}</summary>
+        <div class="mt-2 max-h-36 space-y-1 overflow-y-auto text-small">
+          <ul class="flex flex-wrap gap-1.5">
+            <li v-for="member in localAgents" :key="member.id" class="rounded-pill border border-line px-2 py-0.5">
+              <bdi>{{ t('aiAccess.assignment.localMember', { name: member.name }) }}</bdi>
+            </li>
+            <li v-for="row in assignments" :key="row.key" class="rounded-pill border border-line px-2 py-0.5"
+              :title="`${row.target.executor_registration_id}/${row.teamId}/${row.memberId}/${row.grantId}`">
+              <bdi>{{ remoteLabel(row) }}</bdi>
+              <span v-if="!row.executorEpoch" class="text-faint"> · {{ t('aiAccess.requester.offline') }}</span>
+            </li>
+          </ul>
+          <div class="flex flex-wrap items-center gap-2">
+            <p v-if="directory === 'loading'" role="status" class="text-faint">{{ t('aiAccess.assignment.loading') }}</p>
+            <p v-else-if="directory === 'unavailable'" role="status" class="text-faint">{{ t('aiAccess.assignment.unavailable') }}</p>
+            <p v-else-if="directory === 'ready' && !assignments.length" role="status" class="text-faint">{{ t('aiAccess.assignment.noGrant') }}</p>
+            <button v-if="directory !== 'loading' && directory !== 'notBound'" type="button" class="vxs-btn" @click="loadAssignments">
+              {{ t('aiAccess.assignment.refresh') }}
+            </button>
+          </div>
+        </div>
+      </details>
 
       <p v-if="teams.error" class="shrink-0 bg-danger-soft px-pane py-1 text-danger">
         {{ teams.error }}

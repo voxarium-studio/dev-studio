@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -84,6 +85,42 @@ async def test_remote_metadata_registration_do_not_activate_or_write(remote_http
     # No global duplicate, nor accidental /sync/remote nesting.
     assert (await http.get("/api/remote")).status_code == 404
     assert (await http.get(p(a, "sync/remote"))).status_code == 404
+
+
+async def test_activated_browser_exclusive_create_is_fenced_and_never_replaces(remote_http, monkeypatch):
+    _, http, a, _, ca, _ = remote_http
+    ca.docs.transitions.activate()
+    path = p(a, "docs/new.md")
+    headers = {"Origin": "http://127.0.0.1"}
+    binding = fence(ca)
+    payload = {**binding, "exclusive": True, "content": "# New\n\n"}
+    rejected = await http.put(path, json={**payload, "backend_epoch": "previous"}, headers=headers)
+    error(rejected, "stale_backend_epoch")
+    rejected = await http.put(path, json={**payload, "expected_binding_generation": -1}, headers=headers)
+    error(rejected, "stale_binding_generation")
+    error(await http.put(path, json={**payload, "exclusive": False}, headers=headers), "unknown_editor")
+    error(await http.put(path, json={**payload, "version": 0}, headers=headers), "unknown_editor")
+    assert not ca.docs.resolve("new.md").exists()
+    created = await http.put(path, json=payload, headers=headers)
+    assert created.status_code == 200, created.text
+    assert created.json()["content"] == payload["content"]
+    duplicate = await http.put(path, json={**payload, "content": "# Overwrite"}, headers=headers)
+    assert duplicate.status_code == 409
+    assert ca.docs.resolve("new.md").read_bytes() == payload["content"].encode()
+
+    # Simulate an external writer winning after the existence check.
+    link = os.link
+    raced_bytes = b"# Another editor\n\nExact bytes.\n"
+    def race(source, target):
+        assert Path(target).name == "raced.md"
+        Path(target).write_bytes(raced_bytes)
+        link(source, target)
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "link", race)
+        raced = await http.put(p(a, "docs/raced.md"), json=payload, headers=headers)
+    assert raced.status_code == 409, raced.text
+    assert ca.docs.resolve("raced.md").read_bytes() == raced_bytes
+    assert not list(ca.docs.resolve("raced.md").parent.glob(".vox-doc-*.tmp"))
 
 
 @pytest.mark.parametrize("legacy", [False, True])

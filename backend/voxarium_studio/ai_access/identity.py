@@ -333,6 +333,17 @@ class ExportConsent(Strict):
     binding_fingerprint: Sha256
 
 
+class OwnerHosting(Strict):
+    """§16.12: opt-in for this binding; only individually ACKed device grants confer access."""
+
+    enabled: bool
+    policies: dict[protocol.LocalId, Sha256] = Field(max_length=64)
+    # VS-222 is a distinct audience. A persisted VS-221 ON only covers new work.
+    task_threads: bool = False
+    # VS-230: old explicit Android opt-ins must not add Studio devices on restore.
+    pc_peers: bool = False
+
+
 class ExportRecord(Strict):
     """Private mapping exact canonical root → registration + catalog identity (§3).
 
@@ -358,6 +369,7 @@ class ExportRecord(Strict):
     display_name: Title
     policy_digest: Sha256
     consent: ExportConsent | None = None  # Legacy rows do not imply AI consent from a selected binding.
+    owner_hosting: OwnerHosting | None = None
     enabled: bool = False
     deleted: bool = False
     export_revision: Revision
@@ -394,9 +406,18 @@ class GrantRecord(Strict):
     mirror: MirrorState = MirrorState.PENDING
     mirror_hash: Sha256
     acked_revision: int = Field(default=0, ge=0)
+    owner_member_id: protocol.LocalId | None = None
+    # VS-223: private, per-pair opt-in. The immutable grant itself pins the
+    # authorized session, member and execution policy. Never mirrored.
+    owner_producer: bool = False
 
     @model_validator(mode="after")
     def _consistent(self) -> GrantRecord:
+        producer = self.grant.resource_scope is protocol.ResourceScope.OWNER_PRODUCER_THREAD
+        if producer != self.owner_producer or (producer and (
+            self.owner_member_id is not None or (self.active is not None and self.active != self.grant)
+        )):
+            raise ValueError("invalid_owner_producer_grant_record")
         if self.active is not None and (
             self.active.grant_id != self.grant.grant_id
             or self.active.revision > self.grant.revision
@@ -886,7 +907,7 @@ def create_export(
     *, root: str | Path, registration_id: str, persistent_id: str, storage_epoch: str,
     identity_revision: int, display_name: str, policy_digest: str,
     export_id: str | None = None, consent: ExportConsent | None = None,
-    expected_registration: Registration | None = None,
+    expected_registration: Registration | None = None, owner_hosting: OwnerHosting | None = None,
 ) -> ExportRecord:
     """Record a private, disabled, unpublished mapping of one resident working copy (§3).
 
@@ -914,6 +935,7 @@ def create_export(
                 "identity_revision": identity_revision, "display_name": display_name,
                 "policy_digest": policy_digest, "export_revision": 1,
                 "consent": consent.model_dump(mode="json") if consent is not None else None,
+                "owner_hosting": owner_hosting.model_dump(mode="json") if owner_hosting is not None else None,
             })
         except (ValidationError, ProtocolError):
             raise AiAccessError("invalid_export") from None
@@ -925,6 +947,20 @@ def create_export(
 
 def get_export(export_id: str) -> ExportRecord | None:
     return load_registry().exports.get(_uuid(export_id))
+
+
+def enable_owner_hosting(export: ExportRecord, policies: dict[str, str], *,
+                         task_threads: bool, pc_peers: bool = False) -> ExportRecord:
+    """Attach consent to an existing exact binding, without changing manually assigned grants."""
+    def change(store: RegistryStore) -> tuple[RegistryStore | None, ExportRecord]:
+        if (store.exports.get(export.export_id) != export or export.consent is None
+                or (export.owner_hosting is not None and export.owner_hosting.enabled)):
+            raise AiAccessConflict()
+        updated = replace_model(export, owner_hosting=OwnerHosting(enabled=True, policies=policies,
+                                                                  task_threads=task_threads, pc_peers=pc_peers))
+        return replace_model(store, exports={**store.exports, export.export_id: updated}), updated
+
+    return mutate_registry(change)
 
 
 def list_exports(*, include_deleted: bool = False) -> list[ExportRecord]:
@@ -1063,6 +1099,11 @@ def unpublish_export(export_id: str) -> protocol.ExportUnpublish | None:
         current = store.exports.get(export_id)
         if current is None:
             raise AiAccessError("export_not_found")
+        if current.owner_hosting is not None and current.owner_hosting.enabled:
+            current = replace_model(current, owner_hosting=OwnerHosting(enabled=False, policies={}))
+            store = replace_model(store, exports={**store.exports, export_id: current})
+            narrowed, frame = _unpublished(store, current)
+            return narrowed or store, frame
         return _unpublished(store, current)
 
     return mutate_registry(change)

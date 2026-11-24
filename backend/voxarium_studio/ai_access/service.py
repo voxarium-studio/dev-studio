@@ -5,22 +5,29 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
+import socket
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
 from typing import Any
 from uuid import UUID, uuid4
 
+from sqlmodel import select
+from websockets.exceptions import WebSocketException
+
 from ..core.application_config import application_config_transaction, load_application_config
 from ..core.project_scope import canonical_root
-from ..models.teams import MemberKind, TeamMember
+from ..models.teams import AgentChat, MemberKind, Team, TeamMember
 from ..sync.bindings import BindingRecord, RemoteBindings
-from ..sync.catalog import CatalogClient, CatalogError
+from ..sync.catalog import CatalogClient, CatalogError, CatalogProject
 from ..sync.catalog_http import CatalogHttpTransport
 from ..sync.credentials import load_profile_token
+from ..teams.effort_solver import is_effort_solver
+from ..teams.producer_identity import is_producer
 from . import grants, identity, projection, protocol as p
 from .executor import (
     Executor, StatusDTO, StreamSubscription, execution_policy_digest, execution_policy_preview, now_ms, recover_project,
+    owner_producer_chat_resource,
 )
 from .intents import IntentStore
 from .transport import AiTransport, DeviceCredentials, RegistrationExists
@@ -31,6 +38,38 @@ class Unavailable(identity.AiAccessError):
 
 
 _EXPORT_POLICY_VERSION = 1
+_HOST_RECONCILE_SECONDS = 3
+_HOST_PERMISSIONS = (
+    p.Permission.VIEW_STATUS, p.Permission.VIEW_TRANSCRIPT, p.Permission.CREATE_TASK,
+    p.Permission.EDIT_TASK, p.Permission.RUN_TASK, p.Permission.WRITE_TASK, p.Permission.CANCEL_TASK,
+    p.Permission.CREATE_CHAT, p.Permission.RUN_CHAT, p.Permission.CANCEL_CHAT,
+)
+_PC_TASK_PERMISSIONS = tuple(perm for perm in _HOST_PERMISSIONS if perm not in {
+    p.Permission.CREATE_CHAT, p.Permission.RUN_CHAT, p.Permission.CANCEL_CHAT,
+})
+
+
+def _host_name() -> str:
+    try:
+        return p.check_title(socket.gethostname())
+    except (p.ProtocolError, OSError):
+        return 'Studio PC'
+
+
+def _ordinary_host_member(ctx: Any, member: TeamMember) -> bool:
+    return member.id not in ctx.teams.removing_members and not (is_producer(member) or is_effort_solver(member))
+
+
+def _executor_labels(team: Team | None, member: TeamMember) -> dict:
+    try:
+        if team is not None:
+            def label(name: str) -> str:
+                return p.check_title(projection.redact(name).encode('utf-8')[:120].decode('utf-8', 'ignore').strip())
+
+            return {'team_name': label(team.name), 'member_name': label(member.name)}
+    except p.ProtocolError:
+        pass
+    return {}
 
 
 def export_policy_digest() -> str:
@@ -42,7 +81,11 @@ def export_policy_digest() -> str:
         'authority': 'exact_target_and_acknowledged_explicit_device_grant',
         'operations': {str(op): str(perm) if perm is not None else None
                        for op, perm in p.OPERATION_PERMISSION.items()},
-        'grant_scopes': sorted(str(scope) for scope in p.ResourceScope),
+        # This is the existing export-policy fingerprint, not future grant consent.
+        # Adding the VS-222 scope must neither fence an old export nor expand its rights.
+        'grant_scopes': sorted(map(str, (p.ResourceScope.CREATED_BY_THIS_GRANTEE,
+                                       p.ResourceScope.SELECTED_RESOURCES,
+                                       p.ResourceScope.ALL_RESOURCES_IN_SELECTED_TEAMS))),
         'default_grant_scope': str(p.ResourceScope.CREATED_BY_THIS_GRANTEE),
         'max_grant_age_ms': p.GRANT_MAX_MS,
         'index': 'grant_scoped_task_and_agent_chat_metadata',
@@ -140,6 +183,7 @@ class _Control:
         self.epoch = str(uuid4())
         self.lease = 0.0
         self.matched: set[str] = set()
+        self.owner_ready: set[str] = set()
         self.acknowledged_indexes: dict[str, tuple[p.Target, str]] = {}
         self.index_lock = asyncio.Lock()
         self.conn_id = ''
@@ -158,11 +202,17 @@ class _Control:
                 and self.task is not None and not self.task.done())
 
     def live(self, target: p.Target) -> bool:
-        return self.alive() and time.monotonic() < self.lease and target.export_id in self.matched
+        if not self.alive() or time.monotonic() >= self.lease or target.export_id not in self.matched:
+            return False
+        try:
+            return self.service.credentials(self.registration.registration_id)[1:] == self._credentials
+        except (identity.AiAccessError, OSError):
+            return False
 
     def fence(self) -> None:
         self.lease = 0
         self.matched.clear()
+        self.owner_ready.clear()
         self.acknowledged_indexes.clear()
         self._socket = None
         for sid in tuple(self.served):
@@ -184,6 +234,7 @@ class _Control:
 
     async def exchange(self, kind: p.FrameType, body: p.Strict | dict, *,
                        on_response: Callable[[p.FrameType, dict], None] | None = None,
+                       guard: Callable[[], Awaitable[bool]] | None = None,
                        ) -> tuple[p.FrameType, dict]:
         if len(self.pending) >= 16:
             raise Unavailable('busy')
@@ -194,9 +245,10 @@ class _Control:
             self._response_hooks[rid] = on_response
         try:
             async with asyncio.timeout(10):
-                await self.send(kind, rid, body)
+                if not await self.send(kind, rid, body, guard=guard):
+                    raise Unavailable('stale_target')
                 return await waiter
-        except (TimeoutError, OSError):
+        except (TimeoutError, OSError, WebSocketException):
             raise Unavailable('outcome_unknown') from None
         finally:
             self.pending.pop(rid, None)
@@ -263,6 +315,10 @@ class _Control:
         # Do not open a resource based on that uncertain result or a prior publication.
         addressed = ('resource_id' in fwd.request.payload
                      and fwd.request.expected_executor_epoch == self.epoch)
+        record = grants.get_grant(fwd.request.grant_id)
+        owner_thread = record is not None and record.grant.resource_scope in {
+            p.ResourceScope.OWNER_TASK_THREADS, p.ResourceScope.OWNER_PRODUCER_THREAD,
+        }
 
         def indexed() -> bool:
             ack = self.acknowledged_indexes.get(target.export_id)
@@ -288,8 +344,13 @@ class _Control:
             self.served[sub.id] = sub, None
             subscribed = sub
 
+        # A mutation was already admitted against an ACKed index above. Its own
+        # durable write can start a replacement index before the launch guard runs.
+        # Do not reject that launch merely because its new revision is in flight:
+        # the guard still rechecks the lease, exact export, grant and resource.
         result = await self.service.executor.handle(fwd, executor_epoch=self.epoch,
-                                                    live=lambda: self.live(target) and indexed(),
+                                                    live=lambda: self.live(target) and (
+                                                        fwd.request.op in p.MUTATIONS or indexed()),
                                                     subscribe=subscribe, unsubscribe=self.unsubscribe)
         if subscribed is not None:
             # Response first: the relay creates its subscription mapping from this
@@ -317,7 +378,20 @@ class _Control:
                 # advertise an unindexed new resource as available for control.
                 result = p.ResponseBody(target=target, command_id=fwd.request.command_id,
                                         state=p.CommandState.OUTCOME_UNKNOWN, code=p.ErrorCode.OUTCOME_UNKNOWN)
-        await self.send(p.FrameType.RESPONSE, rid, result)
+        if owner_thread and result.result is not None:
+            # The prepared reply may already be waiting on the socket lock when a local
+            # revoke completes. Recheck exact consent before releasing content or receipts.
+            if not await self.send(p.FrameType.RESPONSE, rid, result, guard=lambda:
+                self.service.executor.allow_owner_thread_response(fwd, live=lambda: self.live(target))
+            ):
+                mutated = fwd.request.op in p.MUTATIONS and result.code is None
+                await self.send(p.FrameType.RESPONSE, rid, p.ResponseBody(
+                    target=target, command_id=fwd.request.command_id,
+                    state=p.CommandState.OUTCOME_UNKNOWN if mutated else p.CommandState.REJECTED,
+                    code=p.ErrorCode.OUTCOME_UNKNOWN if mutated else p.ErrorCode.DENIED,
+                ))
+        else:
+            await self.send(p.FrameType.RESPONSE, rid, result)
 
     def _track(self, task: asyncio.Task, *, stream: bool = False) -> None:
         (self._stream_tasks if stream else self.incoming).add(task)
@@ -495,6 +569,497 @@ class AiAccessService:
         self._orphan_candidates: dict[str, tuple[str, str, str, bytes]] = {}
         self._closed = False
         self._index_revision = 0
+        self._host_lock = asyncio.Lock()
+        self._host_task: asyncio.Task | None = None
+
+    def start_hosting(self) -> None:
+        """Restore only explicitly opted-in exports of resident projects (§16.12)."""
+        if self._host_task is None and not self._closed:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:  # synchronous workspace setup in embedded callers
+                return
+            self._host_task = loop.create_task(self._maintain_hosts())
+
+    async def _maintain_hosts(self) -> None:
+        while not self._closed:
+            await asyncio.sleep(_HOST_RECONCILE_SECONDS)
+            try:
+                async with self._host_lock:
+                    for export in identity.list_exports():
+                        if export.owner_hosting is None:
+                            continue
+                        try:
+                            if export.owner_hosting.enabled:
+                                if self._resident(export) is not None:
+                                    await self._reconcile_host(export)
+                                elif canonical_root(export.root) in self.workspace.project_roots:
+                                    # An open working copy changed its binding. Reopening a
+                                    # previously closed project is not the same as re-binding it.
+                                    await self._fence_export(export.export_id, export.export_revision)
+                                    await self._confirm_host_off(identity.get_export(export.export_id))
+                            elif self._host_disable_pending(export):
+                                await self._confirm_host_off(export)
+                        except (p.ProtocolError, identity.AiAccessError, OSError):
+                            # A failed mirror remains pending; retry the same local intent.
+                            control = self.connections.get(export.registration_id)
+                            if control is not None:
+                                control.owner_ready.discard(export.export_id)
+            except (p.ProtocolError, identity.AiAccessError, OSError):
+                continue
+
+    @staticmethod
+    def _host_disable_pending(export: identity.ExportRecord) -> bool:
+        return export.mirror_kind == 'unpublish' and export.acked_revision != export.mirror_revision
+
+    @staticmethod
+    def _project_hosts(ctx: Any) -> list[identity.ExportRecord]:
+        root = str(canonical_root(ctx.paths.root))
+        return [export for export in identity.list_exports()
+                if export.root == root and export.owner_hosting is not None]
+
+    def host_status(self, ctx: Any) -> dict:
+        entries = self._project_hosts(ctx)
+        current = next((item for item in entries if item.owner_hosting.enabled
+                        and self._resident(item) is ctx), None)
+        if current is not None:
+            control = self.connections.get(current.registration_id)
+            registration = identity.get_registration(current.registration_id)
+            confirmed = bool(control and control.live(identity.export_target(current))
+                             and current.export_id in control.owner_ready)
+            return {'enabled': True, 'confirmed': confirmed, 'pending': not confirmed,
+                    'name': registration.display_name if registration is not None else current.display_name}
+        pending = any(item.owner_hosting.enabled or self._host_disable_pending(item) for item in entries)
+        return {'enabled': False, 'confirmed': not pending, 'pending': pending, 'name': None}
+
+    def _host_binding(self, ctx: Any) -> BindingRecord:
+        binding = RemoteBindings().read().get(ctx.paths.root)
+        project = ctx.config.project_identity
+        if (not binding or not binding.space_instance_id or project is None
+                or ctx.config.sync.url != binding.url
+                or (project.id, project.revision) != (binding.persistent_id, binding.identity_revision)):
+            raise Unavailable('not_bound')
+        return binding
+
+    async def _scoped_consumer(self, ctx: Any, *, may_register: bool = False
+                               ) -> tuple[BindingRecord, identity.Registration]:
+        """§16.12: establish a requester without granting or publishing anything."""
+        self._open()
+        binding = self._host_binding(ctx)
+        profile, key = self._key(binding.profile_id, binding.url)
+        discovery = await self.transport.capabilities(binding.url, key)
+        self._require_workflows(discovery)
+        principal, project = await self._catalog_project(binding.url, key, binding.persistent_id)
+        if (project.storage_epoch != binding.space_instance_id or self._host_binding(ctx) != binding
+                or self._key(binding.profile_id, binding.url) != (profile, key)):
+            raise Unavailable('stale_target')
+
+        def lookup():
+            return identity.find_registration(binding.url, discovery.server_instance_id, principal)
+
+        reg = lookup()
+        if reg is None and may_register:
+            async with self._host_lock:
+                reg = lookup()
+                if reg is None:
+                    created = await self.register(binding.profile_id, _host_name(),
+                                                  server_instance_id=discovery.server_instance_id)
+                    reg = identity.get_registration(created['registration_id'])
+        if (reg is None or reg.profile_id != binding.profile_id or reg.user_id != principal
+                or self._host_binding(ctx) != binding
+                or self._key(binding.profile_id, binding.url) != (profile, key)):
+            raise Unavailable('stale_target')
+        self.credentials(reg.registration_id)
+        return binding, reg
+
+    @staticmethod
+    def _require_workflows(discovery: p.DiscoveryOutcome) -> None:
+        if discovery.kind != p.DiscoveryKind.SUPPORTED:
+            raise Unavailable(discovery.code or str(discovery.kind))
+        if p.LIVE_WORKFLOWS_FEATURE not in discovery.features:
+            raise Unavailable('unsupported')
+
+    async def consumer_status(self, ctx: Any) -> dict:
+        binding, reg = await self._scoped_consumer(ctx, may_register=True)
+        return {'state': 'ready', 'registration_id': reg.registration_id,
+                'project_id': binding.persistent_id, 'storage_epoch': binding.space_instance_id}
+
+    @staticmethod
+    def _consumer_target(binding: BindingRecord, reg: identity.Registration, target: p.Target) -> bool:
+        return (target.server_instance_id == reg.server_instance_id
+                and target.executor_registration_id != reg.registration_id
+                and target.persistent_id == binding.persistent_id
+                and target.storage_epoch == binding.space_instance_id)
+
+    async def consumer_targets(self, ctx: Any, *, after: str | None) -> dict:
+        binding, reg = await self._scoped_consumer(ctx)
+        credentials = self.credentials(reg.registration_id)
+        page = await self.targets(reg.registration_id, after=after, workflows=True)
+        if self._host_binding(ctx) != binding or self.credentials(reg.registration_id) != credentials:
+            raise Unavailable('stale_target')
+        return {'targets': [item for item in page['targets']
+                            if self._consumer_target(binding, reg, p.Target.from_wire(item['target']))],
+                'next_after': page['next_after']}
+
+    async def consumer_request(self, ctx: Any, registration_id: str, request: p.RequestBody) -> dict:
+        if request.op not in {
+            p.Operation.CATALOG_LIST, p.Operation.RESOURCE_LIST, p.Operation.RESOURCE_GET,
+            p.Operation.TRANSCRIPT_PAGE, p.Operation.COMMAND_GET, p.Operation.TASK_CREATE,
+            p.Operation.TASK_EDIT_DRAFT, p.Operation.TASK_START, p.Operation.TASK_CANCEL,
+            p.Operation.TASK_NOTE,
+        }:
+            raise Unavailable('unsupported')
+        binding, reg = await self._scoped_consumer(ctx)
+        if registration_id != reg.registration_id or not self._consumer_target(binding, reg, request.target):
+            raise Unavailable('stale_target')
+        credentials = self.credentials(registration_id)
+
+        async def guard() -> bool:
+            try:
+                return self._host_binding(ctx) == binding and self.credentials(registration_id) == credentials
+            except (OSError, ValueError):
+                return False
+
+        return await self.request(registration_id, request, guard=guard)
+
+    async def set_host(self, ctx: Any, enabled: bool) -> dict:
+        self._open()
+        if not enabled:
+            # Don't wait behind a slow background directory/mirror request to fence
+            # an already published target. Recheck inside the host lock as well.
+            await self._fence_project_hosts(ctx)
+        async with self._host_lock:
+            if enabled:
+                await self._enable_host(ctx)
+            else:
+                await self._fence_project_hosts(ctx)
+                for export in self._project_hosts(ctx):
+                    if self._host_disable_pending(export):
+                        await self._confirm_host_off(export)
+            return self.host_status(ctx)
+
+    def _producer_export(self, ctx: Any) -> identity.ExportRecord:
+        self._open()
+        for export in self._project_hosts(ctx):
+            if export.owner_hosting.enabled and self.resolve(identity.export_target(export)) is ctx:
+                return export
+        raise Unavailable('not_available')
+
+    async def _producer_devices(self, export: identity.ExportRecord) -> list[dict]:
+        reg, key, device = self.credentials(export.registration_id)
+        return [{'id': row['registration_id'], 'name': row['display_name']}
+                for row in await self.transport.directory(reg.url, key, device)
+                if row['user_id'] == export.user_id and row['kind'] == 'android']
+
+    @staticmethod
+    def _producer_records(target: p.Target) -> list[identity.GrantRecord]:
+        return [record for record in grants.list_grants(target.export_id)
+                if record.grant.target == target
+                and record.grant.resource_scope == p.ResourceScope.OWNER_PRODUCER_THREAD]
+
+    async def producer_shares(self, ctx: Any) -> dict:
+        export = self._producer_export(ctx)
+        target = identity.export_target(export)
+        devices = await self._producer_devices(export)
+        records = self._producer_records(target)
+        shared_ids = {record.grant.resource_ids[0] for record in records if record.grant.revoked_at is None}
+        async with ctx.db.session() as session:
+            chats = (await session.exec(select(AgentChat).where(AgentChat.producer_mode.is_(True))
+                                       .order_by(AgentChat.last_message_at.desc(), AgentChat.id))).all()
+            sessions = []
+            policies = {}
+            for chat in chats:
+                try:
+                    resource = await owner_producer_chat_resource(ctx, session, chat.id)
+                except p.ProtocolError as exc:
+                    if exc.code != p.ErrorCode.NOT_AVAILABLE:
+                        raise
+                    continue
+                sessions.append({'id': chat.id, 'name': chat.title})
+                if chat.id in shared_ids:
+                    policies[chat.id] = execution_policy_digest(ctx, resource.member, resource.row)
+        if self._producer_export(ctx) != export:
+            raise Unavailable('stale_target')
+        stamp = now_ms()
+        shares = []
+        for record in records:
+            grant = record.grant
+            if grant.revoked_at is not None:
+                continue
+            invalid = (grant.expires_at <= stamp
+                       or policies.get(grant.resource_ids[0]) != grant.execution_policy_digest)
+            shares.append({'session_id': grant.resource_ids[0], 'registration_id': grant.grantee_registration_id,
+                           'state': 'inactive' if invalid else
+                                    'active' if record.acked_revision == grant.revision else 'pending'})
+        return {'export_id': target.export_id, 'export_revision': target.export_revision,
+                'devices': devices, 'sessions': sessions, 'shares': shares}
+
+    async def set_producer_share(self, ctx: Any, *, export_id: str, expected_revision: int,
+                                 registration_id: str, session_id: str, enabled: bool,
+                                 include_plan: bool = False) -> dict:
+        """VS-223 / §16.12: explicit grant for one existing local Producer session and one Android.
+
+        Host restore, Tasks consent and advanced grants cannot create this permission.
+        This path is only mounted on the local project API, never on Remote.
+        """
+        async with self._host_lock:
+            export = self._producer_export(ctx)
+            target = identity.export_target(export)
+            if (export_id, expected_revision) != (target.export_id, target.export_revision):
+                raise Unavailable('stale_target')
+
+            def pair_records():
+                return [row for row in self._producer_records(target)
+                        if row.grant.grantee_registration_id == registration_id
+                        and row.grant.resource_ids == [session_id]]
+
+            if not enabled:
+                # Fence locally even when the device or Remote is unavailable.
+                rows = pair_records()
+                for row in rows:
+                    if row.grant.revoked_at is None or row.acked_revision != row.grant.revision:
+                        await self.revoke_grant(row.grant.grant_id, row.grant.revision)
+                return {'state': 'inactive'}
+
+            if include_plan:
+                reg, key, _ = self.credentials(export.registration_id)
+                self._require_workflows(await self.transport.capabilities(reg.url, key))
+            if not any(row['id'] == registration_id for row in await self._producer_devices(export)):
+                raise Unavailable('denied')
+            async with self.executor.admission:
+                records = self._producer_records(target)
+                shared_ids = {row.grant.resource_ids[0] for row in records if row.grant.revoked_at is None}
+                async with ctx.db.session() as session:
+                    resource = await owner_producer_chat_resource(ctx, session, session_id)
+                    member = resource.member
+                    digest = execution_policy_digest(ctx, member, resource.row)
+                    existing_ids = set((await session.exec(select(AgentChat.id).where(
+                        AgentChat.id.in_(shared_ids), AgentChat.producer_mode.is_(True),
+                    ))).all()) if shared_ids else set()
+                if self._producer_export(ctx) != export:
+                    raise Unavailable('stale_target')
+                stamp = now_ms()
+                record = None
+                retire = []
+                for row in records:
+                    grant = row.grant
+                    same_pair = grant.grantee_registration_id == registration_id and grant.resource_ids == [session_id]
+                    if grant.revoked_at is not None:
+                        if row.acked_revision != grant.revision:
+                            retire.append(grants.grant_revoke_frame(grant))
+                    elif (grant.expires_at <= stamp or grant.resource_ids[0] not in existing_ids
+                          or (same_pair and grant.execution_policy_digest != digest)):
+                        # Expired/deleted sessions must not consume the finite grant slots
+                        # indefinitely. This never grants on behalf of another pair.
+                        retire.append(grants.revoke_grant(grant.grant_id, now_ms=stamp))
+                    elif same_pair:
+                        record = row
+                if record is not None and include_plan and p.Permission.VIEW_PRODUCER_PLAN not in record.grant.operations:
+                    # Do not upgrade the previously agreed grant in place.
+                    raise Unavailable('revision_conflict')
+                if record is None:
+                    permissions = (p.OWNER_PRODUCER_PLAN_PERMISSIONS if include_plan
+                                   else p.OWNER_PRODUCER_THREAD_PERMISSIONS)
+                    record = grants.create_grant(export_id, expected_target=target, now_ms=stamp,
+                        grantee_user_id=export.user_id, grantee_registration_id=registration_id,
+                        operations=sorted(permissions), team_ids=[member.team_id],
+                        member_ids=[member.id], resource_scope=p.ResourceScope.OWNER_PRODUCER_THREAD,
+                        resource_ids=[session_id], execution_policy_digest=digest, owner_producer=True)
+            control = await self._connection(export.registration_id, executor=True)
+            for tombstone in retire:
+                try:
+                    await self._mirror(control, p.FrameType.GRANT_REVOKE, tombstone)
+                except Unavailable as exc:
+                    if exc.code != 'not_available':
+                        raise
+            if record.acked_revision != record.grant.revision:
+                await self._mirror(control, p.FrameType.GRANT_PUT, grants.mirror_frame(record))
+            await self.sync_index(control, export_id)
+            latest = grants.get_grant(record.grant.grant_id)
+            if (latest is None or latest.grant != record.grant or latest.acked_revision != record.grant.revision
+                    or not control.live(target) or self._producer_export(ctx) != export):
+                raise Unavailable('stale_target')
+            return {'state': 'active'}
+
+    async def _fence_project_hosts(self, ctx: Any) -> None:
+        for export in self._project_hosts(ctx):
+            if export.owner_hosting.enabled:
+                await self._fence_export(export.export_id, export.export_revision)
+
+    async def _enable_host(self, ctx: Any) -> None:
+        binding = self._host_binding(ctx)
+        profile, key = self._key(binding.profile_id, binding.url)
+        discovery = await self.transport.capabilities(binding.url, key)
+        self._require_workflows(discovery)
+        # Check both real capabilities and the catalog's authenticated account/incarnation.
+        user_id, remote_project = await self._catalog_project(binding.url, key, binding.persistent_id)
+        epoch = remote_project.storage_epoch
+        if epoch != binding.space_instance_id:
+            raise Unavailable('stale_target')
+        for old in self._project_hosts(ctx):
+            if old.owner_hosting.enabled and self._resident(old) is not ctx:
+                # Require a separate OFF to settle an old binding before authorising a new one.
+                raise Unavailable('stale_target')
+            if not old.owner_hosting.enabled and self._host_disable_pending(old):
+                await self._confirm_host_off(old)
+        async with ctx.db.session() as session:
+            members = (await session.exec(select(TeamMember).where(TeamMember.kind == MemberKind.AGENT))).all()
+        policies = {member.id: execution_policy_digest(ctx, member) for member in members
+                    if _ordinary_host_member(ctx, member)}
+        if not policies:
+            raise Unavailable('no_agents')
+        if len(policies) > 64:
+            raise Unavailable('capacity_exceeded')
+        reg = identity.find_registration(binding.url, discovery.server_instance_id, user_id)
+        if self._host_binding(ctx) != binding or self._key(binding.profile_id, binding.url) != (profile, key):
+            raise Unavailable('stale_target')
+        if reg is None:
+            try:
+                created = await self.register(binding.profile_id, _host_name(),
+                                              server_instance_id=discovery.server_instance_id)
+            except RegistrationExists as conflict:
+                # Safe recovery only for the exact orphan of this installation identified by
+                # Register; do not replace a known registration/secret or another device.
+                await self.cleanup_registration(binding.profile_id, conflict.registration_id,
+                                                discovery.server_instance_id)
+                created = await self.register(binding.profile_id, _host_name(),
+                                              server_instance_id=discovery.server_instance_id)
+            reg = identity.get_registration(created['registration_id'])
+        if reg is None or (reg.profile_id, reg.user_id) != (binding.profile_id, user_id):
+            raise Unavailable('stale_target')
+        self.credentials(reg.registration_id)
+        async with self.executor.admission:
+            with application_config_transaction():
+                self._open()
+                if (self._host_binding(ctx) != binding
+                        or self._key(binding.profile_id, binding.url) != (profile, key)):
+                    raise Unavailable('stale_target')
+                export = next((item for item in identity.list_exports() if item.registration_id == reg.registration_id
+                               and item.root == binding.canonical_root), None)
+                if export is None:
+                    export = identity.create_export(root=ctx.paths.root, registration_id=reg.registration_id,
+                        persistent_id=binding.persistent_id, storage_epoch=epoch,
+                        identity_revision=binding.identity_revision, display_name=remote_project.display_name,
+                        policy_digest=export_policy_digest(), expected_registration=reg,
+                        consent=identity.ExportConsent(policy_version=_EXPORT_POLICY_VERSION,
+                                                       binding_fingerprint=_binding_fingerprint(binding)),
+                        owner_hosting=identity.OwnerHosting(enabled=True, policies=policies,
+                                                           task_threads=True, pc_peers=True))
+                elif export.consent is None or self._resident(export) is not ctx:
+                    raise Unavailable('stale_target')
+                elif export.owner_hosting is None or not export.owner_hosting.enabled:
+                    export = identity.enable_owner_hosting(export, policies, task_threads=True, pc_peers=True)
+        if not reg.publication_enabled:
+            await self.set_publication(reg.registration_id, True, reg.revision)
+        try:
+            await self._reconcile_host(export)
+        except (p.ProtocolError, identity.AiAccessError, OSError):
+            control = self.connections.get(export.registration_id)
+            if control is not None:
+                control.owner_ready.discard(export.export_id)
+            raise
+
+    async def _reconcile_host(self, export: identity.ExportRecord) -> None:
+        consent = export.owner_hosting
+        ctx = self._resident(export)
+        reg, key, device = self.credentials(export.registration_id)
+        if consent is None or not consent.enabled or ctx is None or not reg.publication_enabled:
+            raise Unavailable('stale_target')
+        control = self.connections.get(reg.registration_id)
+        if not control or not control.alive():
+            if consent.pc_peers:
+                self._require_workflows(await self.transport.capabilities(reg.url, key))
+            if await self._catalog_epoch(reg, key, export.persistent_id) != export.storage_epoch:
+                raise Unavailable('stale_target')
+        async with self.executor.admission:
+            if ctx.db not in self._recovered:
+                await recover_project(ctx.db)
+                self._recovered.add(ctx.db)
+        control = await self._connection(reg.registration_id, executor=True)
+        if identity.get_export(export.export_id) != export:
+            raise Unavailable('stale_target')
+        if (not identity.export_published(identity.load_registry(), export)
+                or not control.live(identity.export_target(export))):
+            # Pending publish uses the same revision and hash, even after a lost ACK.
+            await self.publish(export.export_id, export.export_revision)
+            export = identity.get_export(export.export_id)
+        target = identity.export_target(export)
+        directory = await self.transport.directory(reg.url, key, device)
+        devices = [row['registration_id'] for row in directory
+                   if row['user_id'] == reg.user_id and row['kind'] == 'android']
+        pc_devices = [row['registration_id'] for row in directory
+                      if consent.pc_peers and row['user_id'] == reg.user_id and row['kind'] == 'studio'
+                      and row['registration_id'] != reg.registration_id]
+        async with ctx.db.session() as session:
+            members = (await session.exec(select(TeamMember).where(TeamMember.kind == MemberKind.AGENT))).all()
+            teams = {team.id: team for team in (await session.exec(select(Team))).all()} if consent.pc_peers else {}
+        eligible = [member for member in members
+                    if _ordinary_host_member(ctx, member)
+                    and consent.policies.get(member.id) == execution_policy_digest(ctx, member)]
+        if not eligible:
+            raise Unavailable('stale_target')
+        scopes = [(p.ResourceScope.CREATED_BY_THIS_GRANTEE, _HOST_PERMISSIONS, devices),
+                  (p.ResourceScope.CREATED_BY_THIS_GRANTEE, _PC_TASK_PERMISSIONS, pc_devices)]
+        if consent.task_threads:
+            scopes.append((p.ResourceScope.OWNER_TASK_THREADS, tuple(sorted(p.OWNER_TASK_THREAD_PERMISSIONS)),
+                           devices))
+        # Provision VS-221 rights first so an additive scope cannot consume the
+        # remaining grant capacity before known devices receive the base grant.
+        for scope, permissions, recipients in scopes:
+            for device_id in recipients:
+                for member in eligible:
+                    digest = consent.policies[member.id]
+                    # Stable for this export revision, device, member and scope. A lost
+                    # ACK retries the same grant revision, not a new grant.
+                    async with self.executor.admission:
+                        if (identity.get_export(export.export_id) != export or self.resolve(target) is not ctx
+                                or not control.live(target)):
+                            raise Unavailable('stale_target')
+                        issued = now_ms()
+                        record = grants.create_grant(export.export_id, expected_target=target, owner_member_id=member.id,
+                            now_ms=issued, grantee_user_id=reg.user_id, grantee_registration_id=device_id,
+                            operations=permissions, team_ids=[member.team_id], member_ids=[member.id],
+                            resource_scope=scope, execution_policy_digest=digest,
+                            **_executor_labels(teams.get(member.team_id), member))
+                        if record.grant.revoked_at is not None:
+                            continue  # respect an explicit targeted revoke
+                        if (record.acked_revision == record.grant.revision
+                              and record.grant.expires_at <= issued + p.GRANT_DEFAULT_MS // 2
+                              and set(record.grant.operations) == set(permissions)
+                              and record.grant.resource_scope == scope
+                              and record.grant.team_ids == [member.team_id] and record.grant.member_ids == [member.id]
+                              and record.grant.execution_policy_digest == digest):
+                            record = grants.update_grant(record.grant.grant_id, expected_revision=record.grant.revision,
+                                expected_target=target, now_ms=issued, expires_at=issued + p.GRANT_DEFAULT_MS,
+                                owner_renewal=scope == p.ResourceScope.OWNER_TASK_THREADS)
+                    if record.acked_revision != record.grant.revision:
+                        await self._mirror(control, p.FrameType.GRANT_PUT, grants.mirror_frame(record))
+        # Existing task IDs are usable at the relay only once the grant-derived index
+        # is committed. Refresh it after granting, even when this was a reconnect or
+        # a late Android registration, and before confirming the toggle to the UI.
+        await self.sync_index(control, export.export_id)
+        if identity.get_export(export.export_id) != export or not control.live(target):
+            raise Unavailable('stale_target')
+        control.owner_ready.add(export.export_id)
+
+    async def _confirm_host_off(self, export: identity.ExportRecord) -> None:
+        if not self._host_disable_pending(export):
+            return
+        if export.owner_hosting.enabled or export.enabled or export.mirror_kind != 'unpublish':
+            raise Unavailable('stale_target')
+        control = await self._connection(export.registration_id, executor=True)
+        frame = identity.unpublish_frame(export)
+        try:
+            await self._mirror(control, p.FrameType.EXPORT_UNPUBLISH, frame)
+        except Unavailable as exc:
+            if exc.code not in {'not_available', 'revision_conflict'}:
+                raise
+            # Publish may not have arrived at all. Fill just that CAS step with the
+            # original immutable export mapping, then tombstone it. No grant for
+            # that revision is created, and local admission is already closed.
+            previous = identity.publish_frame(export.model_copy(update={'export_revision': frame.expected_revision}))
+            await control.control(p.FrameType.EXPORT_PUBLISH, _wire_mirror(p.FrameType.EXPORT_PUBLISH, previous))
+            await self._mirror(control, p.FrameType.EXPORT_UNPUBLISH, frame)
 
     @staticmethod
     def _profile(profile_id: str) -> Any:
@@ -728,8 +1293,10 @@ class AiAccessService:
             await self._connection(registration_id, executor=True)
         return asdict(identity.registration_view(reg))
 
-    async def targets(self, registration_id: str, *, after: str | None = None) -> dict:
+    async def targets(self, registration_id: str, *, after: str | None = None, workflows: bool = False) -> dict:
         body = {} if after is None else {'after': p.check_uuid(after)}
+        if workflows:
+            body['features'] = [p.LIVE_WORKFLOWS_FEATURE]
         control = await self._connection(registration_id)
         return await control.control(p.FrameType.DIRECTORY_LIST, body)
 
@@ -748,14 +1315,20 @@ class AiAccessService:
             raise Unavailable(discovery.code or str(discovery.kind))
         if discovery.server_instance_id != reg.server_instance_id:
             raise Unavailable('stale_target')
+        user_id, project = await self._catalog_project(reg.url, key, persistent_id)
+        if user_id != reg.user_id:
+            raise Unavailable('stale_target')
+        return project.storage_epoch
+
+    @staticmethod
+    async def _catalog_project(url: str, key: str, persistent_id: str) -> tuple[str, CatalogProject]:
         try:
             async with CatalogHttpTransport() as transport:
-                catalog = CatalogClient(transport, url=reg.url, token=key)
+                catalog = CatalogClient(transport, url=url, token=key)
                 verified = await catalog.verify()
                 user_id = verified.user.id
-                if (_remote_user(user_id) if len(user_id) == 32 else p.check_uuid(user_id)) != reg.user_id:
-                    raise Unavailable('stale_target')
-                return (await catalog.get_project(persistent_id)).storage_epoch
+                return (_remote_user(user_id) if len(user_id) == 32 else p.check_uuid(user_id),
+                        await catalog.get_project(persistent_id))
         except CatalogError as exc:
             code = {'project_not_found': 'stale_target', 'identity_mismatch': 'stale_target',
                     'unauthorised': 'auth_failure', 'invalid_response': 'invalid_response'}.get(
@@ -831,7 +1404,7 @@ class AiAccessService:
         control.matched.add(export_id)
         return self._export_view(identity.get_export(export_id))
 
-    async def unpublish(self, export_id: str, expected_revision: int) -> dict:
+    async def _fence_export(self, export_id: str, expected_revision: int):
         async with self.executor.admission:
             export = identity.get_export(export_id)
             if export is None:
@@ -842,10 +1415,15 @@ class AiAccessService:
             control = self.connections.get(export.registration_id)
             if control is not None:
                 control.matched.discard(export_id)
+                control.owner_ready.discard(export_id)
                 control.acknowledged_indexes.pop(export_id, None)
                 for sid, (sub, _) in tuple(control.served.items()):
                     if sub.request.target.export_id == export_id:
                         control.end_stream(sid)
+        return body, control
+
+    async def unpublish(self, export_id: str, expected_revision: int) -> dict:
+        body, control = await self._fence_export(export_id, expected_revision)
         if body is not None and control is not None and control.alive():
             await self._mirror(control, p.FrameType.EXPORT_UNPUBLISH, body)
         return self._export_view(identity.get_export(export_id))
@@ -1007,13 +1585,17 @@ class AiAccessService:
         check_current()
         control.acknowledged_indexes[export_id] = target, digest
 
-    async def request(self, registration_id: str, request: p.RequestBody) -> dict:
+    async def request(self, registration_id: str, request: p.RequestBody, *,
+                      guard: Callable[[], Awaitable[bool]] | None = None) -> dict:
         request.parsed_payload()
         if request.op in p.MUTATIONS:
             self.intents.stage(registration_id, request, now_ms())
-        return await self._send_request(registration_id, request)
+        if guard is None:
+            return await self._send_request(registration_id, request)
+        return await self._send_request(registration_id, request, guard=guard)
 
-    async def _send_request(self, registration_id: str, request: p.RequestBody) -> dict:
+    async def _send_request(self, registration_id: str, request: p.RequestBody, *,
+                            guard: Callable[[], Awaitable[bool]] | None = None) -> dict:
         control = await self._connection(registration_id)
         if request.target.server_instance_id != control.registration.server_instance_id:
             raise Unavailable('stale_target')
@@ -1038,18 +1620,20 @@ class AiAccessService:
                 raise p.ProtocolError()
             self._subscriptions[sid] = _RequestedStream(control, request, epoch, seq)
 
+        scope_guard = {'guard': guard} if guard is not None else {}
         if request.op == p.Operation.STREAM_SUBSCRIBE:
             if len(self._subscriptions) >= 128:
                 raise Unavailable('capacity_exceeded')
             # Register in the read loop before it consumes any replay/event frame.
-            typ, data = await control.exchange(p.FrameType.REQUEST, _wire_request(request), on_response=register_stream)
+            typ, data = await control.exchange(p.FrameType.REQUEST, _wire_request(request),
+                                               on_response=register_stream, **scope_guard)
         else:
             if request.op == p.Operation.STREAM_UNSUBSCRIBE:
                 sid = request.payload['subscription_id']
                 existing = self._subscriptions.get(sid)
                 if existing is not None and (existing.control, existing.request.target) == (control, request.target):
                     self._end_subscription(sid, notify=False)
-            typ, data = await control.exchange(p.FrameType.REQUEST, _wire_request(request))
+            typ, data = await control.exchange(p.FrameType.REQUEST, _wire_request(request), **scope_guard)
         if typ != p.FrameType.RESPONSE:
             raise p.ProtocolError()
         # Relay rejections before forwarding may omit target and command.
@@ -1061,6 +1645,8 @@ class AiAccessService:
             raise p.ProtocolError()
         if request.command_id:
             self.intents.record(request.command_id, response, now_ms())
+        if guard is not None and not await guard():
+            raise Unavailable('outcome_unknown' if request.command_id else 'stale_target')
         return response.model_dump(mode='json', exclude_none=True)
 
     def receipts(self) -> list[dict]:
@@ -1189,6 +1775,9 @@ class AiAccessService:
 
     async def close(self) -> None:
         self.close_admission()
+        if self._host_task is not None:
+            self._host_task.cancel()
+            await asyncio.gather(self._host_task, return_exceptions=True)
         async with self._connection_lock:
             for connection in tuple(self.connections.values()):
                 await self._stop(connection)

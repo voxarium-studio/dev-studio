@@ -953,13 +953,23 @@ class DocStore:
                 # (§7). The temporary file is cleaned up when that move fails — a read-only file or
                 # one locked by another program otherwise leaves ``spec.md.tmp`` in the user's docs
                 # folder, where it shows up in their next commit.
-                tmp = path.with_suffix(path.suffix + ".tmp")
+                tmp = (path.with_name(f".vox-doc-{secrets.token_hex(8)}.tmp")
+                       if exclusive else path.with_suffix(path.suffix + ".tmp"))
                 try:
-                    tmp.write_text(content, encoding="utf-8", newline="\n")
-                    tmp.replace(path)
-                except OSError:
-                    tmp.unlink(missing_ok=True)
-                    raise
+                    if exclusive:
+                        with tmp.open("x", encoding="utf-8", newline="\n") as buffered:
+                            buffered.write(content)
+                        # Atomic create without replace on the same filesystem.
+                        # A concurrent external creator must win over this one.
+                        os.link(tmp, path)
+                    else:
+                        tmp.write_text(content, encoding="utf-8", newline="\n")
+                        tmp.replace(path)
+                finally:
+                    try:
+                        tmp.unlink(missing_ok=True)
+                    except OSError:
+                        log.warning("Could not remove temporary document %s", tmp, exc_info=True)
                 self._invalidate()
 
                 entry = self._entry(path)

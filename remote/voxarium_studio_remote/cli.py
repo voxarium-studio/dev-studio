@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import typer
@@ -54,19 +55,35 @@ def serve(
     port: int = typer.Option(8787, help="Port to listen on."),
     data: Path | None = DataOption,
     log_level: str = typer.Option("info", help="uvicorn log level."),
-    ai_control: bool = typer.Option(
-        False, "--ai-control/--no-ai-control", envvar="VOXARIUM_REMOTE_AI_CONTROL",
-        help="Mount the opt-in AI Control Protocol (ACP/1) under /api/ai/v1. Off by default."),
+    ai_control: bool | None = typer.Option(
+        None, "--ai-control/--no-ai-control",
+        help="Mount ACP/1 under /api/ai/v1. Overrides VOXARIUM_REMOTE_AI_CONTROL; otherwise off by default."),
 ) -> None:
     """Run the server. Put TLS in front of it — keys travel in a header."""
     import uvicorn
 
+    from .admin_rpc import serve_ai_telemetry
     from .app import create_app
 
     logging.basicConfig(
         level=log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    app = create_app(_data_dir(data), ai_control=ai_control)
+    data_dir = _data_dir(data).resolve()
+    app = create_app(data_dir, ai_control=ai_control)
+    app_lifespan = app.router.lifespan_context
+
+    def snapshot() -> dict:
+        if not app.state.ai_control:
+            return {"state": "disabled"}
+        return app.state.ai_relay.admin_telemetry()
+
+    @asynccontextmanager
+    async def lifespan(serving_app):
+        async with app_lifespan(serving_app) as state:
+            async with serve_ai_telemetry(data_dir, snapshot):
+                yield state
+
+    app.router.lifespan_context = lifespan
     uvicorn.run(
         app,
         host=host,

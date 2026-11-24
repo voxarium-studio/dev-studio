@@ -120,7 +120,8 @@ class AiTransport:
 
     async def capabilities(self, url: str, key: str) -> p.DiscoveryOutcome:
         try:
-            status, body = await self._http_call('GET', _url(url, 'capabilities'), _headers(key),
+            status, body = await self._http_call('GET', _url(url, 'capabilities'),
+                                                 {**_headers(key), p.FEATURE_HEADER: p.LIVE_WORKFLOWS_FEATURE},
                                                  read_status=200, limit=4096)
         except AiAccessError as exc:
             if exc.code in {'timeout', 'tls', 'network'}:

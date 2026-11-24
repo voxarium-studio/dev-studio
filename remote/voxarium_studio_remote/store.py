@@ -9,6 +9,7 @@ import json
 import re
 import sqlite3
 import threading
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, asdict
@@ -16,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterator
 
-from . import protocol
+from . import catalog_links, protocol
 from .protocol import content_hash
 from .migrations import SCHEMA, SCHEMA_VERSION, SchemaError, bootstrap_or_check
 
@@ -25,6 +26,8 @@ USER_COLORS = (
     "#0090ff", "#d6409f", "#12a594", "#ffb224", "#6e56cf",
 )
 SNAPSHOT_MAX_BYTES = 4 * 1024 * 1024
+CATALOG_MAX_DOCUMENTS = 200
+CATALOG_MAX_CONTENT_BYTES = 8 * 1024 * 1024
 # AI control registry beside remote.db (ai-access design §3, R-A0). Kept as a separate
 # file so the strict Documents schema signature never changes when ACP is off.
 AI_CONTROL_DB = "ai-control.db"
@@ -97,6 +100,30 @@ class SnapshotChanged(ValueError):
 
 class SnapshotTooLarge(InvalidRequest):
     code = "payload_too_large"
+
+
+class CatalogMutationError(ValueError):
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+def _catalog_parts(path: str) -> tuple[str, ...]:
+    return tuple(path.split("/"))
+
+
+def _catalog_alias(part: str) -> str:
+    # Win32 strips trailing dots/spaces from components; macOS can decompose Unicode.
+    # Check aliases even for rows written by the older, less restrictive PUT protocol.
+    return unicodedata.normalize("NFC", part.rstrip(" .").upper().casefold())
+
+
+def _catalog_collision(a: tuple[str, ...], b: tuple[str, ...]) -> bool:
+    """Either tree occupies the other's path, or they disagree on a shared prefix spelling."""
+    for left, right in zip(a, b):
+        if left != right:
+            return _catalog_alias(left) == _catalog_alias(right)
+    return True
 
 
 class CredentialInvalid(PermissionError):
@@ -616,3 +643,138 @@ class Store:
     def delete(self, space_id: str, path: str, user_id: str | None) -> DocRow:
         """Leave a tombstone: a Studio that was offline has to learn the document went."""
         return self._write(space_id, path, None, user_id)
+
+    def mutate_catalog(
+        self, mutation: protocol.CatalogMutation, user_id: str, *, active_paths: tuple[str, ...],
+    ) -> tuple[list[DocRow], int, list[str]]:
+        """CAS the snapshot cursor and commit the entire Markdown delta (§16.7, VS-229)."""
+        project_id, path, target = mutation.scope, mutation.path, mutation.target
+        operation = mutation.operation
+        source_parts = _catalog_parts(path)
+        target_parts = _catalog_parts(target) if target is not None else None
+        folder = operation.endswith("_folder")
+        with self._tx() as db:
+            project = self.project(project_id)
+            if project.storage_epoch != mutation.expected_epoch or project.seq != mutation.expected_rev:
+                raise CatalogMutationError("snapshot_changed")
+            if operation == "create_folder":
+                # No empty directory or folder metadata in the remote snapshot (§16.6).
+                raise CatalogMutationError("unsupported_operation")
+            if target_parts is not None and _catalog_collision(source_parts, target_parts):
+                raise CatalogMutationError("target_exists")
+            active_parts = tuple(map(_catalog_parts, active_paths))
+            for parts in active_parts:
+                if (_catalog_collision(source_parts, parts)
+                        or target_parts is not None and _catalog_collision(target_parts, parts)):
+                    raise CatalogMutationError("active_room")
+
+            sources: list[str] = []
+            for (existing,) in db.execute(
+                "SELECT path FROM docs WHERE space_id=? AND deleted=0 ORDER BY path", (project_id,),
+            ):
+                if operation != "create" and (existing == path if not folder else existing.startswith(path + "/")):
+                    sources.append(existing)
+                    if len(sources) > CATALOG_MAX_DOCUMENTS:
+                        raise CatalogMutationError("payload_too_large")
+                    continue
+                existing_parts = _catalog_parts(existing)
+                if _catalog_collision(source_parts, existing_parts) or (
+                    target_parts is not None and _catalog_collision(target_parts, existing_parts)
+                ):
+                    raise CatalogMutationError("target_exists")
+            if operation != "create" and not sources:
+                raise CatalogMutationError("not_found")
+
+            writes: list[tuple[str, str]] = []
+            referrer_writes: list[tuple[str, str]] = []
+            written_bytes = 0
+
+            def stage(new_path: str, text: str, *, referrer: bool = False) -> None:
+                nonlocal written_bytes
+                # Bound live memory and fan-out as we load Markdown, not after reading
+                # the entire subtree. Reserve room for the snapshot row's metadata.
+                size = len(json.dumps(text, ensure_ascii=False).encode("utf-8"))
+                written_bytes += size
+                if (len(text.encode("utf-8")) > protocol.MAX_DOC_BYTES
+                        or size > SNAPSHOT_MAX_BYTES - 4096 or written_bytes > CATALOG_MAX_CONTENT_BYTES):
+                    raise CatalogMutationError("payload_too_large")
+                (referrer_writes if referrer else writes).append((new_path, text))
+
+            if operation == "create":
+                assert mutation.content is not None
+                stage(path, mutation.content)
+            seen: dict[tuple[str, ...], tuple[str, ...]] = {}
+            leaves: set[tuple[str, ...]] = set()
+            moved: dict[str, str] = {}
+            for existing in sources:
+                protocol.catalog_path(existing)
+                # The source may contain historical aliases or a file/directory overlap
+                # that predate VS-229. Never relocate or delete an ambiguous subtree.
+                parts = _catalog_parts(existing)
+                aliases = tuple(map(_catalog_alias, parts))
+                if aliases in seen:
+                    raise CatalogMutationError("target_exists")
+                for depth in range(1, len(parts) + 1):
+                    alias, prefix = aliases[:depth], parts[:depth]
+                    if alias in leaves or seen.setdefault(alias, prefix) != prefix:
+                        raise CatalogMutationError("target_exists")
+                leaves.add(aliases)
+                if target is not None:
+                    moved[existing] = protocol.catalog_path(target + existing[len(path):])
+
+            referrers: list[str] = []
+            affected = len(sources)
+
+            def check_referrer(existing: str) -> None:
+                nonlocal affected
+                if any(_catalog_collision(_catalog_parts(existing), parts) for parts in active_parts):
+                    raise CatalogMutationError("active_room")
+                # Never report a non-canonical path or start rewriting a legacy
+                # path which this catalog API would not accept from a client.
+                protocol.catalog_path(existing)
+                affected += 1
+                if affected > CATALOG_MAX_DOCUMENTS:
+                    raise CatalogMutationError("payload_too_large")
+
+            if target is not None:
+                # Plan from this exact epoch/seq inside the transaction. Stream
+                # bodies through the planner; retain only titles and staged writes.
+                def bodies() -> Iterator[tuple[str, str]]:
+                    yield from db.execute(
+                        "SELECT path, content FROM docs WHERE space_id=? AND deleted=0 ORDER BY path",
+                        (project_id,),
+                    )
+
+                titles = {existing: catalog_links.wiki_title(existing, text) for existing, text in bodies()}
+                before = catalog_links.WikiIndex(titles)
+                if folder:
+                    after = catalog_links.WikiIndex({
+                        moved.get(existing, existing): title for existing, title in titles.items()
+                    })
+                    for existing, text in bodies():
+                        try:
+                            new_text = catalog_links.mend(text, existing, moved, path, target, before, after)
+                        except catalog_links.UnrepresentableLink as exc:
+                            raise CatalogMutationError("invalid_request") from exc
+                        except catalog_links.LinkExpansionTooLarge as exc:
+                            raise CatalogMutationError("payload_too_large") from exc
+                        if existing in moved:
+                            stage(moved[existing], new_text)
+                        elif new_text != text:
+                            check_referrer(existing)
+                            stage(existing, new_text, referrer=True)
+                    # A single final version of each moved body, then writes to
+                    # outside referrers; clients receive normal revision order.
+                    writes.extend(referrer_writes)
+                else:
+                    for existing, text in bodies():
+                        if existing == path:
+                            stage(target, text)
+                        elif catalog_links.refers_to(text, existing, path, before):
+                            check_referrer(existing)
+                            referrers.append(existing)
+            if project.seq + len(sources) + len(writes) > 2**63 - 1:
+                raise CatalogMutationError("payload_too_large")
+            delta = [self.delete(project_id, existing, user_id) for existing in sources]
+            delta.extend(self.put(project_id, new, text, user_id) for new, text in writes)
+            return delta, delta[-1].rev, referrers

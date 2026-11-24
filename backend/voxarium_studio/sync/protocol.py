@@ -19,6 +19,8 @@ from urllib.parse import urlsplit, urlunsplit
 # socket_url_v2()/parse_hello_v2(). Neither branch falls back to the other.
 WIRE_V2_VERSION = 2
 CATALOG_API_VERSION = 2
+CATALOG_MUTATIONS = "catalog_mutations"
+CATALOG_MUTATIONS_HEADER = "X-Voxarium-Catalog-Mutations"
 LEGACY_RUNNER_PROTOCOL_VERSION = 1
 PROTOCOL_VERSION = LEGACY_RUNNER_PROTOCOL_VERSION
 V2_CAPABILITIES = (
@@ -152,10 +154,13 @@ class HelloError(ValueError):
 def parse_hello_v2(raw: object) -> dict:
     """Shape-check one v2 hello frame (server-design §3.1), before ANY comparison.
 
-    Exact field sets, no bool-as-int, no coercion. Identity/epoch/cursor/account
-    comparisons belong to the caller, which knows the captured binding.
+    Exact field sets (with or without the negotiated catalog extension), no
+    bool-as-int, no coercion. Identity/epoch/cursor/account comparisons belong
+    to the caller, which knows the captured binding.
     """
-    if not isinstance(raw, dict) or raw.get("t") != "hello" or raw.keys() != _HELLO_V2_FIELDS:
+    if (not isinstance(raw, dict) or raw.get("t") != "hello"
+            or raw.keys() not in (_HELLO_V2_FIELDS, _HELLO_V2_FIELDS | {CATALOG_MUTATIONS})
+            or CATALOG_MUTATIONS in raw and raw[CATALOG_MUTATIONS] is not True):
         raise HelloError()
     protocol = raw["protocol"]
     if type(protocol) is not int:

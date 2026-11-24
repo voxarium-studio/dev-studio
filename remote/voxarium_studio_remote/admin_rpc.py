@@ -1,8 +1,16 @@
 """Bounded, allowlisted stdin RPC for the SSH boundary (dev spec §16.9)."""
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
+import os
 import re
+import socket
+import stat
+import tempfile
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import UUID
 
@@ -12,6 +20,11 @@ from .protocol import PROTOCOL_VERSION
 ADMIN_RPC_VERSION = 1
 MAX_REQUEST_BYTES = 16 * 1024
 MAX_RESPONSE_BYTES = 256 * 1024
+# The v1 capabilities reply is checked against an exact list by released Admins.
+# Probe this optional read directly; an old v1 peer answers invalid_request.
+AI_TELEMETRY_OPERATION = "ai.telemetry"
+_TELEMETRY_BYTES = 512
+_TELEMETRY_TIMEOUT = 2.0
 OPERATIONS = (
     "capabilities", "users.list", "users.get", "users.create", "users.update",
     "users.rotate", "users.revoke", "users.delete", "projects.list", "projects.update",
@@ -65,9 +78,9 @@ def _project_id(value):
 
 
 def validate_payload(operation, p):
-    if operation not in OPERATIONS:
+    if operation != AI_TELEMETRY_OPERATION and operation not in OPERATIONS:
         raise RPCValidationError()
-    if operation in ("capabilities", "migration.inspect"):
+    if operation in ("capabilities", "migration.inspect", AI_TELEMETRY_OPERATION):
         _fields(p)
     elif operation in ("users.list", "projects.list"):
         _fields(p, optional=("limit", "after", "include_deleted") if operation == "users.list" else ("limit", "after"))
@@ -115,6 +128,113 @@ def decode_json(raw: bytes, limit: int):
         return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=lambda _: (_ for _ in ()).throw(RPCValidationError()))
     except (ValueError, UnicodeError, RecursionError):
         raise RPCValidationError() from None
+
+
+def _validate_ai_snapshot(result: dict) -> dict:
+    _fields(result, ("state",), ("allowed_publications", "active_executor_leases"))
+    if result["state"] == "enabled":
+        _fields(result, ("state", "allowed_publications", "active_executor_leases"))
+        _integer(result["allowed_publications"], low=0)
+        _integer(result["active_executor_leases"], low=0)
+    elif result["state"] in ("disabled", "unsupported", "unavailable"):
+        _fields(result, ("state",))
+    else:
+        raise RPCValidationError()
+    return result
+
+
+def _telemetry_directory(data_dir: Path) -> Path:
+    # Never put the socket on the shared data volume or in the network namespace
+    # (Admin's container can use host networking). The Docker CLI and service run
+    # as the same uid. A data path discriminator isolates separate local installs.
+    digest = hashlib.sha256(os.fsencode(data_dir.resolve())).hexdigest()[:24]
+    return Path(tempfile.gettempdir()) / f"vxs-{os.geteuid()}-{digest}"
+
+
+def _check_private_directory(directory: Path) -> None:
+    mode = directory.lstat()
+    if not stat.S_ISDIR(mode.st_mode) or mode.st_uid != os.geteuid() or mode.st_mode & 0o077:
+        raise PermissionError("Admin IPC directory is not private")
+
+
+@asynccontextmanager
+async def serve_ai_telemetry(data_dir: Path, snapshot):
+    """Serve a single fixed aggregate on accept, inside the Remote CLI lifespan.
+
+    No request payload is read and there is no HTTP route. A process lock keeps
+    a second listener from replacing a live socket and permits recovery on crash.
+    An unavailable IPC listener must not take Documents or ACP offline.
+    """
+    if os.name != "posix" or not hasattr(socket, "AF_UNIX"):
+        yield
+        return
+    import fcntl
+
+    async def reply(_reader, writer):
+        try:
+            try:
+                result = _validate_ai_snapshot(snapshot())
+            except Exception:
+                result = {"state": "unavailable"}
+            writer.write(json.dumps(result, separators=(",", ":")).encode("ascii"))
+            await asyncio.wait_for(writer.drain(), _TELEMETRY_TIMEOUT)
+        except (OSError, TimeoutError):
+            pass
+        finally:
+            writer.close()
+
+    lock = None
+    server = None
+    try:
+        try:
+            directory = _telemetry_directory(data_dir)
+            directory.mkdir(mode=0o700, exist_ok=True)
+            _check_private_directory(directory)
+            lock = os.open(directory / "lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            address = directory / "ai.sock"
+            address.unlink(missing_ok=True)
+            server = await asyncio.start_unix_server(reply, path=str(address))
+        except (OSError, ValueError, RuntimeError):
+            pass
+        yield
+    finally:
+        try:
+            if server is not None:
+                server.close()
+                await server.wait_closed()
+                try:
+                    address.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        finally:
+            if lock is not None:
+                os.close(lock)
+
+
+def _read_ai_telemetry(data_dir: Path) -> dict:
+    if os.name != "posix" or not hasattr(socket, "AF_UNIX"):
+        return {"state": "unsupported"}
+    try:
+        directory = _telemetry_directory(data_dir)
+        _check_private_directory(directory)
+        deadline = time.monotonic() + _TELEMETRY_TIMEOUT
+        raw = bytearray()
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(_TELEMETRY_TIMEOUT)
+            conn.connect(str(directory / "ai.sock"))
+            while len(raw) <= _TELEMETRY_BYTES:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                conn.settimeout(remaining)
+                chunk = conn.recv(_TELEMETRY_BYTES + 1 - len(raw))
+                if not chunk:
+                    return _validate_ai_snapshot(decode_json(bytes(raw), _TELEMETRY_BYTES))
+                raw.extend(chunk)
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return {"state": "unavailable"}
 
 
 def parse_request(raw):
@@ -226,7 +346,10 @@ def handle_request(raw: bytes, data_dir: Path) -> bytes:
             except RPCValidationError: pass
         request = parse_request(raw)
         request_id = request["request_id"]
-        if request["operation"] == "migration.inspect":
+        if request["operation"] == AI_TELEMETRY_OPERATION:
+            # Never bootstrap a database or infer current service state from env.
+            result = _read_ai_telemetry(data_dir)
+        elif request["operation"] == "migration.inspect":
             from .migrations import inspect_database
             report = inspect_database(Path(data_dir) / "remote.db")
             result = {k: report[k] for k in ("schema_version", "target_schema_version", "users")}
@@ -277,7 +400,9 @@ def validate_response(raw: bytes, request_id: str, operation: str) -> dict:
         if obj["error"]["code"] not in ERROR_MESSAGES or not isinstance(obj["error"]["message"], str): raise RPCValidationError()
         return {"error": {"code": obj["error"]["code"], "message": ERROR_MESSAGES[obj["error"]["code"]]}}
     result = obj["result"]
-    if operation == "capabilities":
+    if operation == AI_TELEMETRY_OPERATION:
+        _validate_ai_snapshot(result)
+    elif operation == "capabilities":
         _fields(result, ("protocol", "schema_version", "admin_rpc_version", "operations"))
         for k in ("protocol", "schema_version", "admin_rpc_version"): _integer(result[k])
         if result["admin_rpc_version"] != 1 or result["operations"] != list(OPERATIONS): raise RPCValidationError()

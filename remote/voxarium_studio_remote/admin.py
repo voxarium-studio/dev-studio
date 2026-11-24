@@ -102,6 +102,15 @@ MESSAGES = {
     "en": {
         "settings": "Connection settings", "find": "Find Remote", "install": "Install with Docker",
         "telemetry": "Telemetry", "users": "Users", "exit": "Exit", "back": "Back",
+        "ai_telemetry": "AI Remote",
+        "ai_telemetry_enabled": "Enabled",
+        "ai_telemetry_disabled": "Disabled on the server",
+        "ai_telemetry_unsupported": "Not supported by this server version",
+        "ai_telemetry_unavailable": "Unavailable",
+        "ai_telemetry_publications": "Allowed publications: {count}",
+        "ai_telemetry_leases": "Active executor leases: {count}",
+        "ai_telemetry_hint": "Publications count unique exports; leases count executor registrations. Neither measures consent or counts physical PCs.",
+        "system_telemetry_unavailable": "Could not read system telemetry.",
         "save": "Save connection", "deploy": "Install", "main": "Main menu",
         "test_connection": "Test connection", "testing": "Checking SSH connection…",
         "connected": "SSH connection successful. Settings were not saved; Docker and Remote were not checked.",
@@ -140,6 +149,15 @@ MESSAGES = {
     "ru": {
         "settings": "Настройки подключения", "find": "Найти Remote", "install": "Установить через Docker",
         "telemetry": "Телеметрия", "users": "Пользователи", "exit": "Выход", "back": "Назад",
+        "ai_telemetry": "Удалённый ИИ",
+        "ai_telemetry_enabled": "Включён",
+        "ai_telemetry_disabled": "Отключён на сервере",
+        "ai_telemetry_unsupported": "Не поддерживается этой версией сервера",
+        "ai_telemetry_unavailable": "Недоступен",
+        "ai_telemetry_publications": "Разрешённые публикации: {count}",
+        "ai_telemetry_leases": "Активные подключения исполнителей: {count}",
+        "ai_telemetry_hint": "Публикации считаются по уникальным экспортам, подключения — по регистрациям исполнителей. Эти числа не показывают согласие или число физических ПК.",
+        "system_telemetry_unavailable": "Не удалось получить системную телеметрию.",
         "save": "Сохранить подключение", "deploy": "Установить", "main": "Главное меню",
         "test_connection": "Проверить подключение", "testing": "Проверка SSH-подключения…",
         "connected": "SSH-подключение успешно. Настройки не сохранены; Docker и Remote не проверялись.",
@@ -670,6 +688,9 @@ def menu(
                         show_result(messages["find"], f"{item.name} [{item.status}] {item.image} · {suffix}", messages)
                     status = None
                     continue
+                if choice == "telemetry":
+                    telemetry_menu(admin, messages)
+                    continue
                 item = single_installation(admin, messages)
                 if item is None:
                     continue
@@ -679,12 +700,44 @@ def menu(
                     users_menu(admin, item, messages)
                 elif choice == "projects":
                     projects_menu(admin, item, messages)
-                else:
-                    show_result(messages[choice], admin.telemetry(item), messages)
             except (AdminError, OSError, ValueError) as exc:
                 show_result(messages["error"], exc, messages, error=True)
     except (EOFError, KeyboardInterrupt, typer.Abort):
         typer.secho(messages["cancelled"], fg=typer.colors.YELLOW)
+
+
+def telemetry_menu(admin: RemoteAdmin, messages: dict[str, str]) -> None:
+    snapshot = {"state": "unavailable"}
+    error = False
+    try:
+        item = single_installation(admin, messages)
+        if item is None:
+            return
+        system = admin.telemetry(item)
+    except (AdminError, OSError, ValueError):
+        # Host/Docker diagnostics can contain private server details. If system
+        # telemetry failed, do not guess the AI state or try a second read.
+        system = messages["system_telemetry_unavailable"]
+        error = True
+    else:
+        if item.status == "running":
+            read_ai = getattr(admin, "telemetry_ai", None)
+            if read_ai is not None:
+                snapshot = read_ai(item)
+    show_result(messages["telemetry"], f"{system}\n\n{_format_ai_telemetry(snapshot, messages)}",
+                messages, error=error)
+
+
+def _format_ai_telemetry(snapshot: dict, messages: dict[str, str]) -> str:
+    state = snapshot["state"]
+    rows = [f"{messages['ai_telemetry']}: {messages['ai_telemetry_' + state]}"]
+    if state == "enabled":
+        rows.extend((
+            messages["ai_telemetry_publications"].format(count=snapshot["allowed_publications"]),
+            messages["ai_telemetry_leases"].format(count=snapshot["active_executor_leases"]),
+            messages["ai_telemetry_hint"],
+        ))
+    return "\n".join(rows)
 
 
 def main() -> None:

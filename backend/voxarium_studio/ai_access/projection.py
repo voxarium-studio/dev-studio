@@ -44,6 +44,7 @@ from pydantic import BaseModel
 
 from .protocol import (
     MAX_CHUNK_BYTES,
+    MAX_INDEX_ROWS_PER_EXPORT,
     MAX_PAGE_ITEMS,
     MAX_PAGE_PAYLOAD_BYTES,
     MAX_VISIBLE_RECORD_BYTES,
@@ -56,6 +57,7 @@ from .protocol import (
     Target,
     canonical_hash,
     canonical_json,
+    check_local_id,
 )
 
 REDACTED = "[redacted]"
@@ -213,6 +215,81 @@ class PageDTO(Strict):
     next_cursor: str | None
 
 
+class ProducerPlanTaskDTO(Strict):
+    id: str
+    display_id: str
+    title: str
+    status: str
+
+
+class ProducerPlanItemDTO(Strict):
+    id: str
+    text: str
+    done: bool
+    tasks: list[ProducerPlanTaskDTO]
+
+
+class ProducerPlanDTO(Strict):
+    items: list[ProducerPlanItemDTO]
+    truncated: bool
+    next_cursor: str | None = None
+
+
+def producer_plan(chat: Any, tasks: Mapping[str, tuple[Any, str]], redactor: Redactor, *,
+                  target: Target, grant_id: str, grant_revision: int, cursor: str | None) -> ProducerPlanDTO:
+    """§16.12: visible checklist only; no tool inputs, justifications or draft plan."""
+    items: list[ProducerPlanItemDTO] = []
+    truncated = False
+    seen: set[str] = set()
+    remaining_links = MAX_INDEX_ROWS_PER_EXPORT
+    for item in chat.producer_checklist:
+        try:
+            item_id = check_local_id(item.get("id"))
+        except ProtocolError:
+            # Older checklists may not have ids. Reading remotely never migrates them.
+            item_id = f"legacy-plan-{len(items) + 1}"
+        if item_id in seen or len(items) >= MAX_PAGE_ITEMS:
+            truncated = True
+            continue
+        seen.add(item_id)
+        items.append(ProducerPlanItemDTO(id=item_id, text=_safe_label(item.get("text"), redactor, 480),
+                                         done=item.get("done") is True, tasks=[]))
+        for task_id in dict.fromkeys(record.get("id") for record in item.get("tasks", [])):
+            value = tasks.get(task_id)
+            if value is None:
+                continue  # no adjacent-team/chat data or stale copied task record
+            row, display_id = value
+            if str(row.status) in TASK_STATUSES:
+                if remaining_links == 0:
+                    truncated = True
+                    break
+                remaining_links -= 1
+                items[-1].tasks.append(ProducerPlanTaskDTO(id=row.id, display_id=_safe_label(display_id, redactor),
+                    title=_safe_label(row.title, redactor, 480), status=str(row.status)))
+
+    revision = canonical_hash({"grant_revision": grant_revision, "truncated": truncated,
+                               "items": [item.model_dump(mode="json") for item in items]})
+    binding = CursorBinding(target, f"producer-plan:{grant_id}:{chat.id}", int(revision[:15], 16))
+    offset = decode_cursor(cursor, binding) if cursor is not None else 0
+    atoms = [(item, task) for item in items for task in (item.tasks or [None])]
+    if offset > len(atoms):
+        raise ProtocolError(ErrorCode.SNAPSHOT_CHANGED)
+    page: dict[str, ProducerPlanItemDTO] = {}
+    budget = 80  # leaves room for the usual status, target, and ACP envelope
+    for item, task in atoms[offset:]:
+        needed = (0 if item.id in page else 4) + (0 if task is None else 4)
+        if budget < needed:
+            break
+        budget -= needed
+        if item.id not in page:
+            page[item.id] = item.model_copy(update={"tasks": []})
+        if task is not None:
+            page[item.id].tasks.append(task)
+        offset += 1
+    return ProducerPlanDTO(items=list(page.values()), truncated=truncated,
+                           next_cursor=encode_cursor(binding, offset) if offset < len(atoms) else None)
+
+
 TASK_STATUSES = frozenset({
     "todo", "pending", "in_progress", "needs_review", "blocked", "done", "cancelled",
 })
@@ -290,9 +367,10 @@ def chat_status(
     error_code: str | None = None,
     cost_estimated: bool = True,
     usage_unavailable: bool = False,
+    owner_producer: bool = False,
 ) -> ResourceStatusDTO:
-    """Status DTO of an ordinary ``AgentChat``; Producer chats are outside ACP/1 (§5)."""
-    if _get(chat, "producer_mode") or _get(chat, "producer_workspace"):
+    """Status DTO; the executor must separately admit the exact Producer grant (VS-223)."""
+    if not owner_producer and (_get(chat, "producer_mode") or _get(chat, "producer_workspace")):
         raise ProtocolError(ErrorCode.NOT_AVAILABLE)
     if status not in CHAT_STATUSES:
         raise ProtocolError("unsupported_status")
@@ -345,6 +423,25 @@ STATUS_KINDS: dict[str, str] = {
 
 EXCLUDED_KINDS = frozenset({"remote_control"})
 _HANDOFF_KEYS = frozenset({"session_url", "connect_url", "environment_id"})
+_PRIVATE_PROSE_KEYS = _HANDOFF_KEYS | frozenset({
+    "hidden", "internal", "private", "system_prompt", "developer_message", "tool_use", "tool_result",
+    "replaces_history",
+})
+# Reserved Studio/runtime delimiters are not natural conversation input. Match only
+# actual delimiters, not ordinary prose mentioning a plan, an agent or a tool.
+_INTERNAL_MARKER = re.compile(
+    r"(?im)^[ \t]*(?:---[ \t]*(?:BEGIN|END) REQUIRED (?:SKILL|DOCUMENT)\b"
+    r"|={3,}\s*MEMORY_SUMMARY (?:BEGINS|ENDS)\b|# AGENTS\.md instructions for\b)"
+    r"|<\s*/?\s*(?:instructions|environment_context|user_instructions|system"
+    r"|developer|memory_(?:instructions|context|summary)|producer_[a-z_]+"
+    r"|tool_(?:use|result))\b[^>]*>"
+    r"|\[/?(?:INST|SYSTEM|DEVELOPER)\]|<<\s*/?SYS\s*>>|<\|[^\r\n|]{1,80}\|>",
+)
+
+
+def has_internal_marker(text: str) -> bool:
+    """Shared ingress/replay check for known prompt envelopes."""
+    return _INTERNAL_MARKER.search(text) is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -402,6 +499,26 @@ def project_message(
             role=role, kind=kind, text=redactor(_get(message, "text") or ""), **common,
         )
     return None
+
+
+def project_owner_producer_message(
+    message: Any, *, resource_id: str, redactor: Redactor, origin: str = "local",
+) -> ProjectedMessage | None:
+    """VS-223: only regular visible dialogue, never the plan, tool events or internal context."""
+    role = _get(message, "role")
+    text = _get(message, "text")
+    data = _get(message, "data") or {}
+    if (_get(message, "kind") != "text" or role not in ("user", "assistant")
+            or not isinstance(text, str) or not text.strip() or has_internal_marker(text)
+            or (role == "assistant" and "<!--" in text)
+            or not isinstance(data, Mapping) or _PRIVATE_PROSE_KEYS & data.keys()):
+        return None
+    return ProjectedMessage(
+        resource_id=resource_id, message_id=str(_get(message, "id")), role=role,
+        kind="text", text=redactor(text), created_at=to_ms(_get(message, "created_at")) or 0,
+        origin=origin,
+        delivery="queued" if role == "user" and data.get("delivery") == "queued" else "delivered",
+    )
 
 
 def task_documents(task: Any, *, redactor: Redactor) -> list[ProjectedMessage]:

@@ -116,6 +116,18 @@ def test_capabilities_exact_dto_when_mounted(client: TestClient, store: Store) -
     assert client.get(CAPS, headers=bearer(key)).json() == body
 
 
+def test_capabilities_negotiates_live_workflows_without_changing_legacy(client: TestClient, store: Store) -> None:
+    _, key = person(store)
+    feature = {p.AI_FEATURES_HEADER: p.LIVE_WORKFLOWS_FEATURE}
+    legacy = client.get(CAPS, headers=bearer(key)).json()
+    enabled = client.get(CAPS, headers={**bearer(key), **feature})
+    assert enabled.status_code == 200 and enabled.headers["cache-control"] == "no-store"
+    assert enabled.json() == legacy | {"ai_control": {"versions": [1], "features": ["live_workflows_v1"]}}
+    assert client.get(CAPS, headers=feature).status_code == 401
+    assert client.get(CAPS, headers={**bearer(key), **feature, "X-VXS-Client-ID": U()}).status_code == 400
+    assert client.get(CAPS, headers={**bearer(key), p.AI_FEATURES_HEADER: "future_v1"}).json() == legacy
+
+
 def test_capabilities_absent_when_acp_is_off(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
     _, key = person(store)
     with serve(store, ai_control=False) as client:
@@ -372,7 +384,7 @@ class Scene:
         self.alice, self.alice_key = person(store, "Alice")
         self.bob, self.bob_key = person(store, "Bob")
         self.sid = client.get(CAPS, headers=bearer(self.alice_key)).json()["server_instance_id"]
-        self.ex_headers, self.ex_reg = register(client, self.alice_key, "studio")
+        self.ex_headers, self.ex_reg = register(client, self.alice_key, "studio", "Fixture PC")
         self.rq_headers, self.rq_reg = register(client, self.bob_key, "android")
 
     @staticmethod
@@ -408,21 +420,54 @@ class Scene:
                  "resource_scope": "all_resources_in_selected_teams", "resource_ids": [],
                  "execution_policy_digest": "1" * 64, "issued_at": now, "expires_at": now + 3_600_000,
                  "revoked_at": None}
-        put = {"export_id": self.export_id, "export_revision": 1, "grant_id": self.grant_id,
-               "expected_revision": 0, "revision": 1, "grant": grant,
-               "hash": p.semantic_hash(p.grant_record(self.export_id, 1, grant))}
-        assert self.answer(ex, "grant.put", put)["state"] == "completed"
+        assert self.put(ex, grant)["state"] == "completed"
         rows = [{"resource_id": "task_1", "kind": "task", "team_id": "t1", "member_id": None,
                  "remote_origin": None, "revision": 1}]
+        self.index(ex, rows)
+
+    def put(self, ex, grant: dict, expected: int = 0) -> dict:
+        return self.answer(ex, "grant.put", {
+            "export_id": self.export_id, "export_revision": 1, "grant_id": grant["grant_id"],
+            "expected_revision": expected, "revision": grant["revision"], "grant": grant,
+            "hash": p.semantic_hash(p.grant_record(self.export_id, 1, grant)),
+        })
+
+    def index(self, ex, rows: list[dict], index_revision: int = 1) -> None:
         digest = p.index_rows_hash(rows)
         self.answer(ex, "resource.index.begin", {"export_id": self.export_id, "export_revision": 1,
-                                                 "index_revision": 1, "row_count": 1, "hash": digest})
-        self.answer(ex, "resource.index.page", {"index_revision": 1, "page_no": 0, "rows": rows})
-        assert self.answer(ex, "resource.index.commit", {"index_revision": 1, "hash": digest})["state"] == "completed"
+                                                 "index_revision": index_revision, "row_count": len(rows), "hash": digest})
+        if rows:
+            self.answer(ex, "resource.index.page", {"index_revision": index_revision, "page_no": 0, "rows": rows})
+        assert self.answer(ex, "resource.index.commit", {
+            "index_revision": index_revision, "hash": digest,
+        })["state"] == "completed"
 
     def request(self, rq) -> str:
         return self.send(rq, "request", {"target": self.target, "grant_id": self.grant_id, "grant_revision": 1,
                                          "op": "resource.get", "resource_id": "task_1", "payload": {}})
+
+    def owner_grant(self, registration: dict, scope: str, *, plan: bool = False) -> dict:
+        producer = scope == p.OWNER_PRODUCER_THREAD_SCOPE
+        operations = (p.OWNER_PRODUCER_THREAD_PERMISSIONS if producer else p.OWNER_TASK_THREAD_PERMISSIONS)
+        if plan:
+            operations |= {p.VIEW_PRODUCER_PLAN_PERMISSION}
+        now = time.time_ns() // 1_000_000
+        return {"grant_id": U(), "revision": 1, "target": self.target, "grantee_user_id": registration["user_id"],
+                "grantee_registration_id": registration["registration_id"], "operations": sorted(operations),
+                "team_ids": ["t1"], "member_ids": ["m1"], "resource_scope": scope,
+                "resource_ids": ["chat_1"] if producer else [], "execution_policy_digest": "1" * 64,
+                "issued_at": now, "expires_at": now + 3_600_000, "revoked_at": None}
+
+    def owner_request(self, grant: dict, op: str, resource: str | None = None, payload=None, **extra) -> dict:
+        return {"target": self.target, "grant_id": grant["grant_id"], "grant_revision": grant["revision"],
+                "op": op, "expected_executor_epoch": self.epoch, "payload": payload or {},
+                **({"resource_id": resource} if resource is not None else {}), **extra}
+
+    def forwarded(self, ex, rq, request: dict) -> tuple[str, str]:
+        rid = self.send(rq, "request", request)
+        forward = ex.receive_json()
+        assert forward["type"] == "forward" and forward["body"]["request"] == request
+        return rid, forward["request_id"]
 
 
 def test_delete_own_registration_closes_its_socket_and_revokes_grants(client: TestClient, store: Store) -> None:
@@ -513,6 +558,217 @@ def test_control_socket_full_round_trip(client: TestClient, store: Store) -> Non
         rid = sc.request(rq)
         assert rq.receive_json() == {"acp": 1, "type": "response", "request_id": rid,
                                      "body": {"target": sc.target, "state": "rejected", "code": "offline"}}
+
+
+def _index_resource(resource_id: str, kind: str, member_id="m1", team_id="t1") -> dict:
+    return {"resource_id": resource_id, "kind": kind, "team_id": team_id, "member_id": member_id,
+            "remote_origin": None, "revision": 1}
+
+
+@pytest.mark.parametrize("scope", [p.OWNER_TASK_THREAD_SCOPE, p.OWNER_PRODUCER_THREAD_SCOPE])
+def test_owner_scopes_require_a_same_owner_android(client: TestClient, store: Store, scope: str) -> None:
+    sc = Scene(client, store)
+    _, owner_studio = register(client, sc.alice_key, "studio")
+    _, owner_android = register(client, sc.alice_key, "android")
+    with client.websocket_connect(CONTROL, headers=sc.ex_headers) as ex, \
+            client.websocket_connect(CONTROL, headers=sc.rq_headers) as rq:
+        sc.setup(ex, rq)
+        for grantee in (sc.rq_reg, owner_studio):
+            assert sc.put(ex, sc.owner_grant(grantee, scope))["code"] == "not_available"
+        allowed = sc.owner_grant(owner_android, scope)
+        assert sc.put(ex, allowed)["state"] == "completed"
+        # Existing grants cannot be changed in-place into or out of an owner scope.
+        changed = allowed | {"revision": 2, "resource_scope": "all_resources_in_selected_teams", "resource_ids": []}
+        assert sc.put(ex, changed, expected=1)["code"] == "revision_conflict"
+        assert client.app.state.ai_store.grant(allowed["grant_id"]).record == allowed
+        # Same project and valid Android are not enough to discover another device's grant.
+        visible = sc.answer(rq, "directory.list", {"features": ["live_workflows_v1"]})["result"]["targets"]
+        assert [row["grant"]["grant_id"] for row in visible] == [sc.grant_id]
+
+
+def test_directory_projects_labels_only_when_requested_and_granted(client: TestClient, store: Store) -> None:
+    sc = Scene(client, store)
+    with client.websocket_connect(CONTROL, headers=sc.ex_headers) as ex, \
+            client.websocket_connect(CONTROL, headers=sc.rq_headers) as rq:
+        sc.setup(ex, rq)
+        grant = sc.owner_grant(sc.rq_reg, p.OWNER_TASK_THREAD_SCOPE)
+        # Explicit legacy grants are still legal; newer single-agent grants may share labels.
+        grant |= {"resource_scope": "created_by_this_grantee", "operations": ["view_status", "create_task"],
+                  "team_name": "Core", "member_name": "Agent"}
+        assert sc.put(ex, grant)["state"] == "completed"
+        for features in ({}, {"features": ["live_workflows_v1"]}):
+            rows = sc.answer(rq, "directory.list", features)["result"]["targets"]
+            assert len(rows) == 2
+            entry = next(row for row in rows if row["grant"]["grant_id"] == grant["grant_id"])
+            assert entry["display_name"] == "Game" and entry["target"] == sc.target
+            assert entry["grant"]["team_ids"] == ["t1"] and entry["grant"]["member_ids"] == ["m1"]
+            if features:
+                assert entry["registration_label"] == "Fixture PC"
+                assert (entry["grant"]["team_name"], entry["grant"]["member_name"]) == ("Core", "Agent")
+            else:
+                assert "registration_label" not in entry
+                assert not ({"team_name", "member_name"} & entry["grant"].keys())
+
+
+@pytest.mark.parametrize("features", [[], ["future_v1"], ["live_workflows_v1"] * 2, "live_workflows_v1", None])
+def test_directory_feature_fields_are_strict(client: TestClient, store: Store, features) -> None:
+    _, key = person(store)
+    headers, _ = register(client, key, "studio")
+    with client.websocket_connect(CONTROL, headers=headers) as socket:
+        assert socket.receive_json()["type"] == "hello"
+        socket.send_text(p.frame("directory.list", U(), {"features": features}))
+        assert closed_code(socket) == p.CLOSE_PROTOCOL_ERROR
+
+
+def test_owner_scope_and_label_shapes_remain_strict(client: TestClient, store: Store) -> None:
+    sc = Scene(client, store)
+    with client.websocket_connect(CONTROL, headers=sc.ex_headers) as ex, \
+            client.websocket_connect(CONTROL, headers=sc.rq_headers) as rq:
+        sc.setup(ex, rq)
+        grant = sc.owner_grant(sc.rq_reg, p.OWNER_PRODUCER_THREAD_SCOPE, plan=True)
+        assert p.check_grant(grant) == grant
+        for invalid in (
+            {"team_name": "only one label"},
+            {"team_name": None, "member_name": "Agent"},
+            {"team_name": "x" * 121, "member_name": "Agent"},
+            {"team_name": "Core", "member_name": "Agent", "member_ids": ["m1", "m2"]},
+            {"resource_ids": ["chat_1", "chat_2"]},
+            {"revision": 2},
+            {"operations": grant["operations"] + ["run_task"]},
+            {"resource_scope": "selected_resources"},
+        ):
+            with pytest.raises(p.AcpError):
+                p.check_grant(grant | invalid)
+        for invalid in (False, 1, "true", None, {}):
+            with pytest.raises(p.AcpError):
+                p.check_payload("resource.get", {"include_plan": invalid})
+        with pytest.raises(p.AcpError):
+            p.check_payload("resource.list", {"include_plan": True})
+        assert p.check_payload("resource.get", {"include_plan": True, "plan_cursor": "opaque-cursor"})
+        for invalid in (None, " ", "a" * 513, 1):
+            with pytest.raises(p.AcpError):
+                p.check_payload("resource.get", {"include_plan": True, "plan_cursor": invalid})
+        with pytest.raises(p.AcpError):
+            p.check_payload("resource.get", {"plan_cursor": "opaque-cursor"})
+
+
+def test_owner_task_threads_only_cover_indexed_ordinary_tasks_and_note(client: TestClient, store: Store) -> None:
+    sc = Scene(client, store)
+    own_headers, own_reg = register(client, sc.alice_key, "android")
+    with client.websocket_connect(CONTROL, headers=sc.ex_headers) as ex, \
+            client.websocket_connect(CONTROL, headers=sc.rq_headers) as rq, \
+            client.websocket_connect(CONTROL, headers=own_headers) as own:
+        sc.setup(ex, rq)
+        assert own.receive_json()["type"] == "hello"
+        grant = sc.owner_grant(own_reg, p.OWNER_TASK_THREAD_SCOPE)
+        assert sc.put(ex, grant)["state"] == "completed"
+        sc.index(ex, [_index_resource("task_1", "task"), _index_resource("chat_1", "chat"),
+                      _index_resource("task_2", "task", member_id=None),
+                      _index_resource("task_3", "task", member_id="m2"),
+                      _index_resource("task_4", "task", team_id="t2")], index_revision=2)
+        for resource_id in ("chat_1", "task_2", "task_3", "task_4", "absent"):
+            request = sc.owner_request(grant, "resource.get", resource_id)
+            assert sc.answer(own, "request", request)["code"] == "not_available"
+        list_chat = sc.owner_request(grant, "resource.list", payload={"kind": "chat"})
+        assert sc.answer(own, "request", list_chat)["code"] == "not_available"
+        mutation = {"command_id": U(), "issued_at": time.time_ns() // 1_000_000}
+        start = sc.owner_request(grant, "task.start", "task_1", expected_resource_revision=1, **mutation)
+        assert sc.answer(own, "request", start)["code"] == "denied"
+
+        note = sc.owner_request(grant, "task.note", "task_1", {"text": "test note"}, **mutation)
+        rid, forward = sc.forwarded(ex, own, note)
+        sc.send(ex, "response", {"target": sc.target, "state": "completed", "command_id": mutation["command_id"]},
+                rid=forward)
+        assert own.receive_json()["request_id"] == rid
+        command = sc.owner_request(grant, "command.get", payload={"command_id": mutation["command_id"]})
+        rid, forward = sc.forwarded(ex, own, command)
+        receipt = {"command_id": mutation["command_id"], "op": "task.note", "resource_kind": "task",
+                   "resource_id": "task_1", "state": "completed"}
+        sc.send(ex, "response", {"target": sc.target, "state": "completed", "result": receipt}, rid=forward)
+        frame = own.receive_json()
+        assert frame["request_id"] == rid and frame["body"]["result"] == receipt
+
+
+def test_producer_plan_needs_new_exact_chat_consent_and_live_index(client: TestClient, store: Store) -> None:
+    sc = Scene(client, store)
+    own_headers, own_reg = register(client, sc.alice_key, "android")
+    with client.websocket_connect(CONTROL, headers=sc.ex_headers) as ex, \
+            client.websocket_connect(CONTROL, headers=sc.rq_headers) as rq, \
+            client.websocket_connect(CONTROL, headers=own_headers) as own:
+        sc.setup(ex, rq)
+        assert own.receive_json()["type"] == "hello"
+        legacy = sc.owner_grant(own_reg, p.OWNER_PRODUCER_THREAD_SCOPE)
+        producer = sc.owner_grant(own_reg, p.OWNER_PRODUCER_THREAD_SCOPE, plan=True)
+        for grant in (legacy, producer):
+            assert sc.put(ex, grant)["state"] == "completed"
+        assert sc.answer(own, "directory.list", {})["result"]["targets"] == []
+        sc.index(ex, [_index_resource("chat_1", "chat"), _index_resource("chat_2", "chat")], index_revision=2)
+        assert all("view_producer_plan" not in entry["grant"]["operations"]
+                   for entry in sc.answer(own, "directory.list", {})["result"]["targets"])
+        rows = sc.answer(own, "directory.list", {"features": ["live_workflows_v1"]})["result"]["targets"]
+        assert {row["grant"]["grant_id"] for row in rows if "view_producer_plan" in row["grant"]["operations"]} == {
+            producer["grant_id"],
+        }
+        for grant, resource, err in ((legacy, "chat_1", "denied"), (producer, "chat_2", "not_available")):
+            request = sc.owner_request(grant, "resource.get", resource, {"include_plan": True})
+            assert sc.answer(own, "request", request)["code"] == err
+        now = time.time_ns() // 1_000_000
+        cancel = sc.owner_request(producer, "chat.cancel", "chat_1", expected_run_id=U(), command_id=U(), issued_at=now)
+        assert sc.answer(own, "request", cancel)["code"] == "denied"
+
+        plan = {"items": [{"id": "item_1", "text": "fixture", "done": False, "tasks": []}], "truncated": False}
+        request = sc.owner_request(producer, "resource.get", "chat_1", {"include_plan": True})
+        response = {"target": sc.target, "state": "completed", "result": {"plan": plan}}
+        rid, forward = sc.forwarded(ex, own, request)
+        sc.send(ex, "response", response, rid=forward)
+        frame = own.receive_json()
+        assert frame["request_id"] == rid and frame["body"]["result"]["plan"] == plan
+
+        rid, forward = sc.forwarded(ex, own, sc.owner_request(legacy, "resource.get", "chat_1"))
+        sc.send(ex, "response", response, rid=forward)
+        frame = own.receive_json()
+        assert frame["request_id"] == rid and frame["body"]["code"] == "denied" and "result" not in frame["body"]
+
+        # Removing or changing the exact resource witness invalidates in-flight replies,
+        # even before the consent has been revoked and even though the other chat exists.
+        rid, forward = sc.forwarded(ex, own, request)
+        sc.index(ex, [_index_resource("chat_1", "task"), _index_resource("chat_2", "chat")], index_revision=3)
+        sc.send(ex, "response", response, rid=forward)
+        frame = own.receive_json()
+        assert frame["request_id"] == rid and frame["body"]["code"] == "denied" and "result" not in frame["body"]
+        assert sc.answer(own, "directory.list", {})["result"]["targets"] == []
+
+
+def test_producer_receipt_cannot_escape_original_scope(client: TestClient, store: Store) -> None:
+    sc = Scene(client, store)
+    own_headers, own_reg = register(client, sc.alice_key, "android")
+    with client.websocket_connect(CONTROL, headers=sc.ex_headers) as ex, \
+            client.websocket_connect(CONTROL, headers=sc.rq_headers) as rq, \
+            client.websocket_connect(CONTROL, headers=own_headers) as own:
+        sc.setup(ex, rq)
+        own.receive_json()
+        producer = sc.owner_grant(own_reg, p.OWNER_PRODUCER_THREAD_SCOPE)
+        assert sc.put(ex, producer)["state"] == "completed"
+        sc.index(ex, [_index_resource("chat_1", "chat"), _index_resource("chat_2", "chat")], index_revision=2)
+        mutation = sc.owner_request(producer, "chat.send", "chat_1", {"text": "fixture"},
+                                    command_id=U(), issued_at=time.time_ns() // 1_000_000, expected_resource_revision=1)
+        rid, forward = sc.forwarded(ex, own, mutation)
+        sc.send(ex, "response", {"target": sc.target, "state": "completed", "command_id": mutation["command_id"]},
+                rid=forward)
+        assert own.receive_json()["request_id"] == rid
+        request = sc.owner_request(producer, "command.get", payload={"command_id": mutation["command_id"]})
+        receipt = {"command_id": mutation["command_id"], "op": "chat.send", "resource_kind": "chat",
+                   "resource_id": "chat_1", "state": "completed"}
+        for override in ({}, {"resource_id": "chat_2"}, {"op": "chat.create"}, {"command_id": U()}):
+            rid, forward = sc.forwarded(ex, own, request)
+            sc.send(ex, "response", {"target": sc.target, "state": "completed", "result": receipt | override},
+                    rid=forward)
+            frame = own.receive_json()
+            assert frame["request_id"] == rid
+            if override:
+                assert frame["body"]["code"] == "denied" and "result" not in frame["body"]
+            else:
+                assert frame["body"]["result"] == receipt
 
 
 def test_key_rotation_closes_a_live_control_socket_promptly(client: TestClient, store: Store) -> None:

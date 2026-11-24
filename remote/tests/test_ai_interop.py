@@ -282,13 +282,15 @@ async def _discover(pair, kind, code, *, server=None, status=None, no_store=Fals
         assert headers.get_list("authorization") == [f"Bearer {pair.ai_key}"]
         assert headers.get_list("cache-control") == ["no-store"]
         assert headers.get_list("accept") == ["application/json"]
+        assert headers.get_list("x-vxs-ai-features") == ["live_workflows_v1"]
         assert not ({"x-vxs-client-id", "x-vxs-device-token", "cookie"} & headers.keys())
         assert not await call.request.aread()
         if no_store:
             assert call.headers.get_list("cache-control") == ["no-store"]
         if kind == "supported":
             body = call.json()
-            assert body == {"acp": 1, "server_instance_id": server, "ai_control": {"versions": [1]}}
+            assert body == {"acp": 1, "server_instance_id": server,
+                            "ai_control": {"versions": [1], "features": ["live_workflows_v1"]}}
             assert type(body["acp"]) is type(body["ai_control"]["versions"][0]) is int
             assert str(UUID(server)) == server
     assert len(pair.doc_wire.calls) == docs_start

@@ -23,7 +23,7 @@ from . import __version__
 from .auth import Authenticator, User, build_authenticator, credentials_from_headers
 from .hub import Connection, Hub
 from .protocol import (
-    CAPABILITIES, CATALOG_API_VERSION, CLOSE_BAD_REQUEST, CLOSE_NOT_FOUND,
+    CAPABILITIES, CATALOG_API_VERSION, CATALOG_MUTATIONS_HEADER, CLOSE_BAD_REQUEST, CLOSE_NOT_FOUND,
     CLOSE_OVERLOADED, CLOSE_UNAUTHORISED, PROTOCOL_VERSION, ProtocolError,
     check_display_name, check_path, check_project_id,
 )
@@ -344,11 +344,14 @@ def create_app(data_dir: str | Path | None = None, *, store: Store | None = None
         try:
             query = _query(websocket, {"space"})
             project_id = _id(query.get("space"))
+            # An old Studio validates the original Hello field set exactly. Advertise
+            # this optional v2 extension only to clients that asked for it (§16.7).
+            catalog_mutations = websocket.headers.getlist(CATALOG_MUTATIONS_HEADER) == ["1"]
         except ApiError as exc:
             await websocket.close(code=CLOSE_BAD_REQUEST, reason=exc.code)
             return
         try:
-            connection = hub.connect(user, project_id)
+            connection = hub.connect(user, project_id, catalog_mutations=catalog_mutations)
         except PermissionError:
             await websocket.close(code=CLOSE_UNAUTHORISED, reason="unauthorised")
             return

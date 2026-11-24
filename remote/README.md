@@ -170,6 +170,27 @@ Users/Projects act on the single discovered container (the canonical
 `voxarium-studio-remote` name wins if several match). Running containers expose
 host/root-filesystem and container RAM/data usage.
 
+**Telemetry** also reads the effective AI Remote state and two server-wide aggregates
+(§16.12). **Allowed publications** are distinct published project exports with at
+least one current grant visible to a valid grantee registration under the same ACP
+checks as the device directory (no connected requester required). An export remains
+counted while its executor is offline; revoking or expiring its last valid grant, or
+unpublishing the export, removes it.
+**Active executor leases** count attached Studio registrations with a valid unexpired
+heartbeat lease, whether or not they have a granted export. Several grants for an export
+are not several publications or online PCs; several project exports can share one
+lease. A registration is not necessarily a unique physical PC. Neither metric shows
+local consent or proves a specific requester can run a task.
+
+Zero is a valid measurement only while the serving process reports **Enabled**.
+**Disabled** is its effective server setting; **Unsupported** means the running
+build/platform does not provide the read; **Unavailable** means Admin could not
+read a live snapshot (for example, failed SSH or a stopped container). Telemetry
+does not start anything. The SSH operator reads this through `docker exec` and the
+bounded stdin Admin RPC. Inside the Linux container an owner-only Unix socket
+answers from the serving process; no public HTTP endpoint, database or log export,
+identifiers, task content or token/cost accounting is involved.
+
 When an installation exists, the **Install with Docker** entry becomes **Update**.
 Update is for standard host-network installations created by Remote Admin. For Docker
 Compose or custom Docker deployments, update with the original deployment configuration
@@ -195,6 +216,12 @@ the replacement passes its health check. On failure Admin attempts to restore th
 container and reports whether Docker restarted it. Before retrying, use **Find Remote**
 to check the container state and check `/healthz` through the usual Remote URL; a running
 container alone does not establish service health.
+
+Fresh Remote Admin deployments enable the server-side ACP/1 route. Updates of standard
+Admin deployments add that default only when neither a CLI flag nor
+`VOXARIUM_REMOTE_AI_CONTROL` was configured; explicit values (including `--no-ai-control`
+and env values such as `0` or `false`) are preserved. A CLI flag takes precedence over
+the environment. This never opts in a Studio PC, publishes a project or issues a grant.
 
 The v2 Users menu provides UUID/CAS create/edit/rotate/revoke/logical
 delete, including deleted-user inspection; Projects lists exact IDs and edits labels
@@ -582,14 +609,16 @@ cannot revive an old binding (R-A0, VS-191). Name/colour edits do not revoke key
 These are **v2 candidate guarantees**, not old v1 rotation behaviour. Revocation may
 interrupt dirty rooms; do not persist Yjs or forge a final put under revoked credentials.
 
-## Opt-in AI control — ACP/1 (VS-191; off by default)
+## Opt-in AI control — ACP/1 (VS-191, VS-230, VS-231)
 
 Server side of the opt-in AI access design
 ([ai-access-design](../.voxarium_studio/docs/remote-identity/ai-access-design.md) §§3–9,
 tasks R-A0/R-A1/R-A2). The Remote **authenticates, checks grants and relays**; it runs no
 AI, stores no prompts, transcripts, results or offline command queue, and logs no bodies.
-Studio and Android clients for it are separate tasks (S-A1…S-A5, X-A1, A-A1…A-A3); until
-X-A1 interop passes this is a server capability, not a shipped feature.
+Studio and Android use the scoped executor route described in the
+[Studio design spec §16.12](../docs/voxarium-studio-dev-spec.md#1612-ai-доступ-через-remote-ai-control-protocol-1-aicp1).
+A server with ACP enabled
+only relays; the executing Studio must still publish and grant access explicitly.
 
 ### Enabling it
 
@@ -598,8 +627,9 @@ voxarium-studio-remote serve --data ./data --ai-control      # or
 VOXARIUM_REMOTE_AI_CONTROL=1 voxarium-studio-remote serve --data ./data
 ```
 
-In Docker add `VOXARIUM_REMOTE_AI_CONTROL: "1"` to the service `environment`. Without the
-flag nothing under `/api/ai/v1` is mounted: `GET /api/ai/v1/capabilities` is a plain 404
+Outside Remote Admin, bare CLI and Compose remain off by default. In Compose add
+`VOXARIUM_REMOTE_AI_CONTROL: "1"` to the service `environment`. When disabled,
+nothing under `/api/ai/v1` is mounted: `GET /api/ai/v1/capabilities` is a plain 404
 (`unsupported` for clients). `/healthz`, `/api/v1/me`, `/api/v2/me`, the Documents
 `PROTOCOL_VERSION`, Verify/catalog/Create behave identically on and off. Only put it behind
 TLS you control: Remote and its TLS terminator are a *trusted* relay (no E2E, §6).

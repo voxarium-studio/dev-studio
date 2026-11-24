@@ -180,6 +180,29 @@ class Relay:
     def server_instance_id(self) -> str:
         return self.auth.ai.server_instance_id
 
+    def admin_telemetry(self) -> dict:
+        """Read-only §16.12 snapshot on the serving loop; never a public ACP frame."""
+        wall_ms = self.wall_ms()
+        publications = set()
+        for grant in self.auth.ai.publication_grants(wall_ms):
+            if grant.export_id in publications:
+                continue
+            registration = self.auth.ai.registration(grant.grantee_registration_id)
+            if registration is None or not self.auth.registration_live(registration):
+                continue
+            actor = Actor(registration.user_id, registration.user_credential_version,
+                          registration.id, registration.client_id, registration.kind)
+            if self.auth.visible_export(grant, actor, wall_ms) is not None:
+                publications.add(grant.export_id)
+        now = self.monotonic()
+        leases = sum(
+            not connection.closed and now < connection.lease_deadline
+            and self.auth.current(connection.actor)
+            for connection in self.executors.values()
+        )
+        return {"state": "enabled", "allowed_publications": len(publications),
+                "active_executor_leases": leases}
+
     # ------------------------------------------------------------- connections
     def connect(self, actor: Actor) -> ControlConnection:
         connection = ControlConnection(actor)
@@ -357,7 +380,8 @@ class Relay:
         if isinstance(grant, dict) and isinstance(grant.get("grantee_registration_id"), str):
             candidate = self.auth.ai.registration(grant["grantee_registration_id"])
             grantee = candidate if self.auth.registration_live(candidate) else None
-        before = self.auth.ai.grant(body["grant_id"]) if isinstance(body.get("grant_id"), str) else None
+        grant_id = body.get("grant_id")
+        before = self.auth.ai.grant(grant_id) if isinstance(grant_id, str) else None
         stored = self.auth.ai.put_grant(self._executor(connection), body, self.wall_ms(), grantee)
         if before is not None and before.revision != stored.revision:
             # Narrowing applies at once: re-check every live use of this grant.
@@ -441,8 +465,11 @@ class Relay:
 
     # --- requester ---------------------------------------------------------------
     def _on_directory(self, connection: ControlConnection, request_id: str, body: dict) -> None:
-        p.fields(body, set(), {"after"})
+        p.fields(body, set(), {"after", "features"})
         after = p.check_uuid(body["after"]) if "after" in body else None
+        live_workflows = "features" in body
+        if live_workflows and body["features"] != [p.LIVE_WORKFLOWS_FEATURE]:
+            raise p.AcpError("unsupported directory feature")
         now = self.monotonic()
         visible = [(g, e) for g, e in self.auth.visible_grants(connection.actor, self.wall_ms())
                    if after is None or g.grant_id > after]
@@ -458,6 +485,16 @@ class Relay:
                      "grant": {key: record[key] for key in (
                          "grant_id", "revision", "operations", "team_ids", "member_ids",
                          "resource_scope", "expires_at")}}
+            if live_workflows:
+                registration = self.auth.ai.registration(export.executor_registration_id)
+                if registration is not None:
+                    entry["registration_label"] = registration.display_name
+                for key in p.GRANT_LABEL_FIELDS & record.keys():
+                    entry["grant"][key] = record[key]
+            else:
+                entry["grant"]["operations"] = [
+                    op for op in record["operations"] if op != p.VIEW_PRODUCER_PLAN_PERMISSION
+                ]
             candidate = {"acp": 1, "type": "response", "request_id": request_id, "body": {
                 "state": "completed", "result": {"targets": targets + [entry], "next_after": None}}}
             # A page must decode under the peer's own frame bounds: bytes *and* the
@@ -467,7 +504,21 @@ class Relay:
                 next_after = targets[-1]["grant"]["grant_id"] if targets else None
                 break
             targets.append(entry)
-        self._reply(connection, request_id, result={"targets": targets, "next_after": next_after})
+        def still_visible() -> bool:
+            now_ms = self.wall_ms()
+            for entry in targets:
+                projected = entry["grant"]
+                grant = self.auth.ai.grant(projected["grant_id"])
+                if grant is None or grant.revision != projected["revision"]:
+                    return False
+                export = self.auth.visible_export(grant, connection.actor, now_ms)
+                if export is None or self.auth.target_of(export) != entry["target"]:
+                    return False
+            return True
+
+        self._send(connection, "response", request_id,
+                   {"state": "completed", "result": {"targets": targets, "next_after": next_after}},
+                   check=still_visible)
 
     def _on_request(self, connection: ControlConnection, request_id: str, body: dict) -> None:
         p.check_request(body)
@@ -494,6 +545,9 @@ class Relay:
             subscription = self.subscriptions.get(body["payload"]["subscription_id"])
             if subscription is None or subscription.requester is not connection:
                 raise p.RequestRejected("not_available")
+            if (grant.record["resource_scope"] == p.OWNER_TASK_THREAD_SCOPE
+                    and any(body[key] != subscription.body[key] for key in ("target", "grant_id", "grant_revision"))):
+                raise p.RequestRejected("not_available")
             del self.subscriptions[subscription.id]
         executor = self.executors.get(body["target"]["executor_registration_id"])
         # Only reveal liveness after authorize() has verified the exact target, grant and scope.
@@ -506,7 +560,7 @@ class Relay:
             "source": {**actor.source(), "connection_id": connection.id},
             "grant": {"grant_id": grant.grant_id, "revision": grant.revision, "expires_at": grant.expires_at},
             "deadline": self.wall_ms() + int(p.RECEIPT_TIMEOUT_SECONDS * 1000),
-            "request": body})
+            "request": body}, check=lambda: self._forward_allowed(pending))
         if not sent:
             raise p.RequestRejected("not_available")
         self.pending[pending.id] = pending
@@ -518,13 +572,33 @@ class Relay:
                            registration_id=actor.registration_id, export_id=body["target"]["export_id"],
                            command_id=body.get("command_id"), command_hash=p.semantic_hash(body))
 
-    def _still_allowed(self, requester: ControlConnection, body: dict) -> bool:
+    def _forward_allowed(self, pending: Pending) -> bool:
+        if self.pending.get(pending.id) is not pending:
+            return False
+        if (self.monotonic() < min(pending.deadline, pending.executor.lease_deadline)
+                and self._still_allowed(pending.requester, pending.body)):
+            return True
+        del self.pending[pending.id]
+        self._fail_pending(pending)
+        return False
+
+    def _still_allowed(self, requester: ControlConnection, body: dict, response: dict | None = None) -> bool:
         if requester.closed or not self.auth.current(requester.actor):
             return False
         try:
-            self.auth.authorize(requester.actor, body, self.wall_ms())
+            allowed = self.auth.authorize(requester.actor, body, self.wall_ms())
         except p.RequestRejected:
             return False
+        if response is not None:
+            result = response.get("result")
+            # The nested plan is a bounded, opaque projection from Studio. No other
+            # scope/read, including a legacy Producer read, may carry it (§16.12).
+            if isinstance(result, dict) and "plan" in result and (
+                body["op"] != "resource.get" or body["payload"].get("include_plan") is not True
+            ):
+                return False
+            if body["op"] == "command.get" and response["state"] == "completed":
+                return self.auth.owner_receipt_visible(allowed, body, result)
         return True
 
     def _on_response(self, connection: ControlConnection, request_id: str, body: dict) -> None:
@@ -547,7 +621,7 @@ class Relay:
                 raise p.AcpError("subscription id reused")
         del self.pending[request_id]
         requester, request = pending.requester, pending.body
-        if not self._still_allowed(requester, request):
+        if not self._still_allowed(requester, request, body):
             # Revoked/expired between forward and response: do not reveal the result.
             if not requester.closed:
                 self._reply(requester, pending.request_id,
@@ -564,7 +638,7 @@ class Relay:
                 TokenBucket(p.STREAM_BYTES_PER_SECOND, p.STREAM_BYTES_PER_SECOND, now))
         try:
             self._send(requester, "response", pending.request_id, body,
-                       check=lambda: self._still_allowed(requester, request))
+                       check=lambda: self._still_allowed(requester, request, body))
         except p.RequestRejected:
             self._reply(requester, pending.request_id, state="rejected", code="capacity_exceeded",
                         target=request["target"], command_id=request.get("command_id"))

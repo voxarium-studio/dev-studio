@@ -370,8 +370,16 @@ async def write_doc(path: str, payload: DocWrite, request: Request, ctx: Ctx) ->
             ctx.sync.validate_live_write(relative, payload.sid,
                                          expected_binding_generation=payload.expected_binding_generation,
                                          editor_id=payload.editor_id)
-        generation = _http_generation(ctx, payload, relative,
-                                      browser_save=activated_model(ctx) and "origin" in request.headers)
+        # New documents have no editor lease yet (§10.4 / §16.4). Only the
+        # exclusive, create-only catalogue operation can omit it; DocStore
+        # publishes without replacing an existing file, even if another writer
+        # wins between our check and commit. Epoch and generation still apply.
+        exclusive_create = payload.exclusive and all(value is None for value in (
+            payload.editor_id, payload.client_instance_id, payload.sid,
+            payload.version, payload.expected_updated_at,
+        ))
+        browser_save = activated_model(ctx) and "origin" in request.headers and not exclusive_create
+        generation = _http_generation(ctx, payload, relative, browser_save=browser_save)
         if payload.editor_id is not None:
             save = ctx.docs.transitions.begin_editor_save(
                 payload.editor_id, payload.backend_epoch, generation,
@@ -390,7 +398,7 @@ async def write_doc(path: str, payload: DocWrite, request: Request, ctx: Ctx) ->
         # after the final lease check. Rejected waiters cannot restore one
         # another's rejected markers, and the bus still sees the marker first.
         with ctx.docs.transitions.http_mutation_guard(
-            lambda: _http_generation(ctx, payload, relative), save=save,
+            lambda: _http_generation(ctx, payload, relative, browser_save=browser_save), save=save,
             before_mutation=mark_live_write,
         ):
             result = await ctx.docs.write(

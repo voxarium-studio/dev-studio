@@ -457,6 +457,168 @@ def test_stopped_telemetry_does_not_start_container(connection, runner):
     assert runner.call_count == 2
 
 
+@pytest.mark.parametrize("snapshot", [
+    {"state": "enabled", "allowed_publications": 2, "active_executor_leases": 1},
+    {"state": "enabled", "allowed_publications": 0, "active_executor_leases": 0},
+    {"state": "disabled"}, {"state": "unsupported"}, {"state": "unavailable"},
+])
+def test_ai_telemetry_uses_only_existing_read_only_rpc(connection, monkeypatch, snapshot):
+    admin = RemoteAdmin(connection)
+    inspect = ["docker", "inspect", "--format", "{{.State.Running}}", ID]
+    rpc = ["docker", "exec", "-i", ID, "voxarium-studio-remote", "admin-rpc"]
+    calls = []
+
+    def ssh(args, data, **_):
+        calls.append(args)
+        if args == inspect:
+            assert data == b""
+            return 0, b"true\n", b""
+        assert args == rpc
+        request = json.loads(data)
+        assert request == {"admin_rpc_version": 1, "request_id": request["request_id"],
+                           "operation": "ai.telemetry", "payload": {}}
+        raw = json.dumps({"admin_rpc_version": 1, "request_id": request["request_id"],
+                          "result": snapshot}).encode()
+        return 0, raw, b"diagnostic CANARY"
+
+    monkeypatch.setattr(admin, "_bounded_ssh", ssh)
+    assert admin.telemetry_ai(Installation(ID, "remote", "running", "image")) == snapshot
+    assert calls == [inspect, rpc]
+
+
+@pytest.mark.parametrize(("result_or_error", "expected"), [
+    ({"error": {"code": "invalid_request", "message": "CANARY"}}, "unsupported"),
+    ({"error": {"code": "temporarily_unavailable", "message": "CANARY"}}, "unavailable"),
+    ({"result": {"state": "CANARY"}}, "unavailable"),
+    ({"result": {"state": "disabled", "allowed_publications": 0}}, "unavailable"),
+    ({"result": {"state": "enabled", "allowed_publications": 0}}, "unavailable"),
+    ({"result": {"state": "enabled", "allowed_publications": 2, "active_executor_leases": True}}, "unavailable"),
+    ({"result": {"state": "enabled", "allowed_publications": -1, "active_executor_leases": 0}}, "unavailable"),
+    ({"result": {"state": "enabled", "allowed_publications": 2**63, "active_executor_leases": 0}}, "unavailable"),
+    ({"result": {"state": "enabled", "allowed_publications": 1, "active_executor_leases": 1,
+                 "display_name": "CANARY"}}, "unavailable"),
+    (b"CANARY malformed output", "unavailable"),
+])
+def test_ai_telemetry_fails_closed_without_reflecting_output(connection, monkeypatch, result_or_error, expected):
+    admin = RemoteAdmin(connection)
+    monkeypatch.setattr(admin, "_rpc_probe", lambda _: "available")
+
+    def execute(_args, data):
+        if isinstance(result_or_error, bytes):
+            return result_or_error
+        return json.dumps({"admin_rpc_version": 1, "request_id": json.loads(data)["request_id"],
+                           **result_or_error}).encode()
+
+    monkeypatch.setattr(admin, "_rpc_run", Mock(side_effect=execute))
+    item = Installation(ID, "remote", "running", "image")
+    assert admin.telemetry_ai(item) == {"state": expected}
+    admin._rpc_run.assert_called_once()
+
+
+LEGACY_CLI_USAGE = (b"Usage: voxarium-studio-remote [OPTIONS] COMMAND [ARGS]...\n"
+                    b"Try 'voxarium-studio-remote --help' for help.\n")
+LEGACY_CLI_ERROR = LEGACY_CLI_USAGE + b"\nError: No such command 'admin-rpc'.\n"
+LEGACY_RICH_CLI_ERROR = LEGACY_CLI_USAGE + (
+    "┌─ Error " + "─" * 70 + "┐\n"
+    + "│ " + "No such command 'admin-rpc'.".ljust(77) + "│\n"
+    + "└" + "─" * 78 + "┘\n"
+).encode()
+
+
+@pytest.mark.parametrize(("exit_code", "stdout", "stderr", "expected"), [
+    (2, b"", LEGACY_CLI_ERROR, "unsupported"),
+    (2, b"", LEGACY_RICH_CLI_ERROR.replace(b"\n", b"\r\n"), "unsupported"),
+    (2, b"CANARY", LEGACY_CLI_ERROR, "unavailable"),
+    (2, b"", b"banner CANARY\n" + LEGACY_CLI_ERROR, "unavailable"),
+    (2, b"", b"Error: No such command 'admin-rpc'.\n", "unavailable"),
+    (2, b"", LEGACY_CLI_ERROR.replace(b"admin-rpc", b"other-command"), "unavailable"),
+    (255, b"", LEGACY_CLI_ERROR, "unavailable"),
+    (1, b"", b"permission denied on /var/run/docker.sock CANARY", "unavailable"),
+    (1, b"", b"Error response from daemon: container is not running CANARY", "unavailable"),
+])
+def test_ai_telemetry_only_classifies_confirmed_legacy_cli(connection, monkeypatch, exit_code, stdout, stderr, expected):
+    admin = RemoteAdmin(connection)
+    inspect = ["docker", "inspect", "--format", "{{.State.Running}}", ID]
+    rpc = ["docker", "exec", "-i", ID, "voxarium-studio-remote", "admin-rpc"]
+    ssh = Mock(side_effect=[(0, b"true\n", b""), (exit_code, stdout, stderr)])
+    monkeypatch.setattr(admin, "_bounded_ssh", ssh)
+    assert admin.telemetry_ai(Installation(ID, "remote", "running", "image")) == {"state": expected}
+    assert [call.args[0] for call in ssh.call_args_list] == [inspect, rpc]
+
+
+@pytest.mark.parametrize("status", ["exited", "running"])
+def test_ai_telemetry_never_starts_container_on_stop_or_unreachable(connection, monkeypatch, status):
+    admin = RemoteAdmin(connection)
+    probe = Mock(return_value="unavailable")
+    execute = Mock()
+    monkeypatch.setattr(admin, "_rpc_probe", probe)
+    monkeypatch.setattr(admin, "_rpc_run", execute)
+    assert admin.telemetry_ai(Installation(ID, "remote", status, "image")) == {"state": "unavailable"}
+    execute.assert_not_called()
+    if status == "running":
+        probe.assert_called_once_with(["docker", "inspect", "--format", "{{.State.Running}}", ID])
+    else:
+        probe.assert_not_called()
+
+
+@pytest.mark.parametrize(("language", "state", "status", "system_error", "rows"), [
+    ("en", "enabled", "running", False, ("AI Remote: Enabled", "Allowed publications: 1", "Active executor leases: 0")),
+    ("ru", "enabled", "running", False, ("Удалённый ИИ: Включён", "Разрешённые публикации: 1",
+                                         "Активные подключения исполнителей: 0")),
+    ("en", "disabled", "running", False, ("AI Remote: Disabled on the server",)),
+    ("ru", "unsupported", "running", False, ("Удалённый ИИ: Не поддерживается этой версией сервера",)),
+    ("en", "unavailable", "exited", False, ("AI Remote: Unavailable",)),
+    ("en", "unavailable", "running", True, ("AI Remote: Unavailable",)),
+    ("ru", "unavailable", "running", True, ("Удалённый ИИ: Недоступен",)),
+])
+def test_ai_telemetry_menu_keeps_system_output_and_localizes_status(connection, monkeypatch, tmp_path,
+                                                                  language, state, status, system_error, rows):
+    from typer.testing import CliRunner
+    from voxarium_studio_remote import admin
+
+    path = tmp_path / "connection.json"
+    admin.save_connection(path, connection)
+    actions = iter(("telemetry", "back", "exit"))
+    monkeypatch.setattr(admin, "choose", lambda *_: next(actions))
+    monkeypatch.setattr(RemoteAdmin, "discover", lambda _: [Installation(ID, "remote", status, "image")])
+    monkeypatch.setattr(RemoteAdmin, "version", lambda *_: None)
+    if status == "exited":
+        system = Mock(side_effect=["host disk", "MemTotal: 2000 kB\nMemAvailable: 500 kB"])
+        monkeypatch.setattr(RemoteAdmin, "_run", system)
+        monkeypatch.setattr(RemoteAdmin, "_docker", lambda *_: pytest.fail("No Docker exec or start when stopped"))
+    else:
+        system = Mock(return_value="unchanged system telemetry",
+                      side_effect=AdminError("private system diagnostic CANARY") if system_error else None)
+        monkeypatch.setattr(RemoteAdmin, "telemetry", system)
+    snapshot = {"state": state}
+    if state == "enabled":
+        snapshot.update(allowed_publications=1, active_executor_leases=0)
+    rpc = Mock(return_value=snapshot)
+    monkeypatch.setattr(RemoteAdmin, "rpc", rpc)
+
+    result = CliRunner().invoke(admin.cli, ["--config", str(path), "--language", language])
+    assert result.exit_code == 0, result.output
+    if status == "exited":
+        assert [call.args[0] for call in system.call_args_list] == [["df", "-h", "/"], ["cat", "/proc/meminfo"]]
+        assert "host disk" in result.output and "Host RAM:" in result.output
+        assert "it was not started.\n\n" + rows[0] in result.output
+        rpc.assert_not_called()
+    elif system_error:
+        system.assert_called_once()
+        rpc.assert_not_called()
+        assert admin.MESSAGES[language]["system_telemetry_unavailable"] + "\n\n" + rows[0] in result.output
+        assert "CANARY" not in result.output
+    else:
+        system.assert_called_once()
+        rpc.assert_called_once_with(Installation(ID, "remote", status, "image"), "ai.telemetry")
+        assert "unchanged system telemetry\n\n" + "\n".join(rows) in result.output
+    if state == "enabled":
+        assert admin.MESSAGES[language]["ai_telemetry_hint"] in result.output
+    if state != "enabled":
+        for key in ("ai_telemetry_publications", "ai_telemetry_leases"):
+            assert admin.MESSAGES[language][key].split("{count}")[0] not in result.output
+
+
 def test_malformed_host_memory_is_reported(connection, runner):
     runner.side_effect = [result("disk"), result("malformed")]
     with pytest.raises(AdminError, match="Cannot read host RAM"):

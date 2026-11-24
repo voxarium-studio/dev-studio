@@ -79,7 +79,8 @@ def offline_runtime_check() -> dict:
     subprocess or connection is used; only the fixed version result is returned.
     """
     from uuid import uuid4
-    from .admin_rpc import dispatch, parse_request
+    from .admin import MESSAGES, _format_ai_telemetry
+    from .admin_rpc import AI_TELEMETRY_OPERATION, dispatch, parse_request
     from .admin_transport import Installation, RemoteAdmin
     from .admin_secrets import EphemeralSecret
     from .store import Store
@@ -90,7 +91,10 @@ def offline_runtime_check() -> dict:
 
     def fake_hop(_args, data):
         request = parse_request(data)
-        result = dispatch(store, request["operation"], request["payload"])
+        if request["operation"] == AI_TELEMETRY_OPERATION:
+            result = {"state": "enabled", "allowed_publications": 2, "active_executor_leases": 1}
+        else:
+            result = dispatch(store, request["operation"], request["payload"])
         return json.dumps({"admin_rpc_version": 1, "request_id": request["request_id"],
                            "result": result}).encode("utf-8")
 
@@ -113,6 +117,13 @@ def offline_runtime_check() -> dict:
         capability = admin.rpc(fixture, "capabilities")
         if (capability["protocol"], capability["schema_version"], capability["admin_rpc_version"]) != (2, 2, 1):
             raise ValueError("Candidate version mismatch")
+        ai = admin.telemetry_ai(fixture)
+        if ai != {"state": "enabled", "allowed_publications": 2, "active_executor_leases": 1}:
+            raise ValueError("Aggregate AI RPC check failed")
+        for messages in MESSAGES.values():
+            lines = _format_ai_telemetry(ai, messages).splitlines()
+            if len(lines) < 3 or not lines[1].endswith(": 2") or not lines[2].endswith(": 1"):
+                raise ValueError("Localized AI telemetry check failed")
         user_id = uuid4().hex
         issued = admin.rpc(fixture, "users.create", {"user_id": user_id, "display_name": "Bundle fixture"})
         clipboard = Clipboard()

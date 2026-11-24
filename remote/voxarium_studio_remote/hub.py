@@ -30,8 +30,11 @@ from pycrdt import Doc
 
 from .auth import CredentialInvalid, User
 from .protocol import (
+    CATALOG_MUTATIONS,
     PROTOCOL_VERSION,
+    CatalogMutation,
     ProtocolError,
+    catalog_request_id,
     check_content,
     check_path,
     check_project_id,
@@ -39,7 +42,7 @@ from .protocol import (
     decode_update,
     encode_update,
 )
-from .store import DocRow, ProjectRow, Store
+from .store import CatalogMutationError, DocRow, ProjectRow, Store
 
 log = logging.getLogger(__name__)
 
@@ -53,7 +56,7 @@ class Connection:
 
     _ids = 0
 
-    def __init__(self, user: User, space: "SpaceHub") -> None:
+    def __init__(self, user: User, space: "SpaceHub", *, catalog_mutations: bool = False) -> None:
         Connection._ids += 1
         self.id = Connection._ids
         self.user = user
@@ -62,6 +65,7 @@ class Connection:
         self.queue: asyncio.Queue[str | None] = asyncio.Queue()
         self.overloaded = False
         self.closed = False
+        self.catalog_mutations = catalog_mutations
 
     def discard(self) -> None:
         """Do not release queued data after revocation (dev spec §16.9)."""
@@ -132,10 +136,11 @@ class Hub:
     def __init__(self, store: Store) -> None:
         self.store = store
         self._spaces: dict[str, SpaceHub] = {}
-        self._handlers: dict[str, Callable[[Connection, dict[str, Any]], None]] = {
+        self._handlers: dict[str, Callable[[Connection, dict[str, Any]], Callable[[], None] | None]] = {
             "sync": self._on_sync,
             "put": self._on_put,
             "delete": self._on_delete,
+            "catalog_mutate": self._on_catalog_mutate,
             "join": self._on_join,
             "seed": self._on_seed,
             "update": self._on_update,
@@ -145,7 +150,7 @@ class Hub:
 
     # ------------------------------------------------------------------ connections
 
-    def connect(self, user: User, project_id: str) -> Connection:
+    def connect(self, user: User, project_id: str, *, catalog_mutations: bool = False) -> Connection:
         """Lookup only, and fence the authentication→registration race (§16.7–16.9)."""
         project_id = check_project_id(project_id)
         with self.store.credential_guard(user.id, user.credential_version) as current_user:
@@ -155,7 +160,7 @@ class Hub:
             if space is None:
                 space = self._spaces[project_id] = SpaceHub(row)
             space.display_name = row.display_name
-            connection = Connection(user, space)
+            connection = Connection(user, space, catalog_mutations=catalog_mutations)
             space.connections.append(connection)
             connection.send(
                 {
@@ -165,6 +170,7 @@ class Hub:
                     "space": {"id": row.id, "display_name": row.display_name,
                               "storage_epoch": row.storage_epoch},
                     "seq": self.store.seq(space.id),
+                    **({CATALOG_MUTATIONS: True} if catalog_mutations else {}),
                 }
             )
             self._broadcast_presence(space)
@@ -208,12 +214,14 @@ class Hub:
         with self.store.credential_guard(connection.user.id, connection.user.credential_version):
             if connection.closed:
                 raise CredentialInvalid()
-            self._handle(connection, raw)
+            publish = self._handle(connection, raw)
+        if publish is not None:
+            publish()
 
-    def _handle(self, connection: Connection, raw: str) -> None:
+    def _handle(self, connection: Connection, raw: str) -> Callable[[], None] | None:
         try:
-            message = json.loads(raw)
-        except ValueError:
+            message = json.loads(raw, object_pairs_hook=_unique_fields)
+        except (ValueError, RecursionError):
             connection.send({"t": "error", "message": "Frames must be JSON"})
             return
         kind = message.get("t") if isinstance(message, dict) else None
@@ -222,13 +230,14 @@ class Hub:
             connection.send({"t": "error", "message": f"Unknown message {kind!r}"})
             return
         try:
-            handler(connection, message)
+            return handler(connection, message)
         except ProtocolError as exc:
             reply: dict[str, Any] = {"t": "error", "message": str(exc), "of": kind}
             for key in ("id", "sid", "path"):
                 if isinstance(message.get(key), (str, int)):
                     reply[key] = message[key]
             connection.send(reply)
+        return None
 
     # ------------------------------------------------------------------ documents (§16.3)
 
@@ -320,6 +329,35 @@ class Hub:
         room = space.rooms.get(path)
         if room is not None:
             self._reset(space, room, "deleted")
+
+    def _on_catalog_mutate(self, connection: Connection, message: dict[str, Any]) -> Callable[[], None]:
+        """A binding-fenced namespace change, not a room's write (dev spec §16.7)."""
+        request_id = catalog_request_id(message.get("request"))
+        result = {"t": "catalog_result", "request": request_id}
+        try:
+            if not connection.catalog_mutations:
+                raise CatalogMutationError("unsupported_operation")
+            mutation = CatalogMutation.parse(message)
+            if mutation.scope != connection.space.id:
+                raise CatalogMutationError("scope_mismatch")
+            if mutation.expected_epoch != connection.space.storage_epoch:
+                raise CatalogMutationError("snapshot_changed")
+            delta, seq, referrers = self.store.mutate_catalog(
+                mutation, connection.user.id, active_paths=tuple(connection.space.rooms),
+            )
+        except (ProtocolError, CatalogMutationError) as exc:
+            code = exc.code if isinstance(exc, CatalogMutationError) else "invalid_request"
+            return lambda: connection.send({**result, "ok": False, "code": code})
+
+        def publish() -> None:
+            # Only after the outer credential transaction committed. Send the existing
+            # change frames to everyone in revision order; old clients can catch up too.
+            for row in delta:
+                self._broadcast(connection.space, self._change(row, connection.user))
+            connection.send({**result, "ok": True, "seq": seq,
+                             **({"referrers": referrers} if referrers else {})})
+
+        return publish
 
     def _broadcast(
         self, space: SpaceHub, message: dict[str, Any], *, skip: Connection | None = None
@@ -499,6 +537,15 @@ def _integer(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         return 0
     return value
+
+
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate field")
+        result[key] = value
+    return result
 
 
 def _sid(message: dict[str, Any]) -> str:

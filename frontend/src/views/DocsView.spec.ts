@@ -1526,6 +1526,35 @@ describe('I8 local mounted lease/flush handshake (production R3 remains closed)'
     expect(api.saveDoc).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['connected', 'offline'] as const)('keeps one in-flight join through its presence refresh, then honours %s', async state => {
+    const fixture = scopedFixture()
+    const store = await mount()
+    const sync = useSyncStore(pinia)
+    const pending = deferred<CollabSession>()
+    const { room, close } = liveRoom()
+    roomApi.open.mockReturnValueOnce(pending.promise)
+    sync.remote = { ...fixture.remote, state: 'connected' }
+    await flush()
+    expect(roomApi.open).toHaveBeenCalledTimes(1)
+    sync.remotePending = true
+    await flush()
+    expect(roomApi.open).toHaveBeenCalledTimes(1)
+    sync.remote = { ...fixture.remote, state }
+    sync.remotePending = false
+    await flush()
+    pending.resolve(room)
+    await flush()
+    expect(roomApi.open).toHaveBeenCalledTimes(1)
+    expect(api.saveDoc).not.toHaveBeenCalled()
+    if (state === 'connected') {
+      expect(store.live).toBe(room.sid)
+      expect(close).not.toHaveBeenCalled()
+    } else {
+      expect(store.live).toBeNull()
+      expect(close).toHaveBeenCalledTimes(1)
+    }
+  })
+
   it.each(['clean', 'refused'] as const)('ignores an old ordinary %s renewal after join and requires independent collab proof', async outcome => {
     const fixture = scopedFixture()
     await mount()

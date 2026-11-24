@@ -53,6 +53,7 @@ from ..ws.bus import EventBus, Subscription
 from ..ws.events import EventType
 from . import credentials
 from .protocol import (
+    CATALOG_MUTATIONS_HEADER,
     CLOSE_BAD_REQUEST,
     CLOSE_COLLAB_RESET,
     CLOSE_COLLAB_UNAVAILABLE,
@@ -299,7 +300,11 @@ class _ActivatedLink:
             raise _Stop("blocked", "credential_store_unavailable") from None
         if not isinstance(token, str) or not token:
             raise _Stop("blocked", "credential_missing")
-        return socket_url_v2(target.url, target.persistent_id), {"Authorization": f"Bearer {token}"}
+        # The optional catalog extension retains ordinary change/ACK traffic. A
+        # pre-extension Remote ignores the header and still returns the old Hello.
+        return socket_url_v2(target.url, target.persistent_id), {
+            "Authorization": f"Bearer {token}", CATALOG_MUTATIONS_HEADER: "1",
+        }
 
     @staticmethod
     def raise_for_close(ws: ClientConnection) -> None:
@@ -1565,6 +1570,17 @@ class RemoteSync:
             base = state.docs.get(path)
             if digest == (base.hash if base else None):
                 self._skip.pop(path, None)
+                live = self._live_writes.get(path)
+                if (live is not None and base is not None and base.rev > 0
+                        and digest is not None and live.hash == digest
+                        and not self._binding_failure and not self._retained_evidence
+                        and self._read(path)[0] == digest):
+                    # §16.4: the successor may materialize exactly the previous
+                    # scribe's already durable Markdown. No PUT is due, so no
+                    # ACK can remove this marker. Retire it without inventing
+                    # a save receipt or a room/lease materialization proof.
+                    del self._live_writes[path]
+                    self._settled.set()
                 continue
             if path in self._skip and self._skip[path] == digest:
                 continue

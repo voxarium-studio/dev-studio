@@ -73,8 +73,30 @@ PERMISSIONS = frozenset({
     "view_status", "view_transcript", "create_task", "edit_task", "run_task", "write_task",
     "cancel_task", "create_chat", "run_chat", "cancel_chat", "operate_existing",
 })
+LIVE_WORKFLOWS_FEATURE = "live_workflows_v1"
+AI_FEATURES_HEADER = "x-vxs-ai-features"
+VIEW_PRODUCER_PLAN_PERMISSION = "view_producer_plan"
+GRANT_PERMISSIONS = PERMISSIONS | {VIEW_PRODUCER_PLAN_PERMISSION}
+OWNER_TASK_THREAD_SCOPE = "owner_task_threads"
+OWNER_TASK_THREAD_PERMISSIONS = frozenset({
+    "view_status", "view_transcript", "write_task", "operate_existing",
+})
+OWNER_TASK_THREAD_OPERATIONS = frozenset({
+    "resource.list", "resource.get", "transcript.page", "stream.subscribe",
+    "stream.unsubscribe", "task.note", "command.get",
+})
+OWNER_PRODUCER_THREAD_SCOPE = "owner_producer_thread"
+OWNER_PRODUCER_THREAD_PERMISSIONS = frozenset({
+    "view_status", "view_transcript", "run_chat", "operate_existing",
+})
+OWNER_PRODUCER_PLAN_PERMISSIONS = OWNER_PRODUCER_THREAD_PERMISSIONS | {VIEW_PRODUCER_PLAN_PERMISSION}
+OWNER_PRODUCER_THREAD_OPERATIONS = frozenset({
+    "resource.list", "resource.get", "transcript.page", "chat.send", "command.get",
+})
 RESOURCE_SCOPES = frozenset({"created_by_this_grantee", "selected_resources",
-                             "all_resources_in_selected_teams"})
+                             "all_resources_in_selected_teams", OWNER_TASK_THREAD_SCOPE,
+                             OWNER_PRODUCER_THREAD_SCOPE})
+OWNER_THREAD_SCOPES = frozenset({OWNER_TASK_THREAD_SCOPE, OWNER_PRODUCER_THREAD_SCOPE})
 # op -> (permissions required, is_mutation, needs resource_id)
 OPERATIONS: dict[str, tuple[frozenset[str], bool, bool]] = {
     "catalog.list": (frozenset({"view_status"}), False, False),
@@ -328,10 +350,12 @@ def parse_frame(raw: str | bytes) -> tuple[str, str, dict]:
 
 # --- REST bodies -----------------------------------------------------------------------
 
-def capabilities(server_instance_id: str) -> dict:
-    """§6 exact discovery DTO, nothing more."""
-    return {"acp": ACP_VERSION, "server_instance_id": server_instance_id,
-            "ai_control": {"versions": list(SUPPORTED_VERSIONS)}}
+def capabilities(server_instance_id: str, *, live_workflows: bool = False) -> dict:
+    """§16.12: Strict legacy discovery unless the client requests the extension."""
+    control = {"versions": list(SUPPORTED_VERSIONS)}
+    if live_workflows:
+        control["features"] = [LIVE_WORKFLOWS_FEATURE]
+    return {"acp": ACP_VERSION, "server_instance_id": server_instance_id, "ai_control": control}
 
 
 def registration_request(body: object) -> dict:
@@ -364,27 +388,46 @@ GRANT_FIELDS = frozenset({"grant_id", "revision", "target", "grantee_user_id",
                           "grantee_registration_id", "operations", "team_ids", "member_ids",
                           "resource_scope", "resource_ids", "execution_policy_digest",
                           "issued_at", "expires_at", "revoked_at"})
+GRANT_LABEL_FIELDS = frozenset({"team_name", "member_name"})
 
 
 def check_grant(value: object) -> dict:
-    """§4 grant record. ``resource_ids`` holds the exact IDs of ``selected_resources``."""
-    fields(value, GRANT_FIELDS)
+    """§4 grant record. Explicit resource scopes hold exact IDs."""
+    fields(value, GRANT_FIELDS, GRANT_LABEL_FIELDS)
     check_uuid(value["grant_id"])
     check_int(value["revision"], 1)
     check_target(value["target"])
     if not isinstance(value["grantee_user_id"], str) or re.fullmatch(r"[0-9a-f]{32}", value["grantee_user_id"]) is None:
         raise AcpError("grantee user id required")
     check_uuid(value["grantee_registration_id"])
-    ops = check_list(value["operations"], _permission, max_items=len(PERMISSIONS), allow_empty=False)
+    ops = check_list(value["operations"], _permission, max_items=len(GRANT_PERMISSIONS), allow_empty=False)
     if "view_status" not in ops:
         raise AcpError("every grant needs view_status")
     check_list(value["team_ids"], check_opaque, max_items=64, allow_empty=False)
     check_list(value["member_ids"], check_opaque, max_items=64)
-    if value["resource_scope"] not in RESOURCE_SCOPES:
+    scope = value["resource_scope"]
+    if not isinstance(scope, str) or scope not in RESOURCE_SCOPES:
         raise AcpError("unknown resource scope")
+    single_member = len(value["team_ids"]) == 1 and len(value["member_ids"]) == 1
+    if GRANT_LABEL_FIELDS & value.keys():
+        if not single_member or not GRANT_LABEL_FIELDS <= value.keys():
+            raise AcpError("grant labels require one team and one member")
+        for key in GRANT_LABEL_FIELDS:
+            check_label(value[key])
     ids = check_list(value["resource_ids"], check_opaque, max_items=MAX_INDEX_ROWS)
-    if (value["resource_scope"] == "selected_resources") != bool(ids):
-        raise AcpError("resource_ids only and always for selected_resources")
+    if (scope in {"selected_resources", OWNER_PRODUCER_THREAD_SCOPE}) != bool(ids):
+        raise AcpError("resource_ids scope mismatch")
+    if VIEW_PRODUCER_PLAN_PERMISSION in ops and scope != OWNER_PRODUCER_THREAD_SCOPE:
+        raise AcpError("plan permission requires Producer thread scope")
+    if scope == OWNER_TASK_THREAD_SCOPE and (
+        set(ops) != OWNER_TASK_THREAD_PERMISSIONS or not single_member
+    ):
+        raise AcpError("invalid owner task thread grant")
+    if scope == OWNER_PRODUCER_THREAD_SCOPE and (
+        set(ops) not in (OWNER_PRODUCER_THREAD_PERMISSIONS, OWNER_PRODUCER_PLAN_PERMISSIONS)
+        or value["revision"] != 1 or not single_member or len(ids) != 1
+    ):
+        raise AcpError("invalid owner producer thread grant")
     check_hash(value["execution_policy_digest"])
     issued, expires = check_int(value["issued_at"], 0), check_int(value["expires_at"], 1)
     if not issued < expires <= issued + MAX_GRANT_MS:
@@ -395,7 +438,7 @@ def check_grant(value: object) -> dict:
 
 
 def _permission(value: object) -> str:
-    if value not in PERMISSIONS:
+    if not isinstance(value, str) or value not in GRANT_PERMISSIONS:
         raise AcpError("unknown permission")
     return value  # type: ignore[return-value]
 
@@ -469,7 +512,14 @@ def check_payload(op: str, payload: object) -> dict:
         _cursor(payload.get("cursor"))
         _limit(payload)
     elif op == "resource.get":
-        fields(payload, set())
+        fields(payload, set(), {"include_plan", "plan_cursor"})
+        if "include_plan" in payload and payload["include_plan"] is not True:
+            raise AcpError("include_plan requires literal true")
+        if "plan_cursor" in payload:
+            cursor = payload["plan_cursor"]
+            if (payload.get("include_plan") is not True or not isinstance(cursor, str)
+                    or re.fullmatch(r"[A-Za-z0-9_-]{1,512}", cursor) is None):
+                raise AcpError("invalid plan cursor")
     elif op == "transcript.page":
         fields(payload, set(), {"cursor", "limit"})
         _cursor(payload.get("cursor"))

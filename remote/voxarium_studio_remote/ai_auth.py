@@ -153,6 +153,40 @@ class AiAuth:
                 and grant.grantee_registration_id == actor.registration_id
                 and now_ms < grant.expires_at)
 
+    def _owner_thread_grant(self, export: Export, actor: Actor, record: dict, now_ms: int) -> bool:
+        """The scope is supported only between this Studio and an Android of its owner.
+
+        The private opt-in and pinned policy are also checked at the PC. A mirrored
+        grant must not turn another Remote account (or Studio) into an owner client.
+        """
+        executor = self.ai.registration(export.executor_registration_id)
+        grantee = self.ai.registration(actor.registration_id)
+        return (actor.kind == "android" and executor is not None and executor.kind == "studio"
+                and executor.user_id == actor.user_id and grantee is not None and grantee.kind == "android"
+                and grantee.user_id == actor.user_id and grantee.client_id == actor.client_id
+                and grantee.user_credential_version == actor.credential_version
+                and self.registration_live(grantee)
+                and record["grantee_user_id"] == actor.user_id
+                and record["grantee_registration_id"] == actor.registration_id
+                and record["issued_at"] <= now_ms < record["expires_at"]
+                and record["target"] == self.target_of(export))
+
+    def _owner_resource(self, export: Export, record: dict, resource_id: str) -> dict | None:
+        """Current index witness, including on response delivery (§16.12).
+
+        Studio independently verifies the resource's actual role, consent and policy.
+        Relay can match only kind and exact IDs, never infer a role from a label.
+        """
+        producer = record["resource_scope"] == p.OWNER_PRODUCER_THREAD_SCOPE
+        if producer and record["resource_ids"] != [resource_id]:
+            return None
+        resource = self.ai.index_row(export.export_id, export.revision, resource_id)
+        if (resource is None or resource["kind"] != ("chat" if producer else "task")
+                or resource["team_id"] not in record["team_ids"]
+                or resource["member_id"] not in record["member_ids"]):
+            return None
+        return resource
+
     def authorize(self, actor: Actor, body: dict, now_ms: int) -> Authorization:
         """Server-side check of one ``request`` (design §6). Raises :class:`RequestRejected`.
 
@@ -178,6 +212,32 @@ class AiAuth:
             raise p.RequestRejected("stale_target")
         record = grant.record
         op, payload = body["op"], body["payload"]
+        scope = record["resource_scope"]
+        if payload.get("include_plan") is True and (
+            scope != p.OWNER_PRODUCER_THREAD_SCOPE or p.VIEW_PRODUCER_PLAN_PERMISSION not in record["operations"]
+        ):
+            raise p.RequestRejected("denied")
+        if scope in p.OWNER_THREAD_SCOPES and not self._owner_thread_grant(export, actor, record, now_ms):
+            raise p.RequestRejected("not_available")
+        producer_resource = None
+        if scope == p.OWNER_TASK_THREAD_SCOPE:
+            if op not in p.OWNER_TASK_THREAD_OPERATIONS:
+                raise p.RequestRejected("denied")
+            if op == "task.note" and "expected_run_id" in body:
+                raise p.RequestRejected("invalid_request")
+            if op == "resource.list" and payload.get("kind", "task") != "task":
+                raise p.RequestRejected("not_available")
+        elif scope == p.OWNER_PRODUCER_THREAD_SCOPE:
+            producer_resource = self._owner_resource(export, record, record["resource_ids"][0])
+            if producer_resource is None:
+                raise p.RequestRejected("not_available")
+            if op not in p.OWNER_PRODUCER_THREAD_OPERATIONS:
+                raise p.RequestRejected("denied")
+            if ("expected_run_id" in body
+                    or (op != "chat.send" and "expected_resource_revision" in body)):
+                raise p.RequestRejected("invalid_request")
+            if op == "resource.list" and payload.get("kind", "chat") != "chat":
+                raise p.RequestRejected("not_available")
         required, mutation, needs_resource = p.OPERATIONS[op]
         required = set(required)
         if op == "stream.subscribe" and payload["topic"] == "transcript":
@@ -197,13 +257,19 @@ class AiAuth:
             raise p.RequestRejected("not_available")
         resource, own = None, False
         if needs_resource:
-            resource = self.ai.index_row(export.export_id, export.revision, body["resource_id"])
+            if producer_resource is not None:
+                if body["resource_id"] != producer_resource["resource_id"]:
+                    raise p.RequestRejected("not_available")
+                resource = producer_resource
+            elif scope == p.OWNER_TASK_THREAD_SCOPE:
+                resource = self._owner_resource(export, record, body["resource_id"])
+            else:
+                resource = self.ai.index_row(export.export_id, export.revision, body["resource_id"])
             if resource is None or resource["team_id"] not in teams:
                 raise p.RequestRejected("not_available")
             if members and resource["member_id"] is not None and resource["member_id"] not in members:
                 raise p.RequestRejected("not_available")
             own = resource["remote_origin"] == actor.source()
-            scope = record["resource_scope"]
             if ((scope == "created_by_this_grantee" and not own) or
                     (scope == "selected_resources" and resource["resource_id"] not in record["resource_ids"])):
                 raise p.RequestRejected("not_available")
@@ -211,12 +277,41 @@ class AiAuth:
                 raise p.RequestRejected("denied")
         return Authorization(grant, export, resource, own)
 
+    def owner_receipt_visible(self, authorization: Authorization, request: dict, receipt: object) -> bool:
+        """Bind a successful owner receipt back to its exact command and current indexed resource.
+
+        The Studio ledger, not Remote audit/retention, proves command ownership and original grant.
+        """
+        record = authorization.grant.record
+        if record["resource_scope"] not in p.OWNER_THREAD_SCOPES:
+            return True
+        producer = record["resource_scope"] == p.OWNER_PRODUCER_THREAD_SCOPE
+        if (not isinstance(receipt, dict) or receipt.get("op") != ("chat.send" if producer else "task.note")
+                or receipt.get("resource_kind") != ("chat" if producer else "task")
+                or receipt.get("command_id") != request["payload"]["command_id"]):
+            return False
+        resource_id = receipt.get("resource_id")
+        return isinstance(resource_id, str) and self._owner_resource(authorization.export, record, resource_id) is not None
+
+    def visible_export(self, grant: Grant | None, actor: Actor, now_ms: int) -> Export | None:
+        if not self.grant_effective(grant, actor, now_ms):
+            return None
+        export = self.live_export(grant.export_id)
+        if export is None or export.revision != grant.export_revision:
+            return None
+        record = grant.record
+        scope = record["resource_scope"]
+        if scope in p.OWNER_THREAD_SCOPES and not self._owner_thread_grant(export, actor, record, now_ms):
+            return None
+        if (scope == p.OWNER_PRODUCER_THREAD_SCOPE
+                and self._owner_resource(export, record, record["resource_ids"][0]) is None):
+            return None
+        return export
+
     def visible_grants(self, actor: Actor, now_ms: int) -> list[tuple[Grant, Export]]:
         result = []
         for grant in self.ai.grants_for(actor.registration_id):
-            if not self.grant_effective(grant, actor, now_ms):
-                continue
-            export = self.live_export(grant.export_id)
-            if export is not None and export.revision == grant.export_revision:
+            export = self.visible_export(grant, actor, now_ms)
+            if export is not None:
                 result.append((grant, export))
         return result

@@ -94,6 +94,7 @@ def initialise_workspace(state: Any, *, browser_bus: EventBus | None = None) -> 
     state.ctx.bus.forward_to = state.browser_bus
     state.ctx.work_contexts = lambda: list(state.project_contexts.values())
     _register_project(state, state.ctx)
+    state.ai_access.start_hosting()
 
 
 def _register_project(state: Any, ctx: AppContext) -> ProjectDescriptor:

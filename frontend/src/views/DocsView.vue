@@ -143,6 +143,7 @@ type Registration = {
   fence: Readonly<DocumentFence>;
 };
 let registration: Registration | null = null;
+let pendingJoin: { path: string; registration: Registration | null } | null = null;
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 let heartbeats: Promise<unknown> = Promise.resolve();
 const pendingSaves = new Set<Promise<unknown>>();
@@ -549,16 +550,23 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
  */
 function bind(): void {
   const phase = sync.bindingChange;
+  const path = docs.open?.path ?? null;
+  const refreshing = sync.remotePending
+    && (!phase || ['prepared', 'cancelled', 'expired'].includes(phase.state));
   if (frozen.value && !admissionFailed.value && sync.live
     && phase && ['cancelled', 'expired'].includes(phase.state) && !phase.fenced) freeze(false);
+  // A join itself publishes Remote presence, temporarily withdrawing the
+  // connected hint while its exact binding is re-read. Do not start a second
+  // room handshake or invalidate the first on that self-caused refresh (§16.4).
+  // A real phase, offline result, different path or revoked lease still wins.
+  if (pendingJoin && pendingJoin.path === path && pendingJoin.registration === registration
+    && !frozen.value && !admissionFailed.value && (refreshing || sync.live)) return;
   // Losing admission is NOT an invitation to adopt a live room as an ordinary file.
-  if (room.value && room.value.path === docs.open?.path && sync.remotePending
-    && !admissionFailed.value && (!phase || ['prepared', 'cancelled', 'expired'].includes(phase.state))) return;
-  if (frozen.value || (room.value && room.value.path === docs.open?.path && !sync.live)) {
+  if (room.value && room.value.path === path && refreshing && !admissionFailed.value) return;
+  if (frozen.value || (room.value && room.value.path === path && !sync.live)) {
     freeze(true);
     return;
   }
-  const path = docs.open?.path ?? null;
   if (!room.value && editor.value && path && !sync.live
     && (rendererSession.isLegacy || registration?.lease.document_path === path)) return;
   if (!room.value && editor.value && sync.live && (docs.dirty || docs.saving || editor.value.hasPendingWork())) {
@@ -596,8 +604,21 @@ function bind(): void {
     if (!wanted) { joining.value = false; return; }
 
     const joiningRegistration = registration;
-    const session = await openSession({ path, seed: seedUpdate,
-      fence: joiningRegistration?.fence, ticket: joiningRegistration?.ticket });
+    const attempt = { path, registration: joiningRegistration };
+    pendingJoin = attempt;
+    let session: CollabSession | null;
+    try {
+      session = await openSession({ path, seed: seedUpdate,
+        fence: joiningRegistration?.fence, ticket: joiningRegistration?.ticket });
+    } catch {
+      if (alive && generation === binding) {
+        joining.value = false;
+        failAdmission();
+      }
+      return;
+    } finally {
+      if (pendingJoin === attempt) pendingJoin = null;
+    }
     if (generation !== binding || docs.open?.path !== path || !alive
       || registration !== joiningRegistration || frozen.value || admissionFailed.value) {
       // This handshake was never rendered. It cannot acquire a sid/editor binding
@@ -679,7 +700,7 @@ watch(
     retries = 0;
   },
 );
-watch([() => docs.open?.path, () => sync.live, frozen], bind, { immediate: true });
+watch([() => docs.open?.path, () => sync.live, () => sync.remotePending, frozen], bind, { immediate: true });
 watch(() => sync.remote, remote => {
   const row = registration;
   if (row && remote && (remote.backend_epoch !== row.fence.backend_epoch

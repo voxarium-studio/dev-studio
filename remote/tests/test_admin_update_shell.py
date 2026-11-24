@@ -1,7 +1,7 @@
-"""Shell-level harness for the generated Update / Migrate & Update scripts.
+"""Shell-level harness for the Admin install, update and migration scripts.
 
 Unlike test_admin_transport.py (which inspects the script as text and mocks
-SSH), every test here runs `_update_script()` for real under Git Bash against
+SSH), the generated deployment scripts run for real under Git Bash against
 a stateful fake `docker` executable on PATH. The fake keeps containers, the
 image build result and the data-volume schema (v1|v2) in a FAKE_STATE
 directory, logs every invocation to calls.log, and honours failure switches
@@ -26,7 +26,7 @@ from typing import NamedTuple
 
 import pytest
 
-from voxarium_studio_remote.admin_transport import _update_script
+from voxarium_studio_remote.admin_transport import AdminError, Connection, RemoteAdmin, _update_script
 
 GIT_BASH = Path(r"C:\Program Files\Git\bin\bash.exe")
 
@@ -47,8 +47,9 @@ pytestmark = pytest.mark.skipif(
 # Stateful fake docker. Layout under $FAKE_STATE:
 #   schema                 "v1" or "v2" (the data volume's schema)
 #   calls.log              one "docker <args>" line per invocation
-#   c/<id>/{name,status,startedat,gen}   containers
+#   c/<id>/{name,status,startedat,gen,cidfile,ai_flag,ai_env,volume}   containers
 #   i/built_id             id produced by the last successful `build`
+#   data/                  named volume, with synthetic existing data
 #   flags: schema_missing, crash_schema, backup_created, recovery_created
 # Env switches: APPLY_FAIL, PROBE_FAIL, ROLLBACK_FAIL, BUILD_FAIL.
 FAKE_DOCKER = r'''#!/bin/bash
@@ -64,16 +65,18 @@ err() { printf '%s\n' "$*" >&2; }
 OLD_IMAGE_ID='sha256:1111111111111111111111111111111111111111111111111111111111111111'
 NEW_IMAGE_ID='sha256:2222222222222222222222222222222222222222222222222222222222222222'
 NEW_CONTAINER_ID='cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
-# Byte-identical for every container: the cutover compares the normalized
-# HostConfig/Labels of the original and the candidate before proceeding.
-SETTINGS='{"Binds":["voxarium-studio-remote-data:/data"],"NetworkMode":"host","RestartPolicy":{"MaximumRetryCount":0,"Name":"unless-stopped"}} {"io.voxarium.studio.remote":"true"}'
+VOLUME='voxarium-studio-remote-data'
+IMAGE='voxarium-studio-remote:admin'
+BINDS='["voxarium-studio-remote-data:/data"]'
+RESTART='{"MaximumRetryCount":0,"Name":"unless-stopped"}'
+LABELS='{"io.voxarium.studio.remote":"true"}'
 
 find_container() {
   key="${1#/}"
   if [ -d "$CDIR/$key" ]; then printf '%s' "$key"; return 0; fi
   for d in "$CDIR"/*; do
     [ -d "$d" ] || continue
-    if [ -f "$d/name" ] && [ "$(cat "$d/name")" = "$key" ]; then
+    if [ -f "$d/name" ] && [ "$(<"$d/name")" = "$key" ]; then
       printf '%s' "${d##*/}"
       return 0
     fi
@@ -82,6 +85,45 @@ find_container() {
 }
 
 config_out() { printf 'null  \nPATH=/usr/bin\n'; }
+
+# Shared launch parser for docker run --detach (install) and docker create
+# (update); record the actual arguments the generated shell handed to Docker.
+launch() {
+  cidfile=''
+  cname=''
+  ai_env=''
+  volume=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --cidfile) cidfile="${2:-}"; shift 2;;
+      --name) cname="${2:-}"; shift 2;;
+      --volume) volume="${2:-}"; shift 2;;
+      --env) ai_env="${2:-}"; shift 2;;
+      --label|--restart|--network) shift 2;;
+      *) break;;
+    esac
+  done
+  [ -n "$cname" ] && [ "$volume" = "$VOLUME:/data" ] || unmatched "launch $*"
+  [ "$#" -ge 7 ] || unmatched "launch $*"
+  shift # image
+  [ "$1 $2 $3 $4 $5 $6" = 'voxarium-studio-remote serve --host 127.0.0.1 --port 8787' ] || unmatched "launch $*"
+  shift 6
+  [ "$#" -le 1 ] || unmatched "launch $*"
+  if find_container "$cname" >/dev/null; then err "container name already in use"; exit 1; fi
+  c="$CDIR/$NEW_CONTAINER_ID"
+  mkdir -p "$c" "$S/data"
+  printf '%s' "$cname" >"$c/name"
+  printf '%s' "$launch_status" >"$c/status"
+  printf '%s' "$started_at" >"$c/startedat"
+  printf '%s' "$generation" >"$c/gen"
+  printf '%s' "$cidfile" >"$c/cidfile"
+  printf '%s' "$volume" >"$c/volume"
+  printf '%s' "${1:-}" >"$c/ai_flag"
+  printf '%s' "$ai_env" >"$c/ai_env"
+  [ -z "$cidfile" ] || printf '%s\n' "$NEW_CONTAINER_ID" >"$cidfile"
+  printf '%s\n' "$NEW_CONTAINER_ID"
+  exit 0
+}
 
 cmd="${1:-}"
 shift 2>/dev/null || true
@@ -113,8 +155,16 @@ inspect)
     exit 1
   fi
   c="$CDIR/$id"
-  status=$(cat "$c/status")
-  name=$(cat "$c/name")
+  # Bash's direct file reads avoid repeated fork/exec for each health attempt.
+  status=$(<"$c/status")
+  name=$(<"$c/name")
+  oom=false
+  memory=0
+  if [ "$id" != "$NEW_CONTAINER_ID" ]; then
+    oom=null
+    if [ -n "${CUSTOM_OOM:-}" ]; then oom=true; fi
+    if [ -n "${CUSTOM_MEMORY:-}" ]; then memory=536870912; fi
+  fi
   if [ -z "$fmt" ]; then printf '{"Id":"%s"}\n' "$id"; exit 0; fi
   case "$fmt" in
     '{{.Name}}') printf '/%s\n' "$name";;
@@ -123,40 +173,32 @@ inspect)
     '{{index .Config.Labels "io.voxarium.studio.remote"}}') printf 'true\n';;
     '{{if eq (len .Mounts) 1}}{{with index .Mounts 0}}{{if and (eq .Type "volume") (eq .Destination "/data") .RW}}{{.Name}}{{end}}{{end}}{{end}}') printf '%s\n' 'voxarium-studio-remote-data';;
     '{{with .HostConfig.RestartPolicy}}{{.Name}}{{if and (eq .Name "on-failure") (gt .MaximumRetryCount 0)}}:{{.MaximumRetryCount}}{{end}}{{end}}') printf 'unless-stopped\n';;
-    '{{json .Config.Cmd}}') printf '%s\n' '["voxarium-studio-remote","serve","--host","127.0.0.1","--port","8787"]';;
+    '{{json .Config.Cmd}}')
+      printf '%s' '["voxarium-studio-remote","serve","--host","127.0.0.1","--port","8787"'
+      ai_flag=$(cat "$c/ai_flag")
+      if [ -n "$ai_flag" ]; then printf ',"%s"' "$ai_flag"; fi
+      printf ']\n';;
     '{{json .Config.Entrypoint}} {{.Config.User}} {{.Config.WorkingDir}}{{range .Config.Env}}{{if ne (index (split . "=") 0) "VOXARIUM_REMOTE_AI_CONTROL"}}{{printf "\\n%s" .}}{{end}}{{end}}') config_out;;
-    '{{range .Config.Env}}{{if eq (index (split . "=") 0) "VOXARIUM_REMOTE_AI_CONTROL"}}{{.}}{{end}}{{end}}') printf '\n';;
+    '{{range .Config.Env}}{{if eq (index (split . "=") 0) "VOXARIUM_REMOTE_AI_CONTROL"}}{{.}}{{end}}{{end}}') cat "$c/ai_env";;
     '{{.State.Status}}') printf '%s\n' "$status";;
     '{{.State.Running}}') if [ "$status" = running ]; then printf 'true\n'; else printf 'false\n'; fi;;
     '{{.Id}}') printf '%s\n' "$id";;
     '{{.Image}}') printf '%s\n' "$OLD_IMAGE_ID";;
-    '{{json .HostConfig}} {{json .Config.Labels}}') printf '%s\n' "$SETTINGS";;
-    '{{if eq .State.Status "running"}}{{.State.StartedAt}}{{end}}') if [ "$status" = running ]; then printf '%s\n' "$(cat "$c/startedat")"; else printf '\n'; fi;;
+    '{{json .HostConfig}} {{json .Config.Labels}}')
+      printf '{"Binds":%s,"ContainerIDFile":"%s","Memory":%s,"NetworkMode":"host","OomKillDisable":%s,"RestartPolicy":%s} %s\n' \
+        "$BINDS" "$(cat "$c/cidfile")" "$memory" "$oom" "$RESTART" "$LABELS";;
+    '{{- range $key, $value := .HostConfig -}}'*)
+      if [ "$oom" = null ]; then oom=false; fi
+      printf '"Binds"=%s\n"Memory"=%s\n"NetworkMode"="host"\n"OomKillDisable"=%s\n"RestartPolicy"=%s\n%s\n' \
+        "$BINDS" "$memory" "$oom" "$RESTART" "$LABELS";;
+    '{{if eq .State.Status "running"}}{{.State.StartedAt}}{{end}}') if [ "$status" = running ]; then printf '%s\n' "$(<"$c/startedat")"; else printf '\n'; fi;;
     'Replacement state: {{.State.Status}}; exit code: {{.State.ExitCode}}; OOM killed: {{.State.OOMKilled}}.') printf 'Replacement state: %s; exit code: 1; OOM killed: false.\n' "$status";;
     *) unmatched "inspect --format $fmt";;
   esac
   exit 0
   ;;
 create)
-  cidfile=''
-  cname=''
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --cidfile) cidfile="${2:-}"; shift 2;;
-      --name) cname="${2:-}"; shift 2;;
-      --label|--restart|--network|--volume|--env) shift 2;;
-      *) break;;
-    esac
-  done
-  [ -n "$cname" ] || unmatched "create"
-  mkdir -p "$CDIR/$NEW_CONTAINER_ID"
-  printf '%s' "$cname" >"$CDIR/$NEW_CONTAINER_ID/name"
-  printf '%s' 'created' >"$CDIR/$NEW_CONTAINER_ID/status"
-  printf '' >"$CDIR/$NEW_CONTAINER_ID/startedat"
-  printf '0' >"$CDIR/$NEW_CONTAINER_ID/gen"
-  [ -z "$cidfile" ] || printf '%s\n' "$NEW_CONTAINER_ID" >"$cidfile"
-  printf '%s\n' "$NEW_CONTAINER_ID"
-  exit 0
+  launch_status=created started_at= generation=0 launch "$@"
   ;;
 rename)
   if ! id=$(find_container "${1:-}"); then err "Error: No such container: ${1:-}"; exit 1; fi
@@ -222,6 +264,7 @@ build)
   mkdir -p "$IDIR"
   printf '%s\n' "$NEW_IMAGE_ID" >"$IDIR/built_id"
   printf '%s\n' "$tag" >"$IDIR/built_tag"
+  if [ "$tag" = "$IMAGE" ]; then printf '%s\n' "$NEW_IMAGE_ID" >"$IDIR/${IMAGE/:/=}"; fi
   printf 'Successfully built %s\n' "$NEW_IMAGE_ID"
   exit 0
   ;;
@@ -255,7 +298,7 @@ image)
     exit 0
     ;;
   ls)
-    printf '%s\n' 'voxarium-studio-remote:admin'
+    if [ -f "$IDIR/${IMAGE/:/=}" ]; then printf '%s\n' "$IMAGE"; fi
     exit 0
     ;;
   *) unmatched "image $sub";;
@@ -269,12 +312,12 @@ volume)
     fmt=''
     if [ "${1:-}" = '--format' ]; then fmt="${2:-}"; shift 2; fi
     case "$fmt" in
-      '{{.Name}}') printf '%s\n' "${1:-}"; exit 0;;
+      '{{.Name}}') [ "${1:-}" = "$VOLUME" ] && [ -d "$S/data" ] || exit 1; printf '%s\n' "$VOLUME"; exit 0;;
       *) unmatched "volume inspect --format $fmt";;
     esac
     ;;
   ls)
-    printf '%s\n' 'voxarium-studio-remote-data'
+    if [ -d "$S/data" ]; then printf '%s\n' "$VOLUME"; fi
     exit 0
     ;;
   *) unmatched "volume $sub";;
@@ -282,12 +325,16 @@ volume)
   ;;
 exec)
   if ! id=$(find_container "${1:-}"); then err "Error: No such container: ${1:-}"; exit 1; fi
-  if [ "$(cat "$CDIR/$id/status")" = running ] && [ -z "${PROBE_FAIL:-}" ]; then
+  if [ "$(<"$CDIR/$id/status")" = running ] && [ -z "${PROBE_FAIL:-}" ]; then
     exit 0
   fi
   exit 1
   ;;
 run)
+  if [ "${1:-}" = --detach ]; then
+    shift
+    launch_status=running started_at=gen-1 generation=1 launch "$@"
+  fi
   entrypoint=''
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -335,6 +382,10 @@ unmatched "$cmd $*"
 '''
 
 FAKE_SLEEP = "#!/bin/bash\nexit 0\n"
+FAKE_SS = "#!/bin/bash\nexit 0\n"
+FAKE_SUDO = '#!/bin/bash\n[ "$1 $2" = "-n --" ] || exit 9\nshift 2\nexec "$@"\n'
+AI_ENV = "VOXARIUM_REMOTE_AI_CONTROL"
+VOLUME_DATA = {"remote.db": b"synthetic existing documents", "ai-control.db": b"synthetic existing grants"}
 
 
 class Result(NamedTuple):
@@ -364,7 +415,7 @@ def _context_archive() -> bytes:
 class Harness:
     """One fake server: initial container state, fake docker, script runner."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, installed: bool = True):
         self.root = root
         self.state = root / "state"
         self.bindir = root / "bin"
@@ -373,15 +424,23 @@ class Harness:
         self.bindir.mkdir()
         (self.state / "schema").write_bytes(b"v1")
         (self.state / "calls.log").write_bytes(b"")
-        container = self.state / "c" / OLD_ID
-        container.mkdir()
-        # write_bytes everywhere: no CRLF translation, the fake compares raw.
-        (container / "name").write_bytes(NAME.encode())
-        (container / "status").write_bytes(b"running")
-        (container / "startedat").write_bytes(b"gen-1")
-        (container / "gen").write_bytes(b"1")
+        if installed:
+            container = self.state / "c" / OLD_ID
+            container.mkdir()
+            # Keep the literal bytes; the fake compares raw data.
+            for name, value in {
+                "name": NAME, "status": "running", "startedat": "gen-1", "gen": "1",
+                "cidfile": "", "ai_flag": "", "ai_env": "", "volume": f"{VOLUME}:/data",
+            }.items():
+                (container / name).write_bytes(value.encode())
+            (self.state / "data").mkdir()
+            for name, value in VOLUME_DATA.items():
+                (self.state / "data" / name).write_bytes(value)
+            (self.state / "i" / IMAGE.replace(":", "=")).write_bytes(b"old-image")
         (self.bindir / "docker").write_bytes(FAKE_DOCKER.encode("utf-8"))
         (self.bindir / "sleep").write_bytes(FAKE_SLEEP.encode("utf-8"))
+        (self.bindir / "ss").write_bytes(FAKE_SS.encode("utf-8"))
+        (self.bindir / "sudo").write_bytes(FAKE_SUDO.encode("utf-8"))
         git_root = GIT_BASH.parent.parent
         self.env = dict(os.environ)
         # Minimal PATH: the fakes first, then Git's own coreutils. A real
@@ -390,6 +449,10 @@ class Harness:
             [str(self.bindir), str(git_root / "usr" / "bin"), str(git_root / "bin")]
         )
         self.env["FAKE_STATE"] = str(self.state)
+        # Git Bash maps /tmp to the Windows temporary directory. Keep mktemp
+        # output from the actual generated scripts inside this testcase.
+        for var in ("TMPDIR", "TMP", "TEMP"):
+            self.env[var] = str(self.root)
         self._archive = _context_archive()
 
     # ---- fake-state readers ------------------------------------------------
@@ -412,6 +475,19 @@ class Harness:
     def container_status(self, container_id: str) -> str:
         return (self.state / "c" / container_id / "status").read_text(encoding="ascii")
 
+    def ai_settings(self, container_id: str) -> tuple[str, str]:
+        container = self.state / "c" / container_id
+        return ((container / "ai_flag").read_text(encoding="ascii"),
+                (container / "ai_env").read_text(encoding="ascii"))
+
+    def set_ai_settings(self, flag: str, env: str) -> None:
+        container = self.state / "c" / OLD_ID
+        (container / "ai_flag").write_bytes(flag.encode())
+        (container / "ai_env").write_bytes(env.encode())
+
+    def preserved_data(self) -> dict[str, bytes]:
+        return {file.name: file.read_bytes() for file in (self.state / "data").iterdir()}
+
     def id_of(self, name: str) -> str | None:
         for directory in (self.state / "c").iterdir():
             if directory.is_dir() and (directory / "name").read_text(encoding="utf-8") == name:
@@ -420,6 +496,27 @@ class Harness:
 
     # ---- script runner -----------------------------------------------------
 
+    def install(self, monkeypatch) -> str:
+        # Keep the public Admin entrypoint, its real source archive and install
+        # shell. Provisioning and SSH are replaced by this isolated fake host.
+        key = self.root / "not-a-real-key"
+        key.touch()
+        admin = RemoteAdmin(Connection("fixture.invalid", "root", str(key)))
+        monkeypatch.setattr(admin, "discover", lambda: [])
+
+        def run_local(args, *, data=None, timeout=45):
+            if data is None:
+                assert args[:2] == ["sh", "-c"]  # separate bootstrap phase
+                return "Synthetic Docker prerequisites ready."
+            assert args[-3:-1] == ["sh", "-c"]
+            result = self.run_script(args[-1], data, self.env)
+            if result.returncode:
+                raise AdminError(result.stderr)
+            return result.stdout
+
+        monkeypatch.setattr(admin, "_run", run_local)
+        return admin.install(Path(__file__).resolve().parents[1])
+
     def deploy(self, *, migrate: bool, switches=(), flags=()) -> Result:
         for flag in flags:
             (self.state / flag).write_bytes(b"")
@@ -427,19 +524,22 @@ class Harness:
         for switch in switches:
             env[switch] = "1"
         script = _update_script(OLD_ID, STAMP, migrate=migrate)
+        return self.run_script(script, self._archive, env)
+
+    def run_script(self, script: str, source: bytes, env: dict) -> Result:
         path = self.root / "script.sh"
         path.write_bytes(script.encode("utf-8"))
         try:
             proc = subprocess.run(
                 [str(GIT_BASH), str(path)],
-                input=self._archive,
+                input=source,
                 capture_output=True,
                 env=env,
                 timeout=180,
                 cwd=str(self.root),
             )
         except subprocess.TimeoutExpired:  # pragma: no cover - harness failure
-            pytest.fail(f"the generated script did not finish in 180 s (migrate={migrate})")
+            pytest.fail("the generated deployment script did not finish in 180 s")
         return Result(
             proc.returncode,
             proc.stdout.decode("utf-8", errors="replace"),
@@ -452,11 +552,67 @@ def harness(tmp_path):
     return Harness(tmp_path)
 
 
+def _assert_runtime_ai(harness, monkeypatch, *, enabled):
+    """Feed the candidate's real launch settings to the CLI without binding a port."""
+    from fastapi.testclient import TestClient
+    from typer.testing import CliRunner
+    import uvicorn
+
+    from voxarium_studio_remote.cli import cli
+
+    flag, env = harness.ai_settings(NEW_ID)
+    monkeypatch.delenv(AI_ENV, raising=False)
+    if env:
+        key, value = env.split("=", 1)
+        assert key == AI_ENV
+        monkeypatch.setenv(key, value)
+    observed = []
+
+    def run_in_process(app, **kwargs):
+        with TestClient(app) as client:
+            assert client.get("/healthz").status_code == 200
+            # No real or fake client keys are needed: 401 indicates a mounted,
+            # authenticated route; disabled means the route doesn't exist.
+            status = client.get("/api/ai/v1/capabilities").status_code
+            observed.append((app.state.ai_control, status))
+
+    monkeypatch.setattr(uvicorn, "run", run_in_process)
+    result = CliRunner().invoke(cli, ["serve", "--data", str(harness.root / "runtime"),
+                                     *([flag] if flag else [])])
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert observed == [(enabled, 401 if enabled else 404)]
+
+
+def test_clean_admin_install_provides_ai_on_loopback(tmp_path, monkeypatch):
+    host = Harness(tmp_path, installed=False)
+    result = host.install(monkeypatch)
+    assert "Installed on 127.0.0.1:8787 only" in result
+    assert host.container_name(NEW_ID) == NAME
+    assert host.container_status(NEW_ID) == "running"
+    assert host.ai_settings(NEW_ID) == ("--ai-control", "")
+    assert f"--volume {VOLUME}:/data" in host.calls()
+    assert f"docker exec {NAME} python -c" in host.calls()
+    _assert_runtime_ai(host, monkeypatch, enabled=True)
+
+
+def test_clean_admin_install_refuses_existing_data_volume(tmp_path, monkeypatch):
+    host = Harness(tmp_path, installed=False)
+    (host.state / "data").mkdir()
+    for name, content in VOLUME_DATA.items():
+        (host.state / "data" / name).write_bytes(content)
+    with pytest.raises(AdminError, match="Existing data volume"):
+        host.install(monkeypatch)
+    assert host.preserved_data() == VOLUME_DATA
+    assert "docker build" not in host.calls()
+    assert "docker run" not in host.calls()
+
+
 # ---------------------------------------------------------------------------
 # Migrate & Update
 # ---------------------------------------------------------------------------
 
 def test_migrate_success_from_v1(harness):
+    harness.set_ai_settings("--no-ai-control", "")
     result = harness.deploy(migrate=True)
     assert result.returncode == 0, result.stderr
     assert "Remote updated and migrated to schema v2" in result.stdout
@@ -467,6 +623,7 @@ def test_migrate_success_from_v1(harness):
     assert not harness.container_exists(OLD_ID)
     assert harness.container_name(NEW_ID) == NAME
     assert harness.container_status(NEW_ID) == "running"
+    assert harness.ai_settings(NEW_ID) == ("--no-ai-control", "")
     assert harness.id_of(BACKUP) is None
     calls = harness.calls()
     assert "migration apply" in calls
@@ -556,17 +713,71 @@ def test_update_refuses_v1_volume_with_reserved_exit_code(harness):
     assert "rename" not in harness.calls()
 
 
-def test_update_v2_happy_path(harness):
+@pytest.mark.parametrize("old_cidfile", [b"", b"/tmp/previous-update/candidate.id"])
+def test_update_v2_happy_path(harness, old_cidfile):
     (harness.state / "schema").write_bytes(b"v2")
+    (harness.state / "c" / OLD_ID / "cidfile").write_bytes(old_cidfile)
     result = harness.deploy(migrate=False)
     assert result.returncode == 0, result.stderr
     assert "Remote updated: container" in result.stdout
     assert not harness.container_exists(OLD_ID)
     assert harness.container_name(NEW_ID) == NAME
     assert harness.container_status(NEW_ID) == "running"
+    assert harness.ai_settings(NEW_ID) == ("--ai-control", "")
+    assert harness.preserved_data() == VOLUME_DATA
     calls = harness.calls()
     assert "volume rm" not in calls
     assert "volume create" not in calls
+
+
+@pytest.mark.parametrize("flag,env", [
+    ("--no-ai-control", f"{AI_ENV}=true"),
+    ("", f"{AI_ENV}=0"),
+    ("", f"{AI_ENV}=false"),
+])
+def test_update_keeps_explicit_admin_off(harness, monkeypatch, flag, env):
+    (harness.state / "schema").write_bytes(b"v2")
+    harness.set_ai_settings(flag, env)
+    result = harness.deploy(migrate=False)
+    assert result.returncode == 0, result.stderr
+    assert harness.ai_settings(NEW_ID) == (flag, env)
+    assert harness.preserved_data() == VOLUME_DATA
+    assert "migration " not in harness.calls()
+    _assert_runtime_ai(harness, monkeypatch, enabled=False)
+
+
+@pytest.mark.parametrize("old_status", ["running", "exited"])
+def test_update_failed_health_restores_same_disabled_container_and_data(harness, old_status):
+    (harness.state / "schema").write_bytes(b"v2")
+    original = harness.state / "c" / OLD_ID
+    (original / "status").write_bytes(old_status.encode())
+    flag, env = "--no-ai-control", f"{AI_ENV}=false"
+    harness.set_ai_settings(flag, env)
+    result = harness.deploy(migrate=False, switches=("PROBE_FAIL",))
+    assert result.returncode != 0
+    assert "Updated Remote did not become healthy" in result.stderr
+    assert harness.id_of(NAME) == OLD_ID
+    assert harness.container_status(OLD_ID) == old_status
+    assert harness.ai_settings(OLD_ID) == (flag, env)
+    assert not harness.container_exists(NEW_ID)
+    assert harness.schema() == "v2"
+    assert harness.preserved_data() == VOLUME_DATA
+    assert (harness.state / "i" / IMAGE.replace(":", "=")).read_bytes() == b"old-image"
+    calls = harness.calls()
+    assert "volume rm" not in calls and "volume create" not in calls
+    assert "migration " not in calls
+
+
+@pytest.mark.parametrize("setting", ["CUSTOM_MEMORY", "CUSTOM_OOM"])
+def test_update_refuses_different_resource_settings_before_cutover(harness, setting):
+    (harness.state / "schema").write_bytes(b"v2")
+    result = harness.deploy(migrate=False, switches=(setting,))
+    assert result.returncode == 1
+    assert "different Docker settings" in result.stderr
+    assert harness.container_name(OLD_ID) == NAME
+    assert harness.container_status(OLD_ID) == "running"
+    assert not harness.container_exists(NEW_ID)
+    assert "docker stop" not in harness.calls()
 
 
 def test_update_build_failure_leaves_container_untouched(harness):

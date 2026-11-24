@@ -36,6 +36,7 @@ from pydantic import (
     ConfigDict,
     Field,
     ValidationError,
+    model_serializer,
     model_validator,
 )
 
@@ -50,6 +51,8 @@ NAMESPACE = "/api/ai/v1"
 CAPABILITIES_PATH = f"{NAMESPACE}/capabilities"
 REGISTRATIONS_PATH = f"{NAMESPACE}/registrations"
 CONTROL_PATH = f"{NAMESPACE}/control"
+LIVE_WORKFLOWS_FEATURE = "live_workflows_v1"
+FEATURE_HEADER = "X-VXS-AI-Features"
 
 # --------------------------------------------------------------------------- limits (§8)
 
@@ -141,6 +144,7 @@ class Operation(StrEnum):
 class Permission(StrEnum):
     VIEW_STATUS = "view_status"
     VIEW_TRANSCRIPT = "view_transcript"
+    VIEW_PRODUCER_PLAN = "view_producer_plan"
     CREATE_TASK = "create_task"
     EDIT_TASK = "edit_task"
     RUN_TASK = "run_task"
@@ -215,6 +219,33 @@ class ResourceScope(StrEnum):
     CREATED_BY_THIS_GRANTEE = "created_by_this_grantee"
     SELECTED_RESOURCES = "selected_resources"
     ALL_RESOURCES_IN_SELECTED_TEAMS = "all_resources_in_selected_teams"
+    OWNER_TASK_THREADS = "owner_task_threads"
+    OWNER_PRODUCER_THREAD = "owner_producer_thread"
+
+
+# VS-222 / §16.12: a separate automatic grant, never a general task-management
+# or chat grant. Keep the Relay's ACP/1 checks in ai_protocol.py in sync.
+OWNER_TASK_THREAD_PERMISSIONS = frozenset({
+    Permission.VIEW_STATUS, Permission.VIEW_TRANSCRIPT, Permission.WRITE_TASK,
+    Permission.OPERATE_EXISTING,
+})
+OWNER_TASK_THREAD_OPERATIONS = frozenset({
+    Operation.RESOURCE_LIST, Operation.RESOURCE_GET, Operation.TRANSCRIPT_PAGE,
+    Operation.STREAM_SUBSCRIBE, Operation.STREAM_UNSUBSCRIBE,
+    Operation.TASK_NOTE, Operation.COMMAND_GET,
+})
+
+# VS-223 / §16.12: one explicitly shared existing Producer chat, never chat
+# creation, cancellation, catalog access or streams. Polling uses ACP/1 reads.
+OWNER_PRODUCER_THREAD_PERMISSIONS = frozenset({
+    Permission.VIEW_STATUS, Permission.VIEW_TRANSCRIPT, Permission.RUN_CHAT,
+    Permission.OPERATE_EXISTING,
+})
+OWNER_PRODUCER_PLAN_PERMISSIONS = OWNER_PRODUCER_THREAD_PERMISSIONS | {Permission.VIEW_PRODUCER_PLAN}
+OWNER_PRODUCER_THREAD_OPERATIONS = frozenset({
+    Operation.RESOURCE_LIST, Operation.RESOURCE_GET, Operation.TRANSCRIPT_PAGE,
+    Operation.CHAT_SEND, Operation.COMMAND_GET,
+})
 
 
 class ResourceKind(StrEnum):
@@ -679,6 +710,17 @@ class Grant(Strict):
     issued_at: Timestamp
     expires_at: Timestamp
     revoked_at: Timestamp | None = None
+    team_name: Title | None = None
+    member_name: Title | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_labels(self, serialize):
+        data = serialize(self)
+        # Absence must keep previously signed grants byte-for-byte compatible.
+        for key in ("team_name", "member_name"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
     @model_validator(mode="after")
     def _consistent(self) -> Grant:
@@ -695,8 +737,28 @@ class Grant(Strict):
             raise ValueError("transcript_requires_view_status")
         if Permission.OPERATE_EXISTING in ops and not ops & MUTATION_PERMISSIONS:
             raise ValueError("operate_existing_requires_mutation")
-        if (self.resource_scope is ResourceScope.SELECTED_RESOURCES) != bool(self.resource_ids):
+        has_ids = self.resource_scope in {
+            ResourceScope.SELECTED_RESOURCES, ResourceScope.OWNER_PRODUCER_THREAD,
+        }
+        if has_ids != bool(self.resource_ids):
             raise ValueError("resource_ids_scope_mismatch")
+        if self.resource_scope is ResourceScope.OWNER_TASK_THREADS and (
+            ops != OWNER_TASK_THREAD_PERMISSIONS or len(self.team_ids) != 1 or len(self.member_ids) != 1
+        ):
+            raise ValueError("invalid_owner_task_thread_grant")
+        if self.resource_scope is ResourceScope.OWNER_PRODUCER_THREAD and (
+            ops not in (OWNER_PRODUCER_THREAD_PERMISSIONS, OWNER_PRODUCER_PLAN_PERMISSIONS)
+            or len(self.team_ids) != 1 or len(self.member_ids) != 1 or len(self.resource_ids) != 1
+            or (self.revoked_at is None and self.revision != 1)
+        ):
+            raise ValueError("invalid_owner_producer_thread_grant")
+        if (Permission.VIEW_PRODUCER_PLAN in ops
+                and self.resource_scope is not ResourceScope.OWNER_PRODUCER_THREAD):
+            raise ValueError("invalid_owner_producer_plan_grant")
+        if ((self.team_name is None) != (self.member_name is None)
+                or (self.team_name is not None and (len(self.team_ids) != 1 or len(self.member_ids) != 1
+                    or any(len(label.encode("utf-8")) > 120 for label in (self.team_name, self.member_name))))):
+            raise ValueError("invalid_grant_labels")
         if self.revoked_at is not None and self.revoked_at < self.issued_at:
             raise ValueError("invalid_revoked_at")
         return self
@@ -716,7 +778,13 @@ class CatalogListPayload(Strict):
     pass
 
 
+class DirectoryListPayload(Strict):
+    after: Uuid | None = None
+    features: list[Literal["live_workflows_v1"]] | None = Field(default=None, min_length=1, max_length=1)
+
+
 class ResourceListPayload(Strict):
+    kind: ResourceKind | None = None
     team_id: LocalId | None = None
     cursor: str | None = Field(default=None, max_length=512)
     limit: int = Field(default=MAX_PAGE_ITEMS, ge=1, le=MAX_PAGE_ITEMS)
@@ -724,6 +792,16 @@ class ResourceListPayload(Strict):
 
 class ResourceGetPayload(Strict):
     resource_id: LocalId
+    include_plan: bool | None = None
+    plan_cursor: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,512}$")
+
+    @model_validator(mode="after")
+    def _plan_opt_in(self) -> ResourceGetPayload:
+        if "include_plan" in self.model_fields_set and self.include_plan is not True:
+            raise ValueError("include_plan_requires_true")
+        if "plan_cursor" in self.model_fields_set and (not self.include_plan or self.plan_cursor is None):
+            raise ValueError("plan_cursor_requires_plan")
+        return self
 
 
 class TranscriptPagePayload(Strict):
@@ -1083,7 +1161,7 @@ FRAME_BODIES: dict[FrameType, type[Strict]] = {
     FrameType.RESOURCE_INDEX_COMMIT: IndexCommit,
 }
 # directory.list has no fixed body schema in the design yet: its request is ``{}``.
-FRAME_BODIES[FrameType.DIRECTORY_LIST] = CatalogListPayload
+FRAME_BODIES[FrameType.DIRECTORY_LIST] = DirectoryListPayload
 
 
 class Frame(Strict):
@@ -1135,10 +1213,12 @@ class Capabilities(Strict):
 
     class AiControl(Strict):
         versions: list[int] = Field(min_length=1, max_length=16)
+        features: list[str] = Field(default_factory=list, max_length=16)
 
         @model_validator(mode="after")
         def _unique_versions(self) -> Capabilities.AiControl:
             _unique(self.versions, "duplicate_version")
+            _unique(self.features, "duplicate_feature")
             return self
 
     acp: int
@@ -1159,6 +1239,7 @@ class DiscoveryOutcome:
     kind: DiscoveryKind
     code: str | None = None
     server_instance_id: str | None = None
+    features: tuple[str, ...] = ()
 
 
 DISCOVERY_REQUEST_HEADERS = {"Cache-Control": "no-store", "Accept": "application/json"}
@@ -1186,6 +1267,13 @@ def classify_capabilities(
         return DiscoveryOutcome(DiscoveryKind.UNSUPPORTED, "not_mounted")
     if status == 401:
         return DiscoveryOutcome(DiscoveryKind.AUTH_FAILURE, "auth_failure")
+    if status == 403:
+        try:
+            error = parse_json(body or b"")["error"]
+            if error["code"] == "ai_control_disabled":
+                return DiscoveryOutcome(DiscoveryKind.ERROR, "admin_disabled")
+        except (KeyError, TypeError, ProtocolError):
+            pass
     if status != 200:
         return DiscoveryOutcome(DiscoveryKind.ERROR, "remote_error")
     # Validate the common envelope even if the peer advertises a future version.
@@ -1198,7 +1286,8 @@ def classify_capabilities(
         return DiscoveryOutcome(DiscoveryKind.UNSUPPORTED, "incompatible_version")
     if versions != [AICP_VERSION]:
         return DiscoveryOutcome(DiscoveryKind.ERROR, "invalid_response")
-    return DiscoveryOutcome(DiscoveryKind.SUPPORTED, None, parsed.server_instance_id)
+    return DiscoveryOutcome(DiscoveryKind.SUPPORTED, None, parsed.server_instance_id,
+                            tuple(parsed.ai_control.features))
 
 
 # --------------------------------------------------------------------------- admission clock

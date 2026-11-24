@@ -53,6 +53,7 @@ from voxarium_studio.sync import service as sync_service  # noqa: E402
 from voxarium_studio.sync.bindings import bindings_file, root_key  # noqa: E402
 from voxarium_studio.sync.profile_lifecycle import ProfileLifecycle  # noqa: E402
 from voxarium_studio.sync.protocol import (  # noqa: E402
+    CATALOG_MUTATIONS_HEADER,
     CLOSE_COLLAB_RESET,
     CLOSE_COLLAB_UNAVAILABLE,
     content_hash,
@@ -331,6 +332,71 @@ async def test_a_document_written_on_one_machine_appears_on_the_other(
     assert saved.docs["archive/notes.md"].hash == content_hash("# Notes\n")
 
 
+@pytest.mark.parametrize("offline_edit", [False, True])
+async def test_atomic_catalog_move_projects_to_connected_and_offline_studios(
+    studio: Callable[..., Awaitable[Studio]], server: Server, offline_edit: bool,
+) -> None:
+    alice, bob = await studio("alice"), await studio("bob")
+    await alice.docs.write("old/a.md", "# A\n")
+    await alice.docs.write("old/nest/b.md", "# B\n\n[reader](../../ref.md) [sibling](../a.md)\n")
+    await alice.docs.write("ref.md", "Keeping [[old/a|A]] and [B](old/nest/b.md#b).\n")
+    await eventually(lambda: bob.paths_list() == ["old/a.md", "old/nest/b.md", "ref.md"])
+    await alice.settled()
+    await bob.sync.stop()
+    offline_text = "Bob's unsynced notes with original [[old/a|A]].\n"
+    if offline_edit:
+        await bob.docs.write("ref.md", offline_text)
+
+    async with sync_service.connect(socket_url_v2(server.url, "game"), additional_headers={
+        "Authorization": f"Bearer {server.issue('catalog-editor')}", CATALOG_MUTATIONS_HEADER: "1",
+    }) as socket:
+        hello = json.loads(await socket.recv())
+        assert hello["catalog_mutations"] is True
+        initial = hello["seq"]
+        await socket.send(json.dumps({
+            "t": "catalog_mutate", "scope": "game", "request": "move", "operation": "move_folder",
+            "path": "old", "target": "archive/new", "expected_epoch": hello["space"]["storage_epoch"],
+            "expected_rev": initial,
+        }))
+        frames = []
+        while not frames or frames[-1]["t"] != "catalog_result":
+            frame = json.loads(await asyncio.wait_for(socket.recv(), 3))
+            if frame["t"] != "presence":
+                frames.append(frame)
+        assert [f["rev"] for f in frames[:-1]] == list(range(initial + 1, initial + 6))
+        assert [f["path"] for f in frames[:-1]] == [
+            "old/a.md", "old/nest/b.md", "archive/new/a.md", "archive/new/nest/b.md", "ref.md",
+        ]
+        assert frames[-1] == {"t": "catalog_result", "request": "move", "ok": True, "seq": initial + 5}
+
+    paths = ["archive/new/a.md", "archive/new/nest/b.md", "ref.md"]
+    expected = [
+        "# A\n", "# B\n\n[reader](../../../ref.md) [sibling](../a.md)\n",
+        "Keeping [[archive/new/a|A]] and [B](archive/new/nest/b.md#b).\n",
+    ]
+    await eventually(lambda: alice.paths_list() == paths and [alice.text(p) for p in paths] == expected)
+    assert server.seq() == initial + 5, "applying the catalog delta must not echo it"
+    await bob.sync.start()
+    await bob.connected()
+    await eventually(lambda: [bob.text(p) for p in paths] == expected and bob.text("old/a.md") is None)
+    if offline_edit:
+        (conflict,) = await eventually(bob.conflicts, what="a copy of the offline referrer edit")
+        assert conflict["path"] == "ref.md"
+        await eventually(lambda: alice.text(conflict["copy"]) == offline_text)
+        assert bob.text(conflict["copy"]) == offline_text
+    else:
+        assert not bob.conflicts()
+        assert bob.paths_list() == paths
+    await alice.settled()
+    await bob.settled()
+    final_seq = initial + 5 + int(offline_edit)
+    for person in (alice, bob):
+        assert [person.text(path) for path in paths] == expected
+        await eventually(lambda: person.checkpoint().cursor == final_seq)
+    assert not alice.conflicts()
+    assert server.seq() == final_seq, "only the conflict copy is a new write after commit"
+
+
 async def test_a_file_changed_behind_the_studios_back_is_synced_too(
     studio: Callable[..., Awaitable[Studio]]
 ) -> None:
@@ -548,12 +614,23 @@ def _set(path: tuple[str, ...], value: Any) -> Callable[[dict[str, Any]], dict[s
     return change
 
 
+async def test_optional_catalog_header_accepts_an_old_v2_hello(
+    studio: Callable[..., Awaitable[Studio]], server: Server, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rewrite_hello(monkeypatch, lambda hello: {k: v for k, v in hello.items() if k != "catalog_mutations"})
+    alice = await studio("alice")
+    await alice.docs.write("old-server.md", "unchanged sync")
+    await eventually(lambda: server.doc("old-server.md") is not None)
+    assert server.doc("old-server.md").content == "unchanged sync"
+
+
 @pytest.mark.parametrize("case,code", [
     ("not_json", "invalid_hello"),
     ("protocol_1", "protocol_mismatch"),
     ("protocol_bool", "invalid_hello"),
     ("missing_seq", "invalid_hello"),
     ("extra_field", "invalid_hello"),
+    ("catalog_integer", "invalid_hello"),
     ("bad_user", "invalid_hello"),
     ("foreign_id", "identity_mismatch"),
     ("other_epoch", "instance_mismatch"),
@@ -572,6 +649,7 @@ async def test_an_untrusted_hello_blocks_before_any_sync_or_write(
         "protocol_bool": _set(("protocol",), True),
         "missing_seq": lambda hello: {k: v for k, v in hello.items() if k != "seq"},
         "extra_field": _set(("capabilities",), []),
+        "catalog_integer": _set(("catalog_mutations",), 1),
         "bad_user": _set(("user", "color"), "blue"),
     }
     if case in rewrites:
@@ -944,6 +1022,92 @@ async def test_two_browsers_edit_one_document_live(
     await b_task
     await eventually(lambda: not server.hub._spaces["game"].rooms, what="the room to close")
     assert not alice.conflicts() and not bob.conflicts()
+
+
+async def test_same_bytes_on_scribe_handoff_do_not_block_another_join(
+    studio: Callable[..., Awaitable[Studio]], server: Server, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A materialization already at the Remote revision owes no new ACK (§16.4)."""
+    monkeypatch.setattr(sync_service, "FLUSH_TIMEOUT_SECONDS", 1.0)
+    path = "handoff.md"
+    initial, saved, edited = "# Initial\n", "# From mobile\n", "# From mobile and PC\n"
+    mobile, pc = await studio("mobile"), await studio("pc")
+    await mobile.docs.write(path, initial)
+    await eventually(lambda: pc.text(path) == initial)
+    a, a_task = open_in_browser(mobile, path, 11)
+    pc_join: tuple[Browser, asyncio.Task[None]] | None = None
+    paused: asyncio.Task[None] | None = None
+    try:
+        first = await a.expect("joined")
+        assert first["scribe"]
+        seed = pycrdt.Doc()
+        seed["body"] = pycrdt.Text("Initial")
+        a.send(t="seed", update=b64(seed.get_update()))
+        assert (await a.expect("seeded"))["ok"]
+        pc_join = b, b_task = open_in_browser(pc, path, 22)
+        second = await b.expect("joined")
+        assert not second["scribe"]
+        before = seed.get_state()
+        seed["body"][:] = "From mobile"
+        a.send(t="update", update=b64(seed.get_update(before)))
+        await b.expect("update")
+        note_scribe_save(mobile, a, first["sid"], path, saved)
+        await mobile.docs.write(path, saved)
+        await eventually(lambda: pc.text(path) == saved)
+        await mobile.settled()
+        await pc.settled()
+        revision = server.doc(path).rev
+
+        # Only the mobile transport disappears. The original PC is still in
+        # the room and inherits the job without a reset or manual reopen.
+        await mobile.sync._ws.close()
+        await b.expect("peer_left")
+        await b.expect("scribe")
+        assert b.closed is None
+
+        # Vue's non-scribe model saw the edit, not a lease save receipt. Its
+        # inherited materialization may produce the same already durable bytes.
+        note_scribe_save(pc, b, second["sid"], path, saved)
+        await pc.docs.write(path, saved)
+        assert not pc.sync._pending_paths
+        new_tab, paused = open_in_browser(pc, path, 33)
+        third = await new_tab.expect("joined")
+        assert third["seeded"] and not third["scribe"]
+        assert pc.sync._state.docs[path].rev == revision == server.doc(path).rev
+        assert path not in pc.sync._live_writes
+        assert not pc.sync._pending_paths
+        pc.docs.transitions.heartbeat_editor(
+            new_tab.scope["editor_id"], new_tab.scope["backend_epoch"],
+            new_tab.scope["expected_binding_generation"], document_path=path,
+            client_instance_id=new_tab.scope["client_instance_id"], sid=third["sid"],
+        )
+
+        # The old PC SID still carries the next real edit, which does need an ACK.
+        pc_doc = pycrdt.Doc()
+        pc_doc["body"] = pycrdt.Text()
+        pc_doc.apply_update(base64.b64decode(third["state"]))
+        assert str(pc_doc["body"]) == "From mobile"
+        before = pc_doc.get_state()
+        pc_doc["body"] += " and PC"
+        b.send(t="update", update=b64(pc_doc.get_update(before)))
+        await new_tab.expect("update")
+        note_scribe_save(pc, b, second["sid"], path, edited)
+        await pc.docs.write(path, edited)
+        await eventually(lambda: server.doc(path).content == edited)
+        await pc.settled()
+        assert server.doc(path).rev == revision + 1
+        assert b.closed is None and new_tab.closed is None
+        assert not pc.conflicts()
+        new_tab.hang_up()
+        await paused
+    finally:
+        if paused is not None and not paused.done():
+            paused.cancel()
+            await asyncio.gather(paused, return_exceptions=True)
+        a.hang_up()
+        if pc_join is not None:
+            pc_join[0].hang_up()
+        await asyncio.gather(a_task, *(pc_join[1:] if pc_join is not None else ()))
 
 
 async def test_the_scribes_last_save_is_pushed_before_it_leaves_the_room(

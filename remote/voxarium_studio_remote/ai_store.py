@@ -486,6 +486,27 @@ class AiStore:
                                     " ORDER BY grant_id", (registration_id,)).fetchall()
         return [self._grant(row) for row in rows]
 
+    def publication_grants(self, now_ms: int) -> Iterator[Grant]:
+        """Candidates for the server-local Admin aggregate (§16.12).
+
+        The relay still applies its directory's credential and scope checks.
+        Do not hold the AI store lock while consulting the credentials store.
+        """
+        after = ""
+        while True:
+            with self._lock:
+                rows = self._db.execute(
+                    "SELECT g.* FROM ai_grants g JOIN ai_exports e ON g.export_id=e.export_id"
+                    " WHERE g.grant_id>? AND e.state='published' AND g.export_revision=e.revision"
+                    " AND g.state='active' AND g.record IS NOT NULL AND g.expires_at>?"
+                    " ORDER BY g.grant_id LIMIT 128",
+                    (after, now_ms),
+                ).fetchall()
+            if not rows:
+                return
+            yield from (self._grant(row) for row in rows)
+            after = rows[-1]["grant_id"]
+
     def _owned_export(self, executor_registration_id: str, export_id: str, export_revision: int) -> Export:
         export = self.export(export_id)
         if export is None or export.executor_registration_id != executor_registration_id:
@@ -521,13 +542,26 @@ class AiStore:
             current = self.grant(body["grant_id"])
             if current is not None and current.export_id != export.export_id:
                 raise NotFound("grant not found")
+            scope = grant["resource_scope"]
+            if scope in p.OWNER_THREAD_SCOPES:
+                # §16.12: owner scopes are not general explicit grants. Confirm the
+                # authenticated grantee registration belongs to the executor's owner.
+                executor = self.registration(executor_registration_id)
+                if (executor is None or executor.kind != "studio"
+                        or grantee is None or not grantee.active or grantee.kind != "android"
+                        or executor.user_id != grantee.user_id
+                        or grantee.id != grant["grantee_registration_id"]
+                        or grantee.user_id != grant["grantee_user_id"]):
+                    raise p.RequestRejected("not_available")
             if current is not None:
                 if revision == current.revision and digest == current.hash and current.state == "active":
                     return current
+                current_scope = current.record["resource_scope"] if current.record is not None else None
                 if (current.state == "revoked" or expected != current.revision
                         or revision != current.revision + 1
                         or grant["grantee_registration_id"] != current.grantee_registration_id
-                        or grant["grantee_user_id"] != current.grantee_user_id):
+                        or grant["grantee_user_id"] != current.grantee_user_id
+                        or (scope != current_scope and {scope, current_scope} & p.OWNER_THREAD_SCOPES)):
                     raise p.RequestRejected("revision_conflict", result=current.ack())
             elif expected != 0 or revision != 1:
                 raise p.RequestRejected("revision_conflict")

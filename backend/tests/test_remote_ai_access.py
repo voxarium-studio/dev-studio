@@ -552,6 +552,301 @@ async def _select_project(rig, studio):
     return shown
 
 
+@pytest.mark.parametrize("rig", [True], indirect=True)
+async def test_scoped_studio_consumer_creates_then_starts_only_the_pinned_pc(rig):
+    owner, peer = rig.executor, rig.requester
+    local_id = "task_same_fixture_id"
+    await _select_project(rig, owner)
+    member, *_ = await owner.in_home(_seed_local_rows, owner, fixture_task_id=local_id)
+    await _select_project(rig, peer)
+    await peer.in_home(_seed_local_rows, peer, fixture_task_id=local_id)
+    documents = rig.documents()
+    setup = _ok(await peer.project_api("POST", "/ai-access/consumer"))
+    peer_id = setup["registration_id"]
+    assert setup == {"state": "ready", "registration_id": peer_id, "project_id": PROJECT,
+                     "storage_epoch": rig.storage_epoch}
+    assert _ok(await peer.call("GET", "/exports")) == {"exports": []}
+    assert _ok(await peer.project_api("GET", "/ai-access/consumer/targets"))["targets"] == []
+
+    assert _ok(await owner.project_api("PUT", "/ai-access/host", json={"enabled": True}))["confirmed"]
+    targets = _ok(await peer.project_api("GET", "/ai-access/consumer/targets"))["targets"]
+    entry = next(item for item in targets if item["grant"]["member_ids"] == [member.id]
+                 and item["grant"].get("member_name") == member.name and "run_task" in item["grant"]["operations"])
+    ids = entry["grant"]
+    assert entry["registration_label"] and ids["team_name"]
+    assert entry["target"]["executor_registration_id"] != peer_id
+
+    async def send(body, expect=200):
+        return _ok(await peer.project_api("POST", "/ai-access/consumer/request", json={
+            "registration_id": peer_id, "request": body,
+        }), expect)
+
+    hidden = await send(_request(entry, "resource.get", {"resource_id": local_id}))
+    assert hidden["state"] == "rejected"
+    wrong = {**entry, "target": {**entry["target"], "storage_epoch": "f" * 32}}
+    assert (await send(_request(wrong, "resource.list", {}), 409))["detail"] == "stale_target"
+    before = await _rows(peer, TeamTask, AiCommandLedger)
+    created = await send(_request(entry, "task.create", {
+        "team_id": ids["team_ids"][0], "assignee_id": ids["member_ids"][0],
+        "title": "Start on pinned PC", "brief": BRIEF, "write_paths": [], "locale": "en",
+    }, mutation=True))
+    task_id = _result(created)["resource_id"]
+    draft = _result(await send(_request(entry, "resource.get", {"resource_id": task_id})))
+    assert draft["status"] == "todo" and not rig.dispatches
+    start = _request(entry, "task.start", {"resource_id": task_id}, mutation=True,
+                     expected_resource_revision=draft["revision"])
+    accepted = await send(start)
+    assert accepted["state"] == "accepted"
+    job = None
+    try:
+        async with asyncio.timeout(5):
+            await rig.running.wait()
+        job = owner.context.jobs.get(task_id)
+        assert job is not None and peer.context.jobs.get(task_id) is None
+        assert rig.dispatches == [owner.home]
+    finally:
+        rig.release.set()
+        if job is not None:
+            async with asyncio.timeout(5):
+                await job.task
+    assert await _rows(peer, TeamTask, AiCommandLedger) == before
+    assert rig.documents() == documents
+    assert _ok(await owner.project_api("PUT", "/ai-access/host", json={"enabled": False}))["confirmed"]
+    assert _ok(await peer.project_api("GET", "/ai-access/consumer/targets"))["targets"] == []
+    refused = await send(_request(entry, "resource.get", {"resource_id": task_id}))
+    assert refused["state"] == "rejected"
+    assert rig.dispatches == [owner.home]
+
+
+def _register_android(rig, user_id):
+    from voxarium_studio_remote.ai_auth import hash_device_token, new_device_token
+
+    user = rig.remote.state.store.user(user_id)
+    token = new_device_token()
+    row = rig.remote.state.ai_store.register(user.id, user.credential_version, str(uuid4()),
+                                            "Test Android", "android", hash_device_token(token), now_ms())
+    return row, token
+
+
+@pytest.mark.parametrize("rig", [True], indirect=True)
+async def test_project_host_provisions_only_exact_owner_grants_and_fences_off(rig):
+    from voxarium_studio_remote.auth import hash_token
+
+    owner, peer = rig.executor, rig.requester
+    await _select_project(rig, owner)
+    member, task, chat = await owner.in_home(_seed_local_rows, owner)
+    outsider_key = "fixture-outsider-only"
+    other_id = rig.remote.state.store.create_user("independent", hash_token(outsider_key)).id
+    unrelated, outsider_device_token = _register_android(rig, other_id)
+    await peer.register(rig.wire, rig.server_id)
+    before = rig.documents()
+    path = "/ai-access/host"
+    assert _ok(await owner.project_api("GET", path)) == {
+        "enabled": False, "confirmed": True, "pending": False, "name": None,
+    }
+    response = _ok(await owner.project_api("PUT", path, json={"enabled": True}), wire=rig.wire)
+    assert response["enabled"] and response["confirmed"] and response["name"]
+    assert not rig.remote.state.ai_store.grants_for(unrelated.id)
+    assert all(row.record["resource_scope"] == "created_by_this_grantee"
+               and set(row.record["operations"]) == set(service._PC_TASK_PERMISSIONS)
+               for row in rig.remote.state.ai_store.grants_for(peer.id))
+    assert rig.remote.state.ai_store.grants_for(peer.id)
+    android, token = _register_android(rig, owner.user_id)  # arrives after opt-in
+    saved, = await owner.in_home(asyncio.to_thread, identity.list_exports)
+    assert saved.owner_hosting.task_threads
+    expected_grants = 2 * len(saved.owner_hosting.policies)
+
+    async def entries(sock):
+        await sock.send(json.dumps({"acp": 1, "type": "directory.list", "request_id": str(uuid4()), "body": {}}))
+        return json.loads(await sock.recv())["body"]["result"]["targets"]
+
+    transport = rig.wire.transport()
+    async with transport.connect(URL, owner.key, DeviceCredentials(android.client_id, token)) as sock:
+        await sock.recv()  # HELLO
+        async with asyncio.timeout(10):
+            while (len(targets := await entries(sock)) != expected_grants
+                   or rig.remote.state.ai_store.index_row(saved.export_id, saved.export_revision, task.id) is None):
+                await asyncio.sleep(0.2)
+        scopes = {row["grant"]["resource_scope"]: row for row in targets if member.id in row["grant"]["member_ids"]}
+        entry = scopes["created_by_this_grantee"]
+        task_entry = scopes["owner_task_threads"]
+        assert set(entry["grant"]["operations"]) == set(service._HOST_PERMISSIONS)
+        assert set(task_entry["grant"]["operations"]) == set(protocol.OWNER_TASK_THREAD_PERMISSIONS)
+        assert entry["state"] == "online" and entry["display_name"] == "Shared ACP fixture"
+        assert entry["target"]["persistent_id"] == PROJECT
+        assert task_entry["target"] == entry["target"]
+        assert rig.remote.state.ai_store.index_row(saved.export_id, saved.export_revision, chat.id) is None
+        task_read = service._wire_request(protocol.RequestBody.from_wire(
+            _request(task_entry, "resource.get", {"resource_id": task.id})))
+        await sock.send(json.dumps({"acp": 1, "type": "request", "request_id": str(uuid4()), "body": task_read}))
+        assert _result(json.loads(await sock.recv())["body"])["resource_id"] == task.id
+        base_task_read = service._wire_request(protocol.RequestBody.from_wire(
+            _request(entry, "resource.get", {"resource_id": task.id})))
+        await sock.send(json.dumps({"acp": 1, "type": "request", "request_id": str(uuid4()), "body": base_task_read}))
+        assert json.loads(await sock.recv())["body"]["state"] == "rejected"
+        body = _request(entry, "catalog.list", {})
+        await sock.send(json.dumps({"acp": 1, "type": "request", "request_id": str(uuid4()), "body": body}))
+        _result(json.loads(await sock.recv())["body"])
+        wrong_project = {**body, "target": {**body["target"], "persistent_id": "unrelated-project"}}
+        await sock.send(json.dumps({"acp": 1, "type": "request", "request_id": str(uuid4()), "body": wrong_project}))
+        assert json.loads(await sock.recv())["body"]["state"] == "rejected"
+        async with transport.connect(URL, outsider_key,
+                                     DeviceCredentials(unrelated.client_id, outsider_device_token)) as outsider:
+            await outsider.recv()
+            assert not await entries(outsider)
+            await outsider.send(json.dumps({"acp": 1, "type": "request", "request_id": str(uuid4()), "body": task_read}))
+            assert json.loads(await outsider.recv())["body"]["state"] == "rejected"
+
+        first_ids = {target["grant"]["grant_id"] for target in targets}
+        assert _ok(await owner.project_api("PUT", path, json={"enabled": True})) == response
+        assert {target["grant"]["grant_id"] for target in await entries(sock)} == first_ids
+        assert not _ok(await owner.project_api("GET", path))["pending"]
+
+        grant = task_entry["grant"]
+        revoked = _ok(await owner.call("DELETE", f"/grants/{grant['grant_id']}", json={
+            "expected_revision": grant["revision"],
+        }))
+        assert revoked["acked_revision"] == grant["revision"] + 1
+        assert _ok(await owner.project_api("PUT", path, json={"enabled": True})) == response
+        assert {row["grant"]["grant_id"] for row in await entries(sock)} == first_ids - {grant["grant_id"]}
+        await sock.send(json.dumps({"acp": 1, "type": "request", "request_id": str(uuid4()), "body": task_read}))
+        assert json.loads(await sock.recv())["body"]["state"] == "rejected"
+
+        assert _ok(await owner.project_api("PUT", path, json={"enabled": False})) == {
+            "enabled": False, "confirmed": True, "pending": False, "name": None,
+        }
+        assert not await entries(sock)
+        await sock.send(json.dumps({"acp": 1, "type": "request", "request_id": str(uuid4()), "body": body}))
+        assert json.loads(await sock.recv())["body"]["state"] == "rejected"
+    assert rig.documents() == before
+
+
+@pytest.mark.parametrize("rig", [True], indirect=True)
+async def test_existing_host_requires_off_then_on_for_task_threads_and_waits_for_index_ack(rig, monkeypatch):
+    owner = rig.executor
+    await _select_project(rig, owner)
+    _, task, _ = await owner.in_home(_seed_local_rows, owner)
+    path = "/ai-access/host"
+    hosting = owner.app.state.ai_access
+    confirmed = _ok(await owner.project_api("PUT", path, json={"enabled": True}), wire=rig.wire)
+    saved, = await owner.in_home(asyncio.to_thread, identity.list_exports)
+
+    async def load_vs221_registry_and_drop_session():
+        async with hosting._host_lock:
+            with identity.REGISTRY.mutation():
+                raw = identity.REGISTRY.read()
+                row = raw["exports"][saved.export_id]
+                row["owner_hosting"].pop("task_threads")
+                row["owner_hosting"].pop("pc_peers")
+                # Literal fingerprint produced by the old VS-221 policy.
+                row["policy_digest"] = "1ddb5e57b640468e083226437f8e4d5a6417c6a52d822592159d1f45b886a373"
+                identity.REGISTRY.write(raw)
+            await hosting._stop(hosting.connections[saved.registration_id])
+
+    await owner.in_home(load_vs221_registry_and_drop_session)
+    await rig.requester.register(rig.wire, rig.server_id)
+    android, _ = _register_android(rig, owner.user_id)
+    assert not _ok(await owner.project_api("GET", path))["confirmed"]
+    # The maintenance path rediscovers the device, restores the connection, and
+    # keeps its pre-upgrade scope. PUT(true) (including Retry) also stays in scope.
+    async with asyncio.timeout(12):
+        while not _ok(await owner.project_api("GET", path))["confirmed"]:
+            await asyncio.sleep(0.2)
+    assert _ok(await owner.project_api("PUT", path, json={"enabled": True}), wire=rig.wire) == confirmed
+    previous = rig.remote.state.ai_store.grants_for(android.id)
+    assert len(previous) == len(saved.owner_hosting.policies)
+    assert {grant.record["resource_scope"] for grant in previous} == {"created_by_this_grantee"}
+    legacy, = await owner.in_home(asyncio.to_thread, identity.list_exports)
+    assert legacy.export_revision == saved.export_revision and not legacy.owner_hosting.task_threads
+    assert not legacy.owner_hosting.pc_peers and not rig.remote.state.ai_store.grants_for(rig.requester.id)
+    assert rig.remote.state.ai_store.index_row(legacy.export_id, legacy.export_revision, task.id) is None
+
+    assert _ok(await owner.project_api("PUT", path, json={"enabled": False}))["confirmed"]
+    original = hosting.sync_index
+    interrupted = False
+
+    async def fail_first_index(control, export_id):
+        nonlocal interrupted
+        if not interrupted:
+            interrupted = True
+            assert any(grant.record["resource_scope"] == "owner_task_threads"
+                       for grant in rig.remote.state.ai_store.grants_for(android.id))
+            raise service.Unavailable("outcome_unknown")
+        await original(control, export_id)
+
+    monkeypatch.setattr(hosting, "sync_index", fail_first_index)
+    assert _ok(await owner.project_api("PUT", path, json={"enabled": True}), 503) == {"detail": "outcome_unknown"}
+    assert _ok(await owner.project_api("GET", path)) == {**confirmed, "confirmed": False, "pending": True}
+    pending_ids = {grant.grant_id for grant in rig.remote.state.ai_store.grants_for(android.id)}
+    assert len(pending_ids) == 2 * len(saved.owner_hosting.policies)
+    assert _ok(await owner.project_api("PUT", path, json={"enabled": True}), wire=rig.wire) == confirmed
+    assert {grant.grant_id for grant in rig.remote.state.ai_store.grants_for(android.id)} == pending_ids
+    current, = await owner.in_home(asyncio.to_thread, identity.list_exports)
+    assert current.owner_hosting.task_threads and current.export_revision > legacy.export_revision
+    assert current.owner_hosting.pc_peers
+    peer_grants = rig.remote.state.ai_store.grants_for(rig.requester.id)
+    assert peer_grants and all(set(row.record["operations"]) == set(service._PC_TASK_PERMISSIONS)
+                               for row in peer_grants)
+    _assert_committed_index(rig.wire.index_commits[-1], identity.export_target(current).model_dump(mode="json"))
+    assert rig.remote.state.ai_store.index_row(current.export_id, current.export_revision, task.id) is not None
+
+    # Advance the paired ACP clocks to the automatic renewal threshold. Only
+    # expiry is extended, not identity, operations, scope, or pinned policy.
+    threads = next(grant for grant in rig.remote.state.ai_store.grants_for(android.id)
+                   if grant.record["resource_scope"] == "owner_task_threads")
+    future = threads.expires_at - protocol.GRANT_DEFAULT_MS // 2 + 1000
+    monkeypatch.setattr(service, "now_ms", lambda: future)
+    monkeypatch.setattr(hosting.executor, "_now", lambda: future)
+    monkeypatch.setattr(rig.remote.state.ai_relay, "wall_ms", lambda: future)
+    unchanged = {key: threads.record[key] for key in ("operations", "team_ids", "member_ids",
+                                                     "resource_scope", "resource_ids", "execution_policy_digest")}
+    assert _ok(await owner.project_api("PUT", path, json={"enabled": True}), wire=rig.wire) == confirmed
+    renewed = rig.remote.state.ai_store.grant(threads.grant_id)
+    assert renewed.revision == threads.revision + 1 and renewed.expires_at > threads.expires_at
+    assert {key: renewed.record[key] for key in unchanged} == unchanged
+
+    expiry = future + 3_600_000
+    shortened = _ok(await owner.call("PUT", f"/exports/{current.export_id}/grants/{threads.grant_id}", json={
+        **unchanged, "expires_at": expiry, "expected_revision": renewed.revision,
+        "expected_export_revision": current.export_revision,
+    }), wire=rig.wire)
+    assert shortened["grant"]["expires_at"] == expiry
+    assert _ok(await owner.project_api("PUT", path, json={"enabled": True}), wire=rig.wire) == confirmed
+    still_shortened = rig.remote.state.ai_store.grant(threads.grant_id)
+    assert still_shortened.revision == renewed.revision + 1 and still_shortened.expires_at == expiry
+
+
+async def test_project_host_partial_publication_can_be_turned_off_and_retried(rig, monkeypatch):
+    owner = rig.executor
+    await _select_project(rig, owner)
+    path = "/ai-access/host"
+    hosting = owner.app.state.ai_access
+    mirror = hosting._mirror
+    interrupted = False
+
+    async def lose_first_publish(control, kind, body):
+        nonlocal interrupted
+        if not interrupted and kind == protocol.FrameType.EXPORT_PUBLISH:
+            interrupted = True
+            raise service.Unavailable("outcome_unknown")
+        await mirror(control, kind, body)
+
+    monkeypatch.setattr(hosting, "_mirror", lose_first_publish)
+    assert _ok(await owner.project_api("PUT", path, json={"enabled": True}), 503) == {"detail": "outcome_unknown"}
+    status = _ok(await owner.project_api("GET", path))
+    assert status["enabled"] and status["pending"] and not status["confirmed"]
+    (local,) = await owner.in_home(asyncio.to_thread, identity.list_exports)
+    assert rig.remote.state.ai_store.export(local.export_id) is None
+    status = _ok(await owner.project_api("PUT", path, json={"enabled": False}), wire=rig.wire)
+    assert not status["enabled"] and status["confirmed"] and not status["pending"]
+    assert rig.remote.state.ai_store.export(local.export_id).state == "unpublished"
+    status = _ok(await owner.project_api("PUT", path, json={"enabled": True}), wire=rig.wire)
+    assert status["enabled"] and status["confirmed"]
+    assert len(rig.remote.state.ai_store.list_registrations()) == 1
+    reenabled, = rig.remote.state.ai_store.exports_of(local.registration_id)
+    assert reenabled.export_id == local.export_id and reenabled.revision == 3
+
+
 def _export_consent(shown, registration):
     assert (registration["profile_id"], registration["url"]) == (shown["profile_id"], shown["url"])
     return {

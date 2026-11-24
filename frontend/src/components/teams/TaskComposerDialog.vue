@@ -14,7 +14,7 @@
  * dialog — mounting on open is what makes "reopen" mean "start over" without a reset step.
  */
 import { X } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import DependencyPicker from '@/components/teams/DependencyPicker.vue'
 import MemberSelect from '@/components/teams/MemberSelect.vue'
@@ -22,11 +22,16 @@ import RunOverrides from '@/components/teams/RunOverrides.vue'
 import TaskWritePaths from '@/components/teams/TaskWritePaths.vue'
 import ModalDialog from '@/components/ui/ModalDialog.vue'
 import AttachmentPicker from '@/components/ui/AttachmentPicker.vue'
+import {
+  AiAccessError, AiTaskDispatchError, createAiAssignmentTask, loadAiAssignments, type AiAssignment,
+} from '@/api/ai-access'
 import type { UploadedAttachment } from '@/api/client'
-import { t } from '@/i18n'
+import { locale, t } from '@/i18n'
 import I18nT from '@/i18n/I18nT.vue'
 import { statusLabel } from '@/lib/status'
 import { writePathsFromText } from '@/lib/task-write-paths'
+import { rendererSession } from '@/session/project-session'
+import { validPaths, validText, validTitle } from '@/stores/ai-access'
 import { useTeamsStore } from '@/stores/teams'
 
 const props = defineProps<{
@@ -57,6 +62,41 @@ const attachments = ref<UploadedAttachment[]>([])
 const uploadingAttachments = ref(false)
 
 const titleInput = ref<HTMLInputElement | null>(null)
+const assignments = shallowRef<AiAssignment[]>([])
+const sourceKey = ref('')
+const isRemote = computed(() => sourceKey.value !== '')
+const assignment = computed(() => assignments.value.find(row => row.key === sourceKey.value))
+const directoryState = ref<'loading' | 'ready' | 'unavailable' | 'notBound'>('loading')
+const remoteBusy = ref(false)
+const remoteFinal = ref(false)
+const remoteMessage = ref('')
+const remoteProblem = ref(false)
+let disposed = false
+
+function displayTarget(row: AiAssignment): string {
+  const label = t('aiAccess.assignment.member', { name: row.memberName, source: row.source, team: row.teamName })
+  // Use whole IDs when labels collide. IDs are display-only here, not parsed back into an address.
+  const repeated = assignments.value.some(other => other !== row && other.memberName === row.memberName
+    && other.teamName === row.teamName && other.source === row.source)
+  const unique = repeated ? `${label} · ${row.target.executor_registration_id}/${row.teamId}/${row.memberId}/${row.grantId}` : label
+  return row.executorEpoch ? unique : t('aiAccess.assignment.offlineTarget', { target: unique })
+}
+
+async function loadAssignments() {
+  directoryState.value = 'loading'
+  assignments.value = []
+  try {
+    const rows = await loadAiAssignments()
+    if (!disposed) { assignments.value = rows; directoryState.value = 'ready' }
+  } catch (cause) {
+    if (disposed) return
+    directoryState.value = cause instanceof AiAccessError && cause.code === 'not_bound' ? 'notBound' : 'unavailable'
+  }
+}
+
+function closeDialog() {
+  if (!remoteBusy.value) emit('close')
+}
 
 /** Assigning "as" a member is what exercises the routing rules; the default is the user,
  *  who the backend allows to assign to anyone. Anyone with a route out — reports or a
@@ -66,18 +106,26 @@ const possibleActors = computed(() =>
 )
 
 /** Who the chosen creator is actually allowed to assign to (§10.4). */
-const possibleAssignees = computed(() => teams.assignableFrom(form.value.createdBy))
+const possibleAssignees = computed(() => teams.assignableFrom(form.value.createdBy).map(member => member.kind === 'agent'
+  ? { ...member, name: t('aiAccess.assignment.localMember', { name: member.name }) } : member))
 
 const assigneeIsHuman = computed(() => teams.isHuman(form.value.assigneeId))
+const hasLocalOnlyInput = computed(() => attachments.value.length > 0 || form.value.createdBy !== null
+  || form.value.dependsOn.length > 0 || !!form.value.backend || !!form.value.model || !!form.value.effort)
+const remoteValid = computed(() => validTitle(form.value.title) && validText(form.value.brief)
+  && validPaths(writePathsFromText(form.value.writePaths)))
 
 const canSubmit = computed(
-  () => !uploadingAttachments.value && !teams.busy && !!form.value.assigneeId && !!form.value.title.trim(),
+  () => !uploadingAttachments.value && !remoteBusy.value && !remoteFinal.value && (isRemote.value
+    ? !!assignment.value?.executorEpoch && remoteValid.value && !hasLocalOnlyInput.value
+    : !teams.busy && !!form.value.assigneeId && !!form.value.title.trim()),
 )
 
 // The title, not the panel: this form is opened to be typed into, and the field it is
 // opened *for* is the one nobody can fill in for you. `ModalDialog` leaves the focus where
 // this puts it, and `Escape` still reaches it — the handler is on the panel around us.
 onMounted(async () => {
+  void loadAssignments()
   await nextTick()
   titleInput.value?.focus()
 })
@@ -85,12 +133,57 @@ onMounted(async () => {
 // A create that failed left its message on the store, and it belongs to a form that is
 // no longer on screen. Clearing on unmount keeps it from reappearing over the board.
 onUnmounted(() => {
+  disposed = true
   if (teams.error) teams.error = null
 })
 
-async function submit() {
+const clearRemoteNotice = () => { remoteMessage.value = ''; remoteProblem.value = false }
+
+async function submitRemote(choice: AiAssignment, start: boolean) {
+  if (start && !choice.canStart) return
+  const current = rendererSession.capture()
+  const checkCurrent = () => {
+    current()
+    if (disposed || sourceKey.value !== choice.key || assignment.value !== choice) throw new AiAccessError(409, 'stale_target')
+  }
+  remoteBusy.value = true
+  clearRemoteNotice()
+  try {
+    const result = await createAiAssignmentTask(choice, { title: form.value.title.trim(), brief: form.value.brief.trim(),
+      write_paths: writePathsFromText(form.value.writePaths), locale: locale.value }, start, checkCurrent)
+    if (disposed) return
+    remoteFinal.value = true
+    remoteMessage.value = t(result.started ? 'aiAccess.assignment.startAccepted' : 'aiAccess.assignment.created',
+      { source: choice.source, id: result.draftId })
+  } catch (cause) {
+    if (disposed) return
+    remoteProblem.value = true
+    const outcome = cause instanceof AiTaskDispatchError ? cause : null
+    remoteFinal.value = !!(outcome?.unknown || outcome?.draftId)
+    if (outcome && !outcome.unknown && ['stale_target', 'offline', 'denied', 'not_available', 'disabled', 'expired'].includes(outcome.code)) {
+      // Keep the remote choice selected but unavailable; never turn a revoked choice into @local.
+      assignments.value = assignments.value.filter(row => row.key !== choice.key)
+    }
+    remoteMessage.value = outcome?.unknown
+      ? t(outcome.draftId ? 'aiAccess.assignment.startUnknown' : 'aiAccess.assignment.createUnknown',
+        { source: choice.source, id: outcome.draftId ?? '', command: outcome.commandId ?? '' })
+      : outcome?.draftId
+        ? t('aiAccess.assignment.startRejected', { source: choice.source, id: outcome.draftId })
+        : t('aiAccess.assignment.rejected', { source: choice.source })
+  } finally {
+    if (!disposed) remoteBusy.value = false
+  }
+}
+
+async function submit(startRemote = false) {
+  if (!canSubmit.value) return
+  if (isRemote.value) {
+    if (assignment.value) await submitRemote(assignment.value, startRemote)
+    return // Never fall through, including on revocation or loss of the selected executor.
+  }
+  if (startRemote) return
   const assigneeId = form.value.assigneeId
-  if (!canSubmit.value || !assigneeId) return
+  if (!assigneeId) return
   try {
     await teams.createTask({
       assigneeId,
@@ -113,12 +206,12 @@ async function submit() {
 </script>
 
 <template>
-  <ModalDialog :label="t('tasks.newTask')" panel-class="w-[38rem]" @close="emit('close')">
-    <form class="flex min-h-0 flex-1 flex-col" @submit.prevent="submit">
+  <ModalDialog :label="t('tasks.newTask')" panel-class="w-[38rem]" @close="closeDialog">
+    <form class="flex min-h-0 flex-1 flex-col" :aria-busy="remoteBusy" @submit.prevent="submit()">
       <header class="flex shrink-0 items-start gap-2 border-b border-line px-4 py-3">
         <div class="min-w-0 flex-1">
           <h2 class="font-medium">{{ t('tasks.newTask') }}</h2>
-          <p class="mt-0.5 text-small text-faint">
+          <p v-if="!isRemote" class="mt-0.5 text-small text-faint">
             <I18nT keypath="tasks.composer.intro">
               <template #todo>
                 <strong class="font-medium text-muted">{{ statusLabel('todo') }}</strong>
@@ -133,14 +226,15 @@ async function submit() {
           type="button"
           class="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-primary"
           :title="t('common.close')"
-          @click="emit('close')"
+          :disabled="remoteBusy"
+          @click="closeDialog"
         >
           <X class="size-4" />
         </button>
       </header>
 
       <!-- Scrolls, so a long dependency list cannot push the footer off a short window. -->
-      <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      <fieldset class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" :disabled="remoteBusy || remoteFinal">
         <label class="block">
           <span class="mb-1 block text-small text-faint">{{ t('tasks.composer.titleField') }}</span>
           <input
@@ -151,7 +245,29 @@ async function submit() {
           />
         </label>
 
-        <div class="flex gap-3">
+        <div class="space-y-1">
+          <label class="block">
+            <span class="mb-1 block text-small text-faint">{{ t('aiAccess.assignment.source') }}</span>
+            <select v-model="sourceKey" data-testid="task-execution-source" class="vxs-input w-full"
+              :disabled="uploadingAttachments" @change="clearRemoteNotice">
+              <option value="">{{ t('aiAccess.assignment.localSource') }}</option>
+              <option v-if="isRemote && !assignment" :value="sourceKey" disabled>{{ t('aiAccess.assignment.stale') }}</option>
+              <option v-for="row in assignments" :key="row.key" :value="row.key" :disabled="!row.executorEpoch">
+                {{ displayTarget(row) }}
+              </option>
+            </select>
+          </label>
+          <div v-if="directoryState !== 'notBound'" class="flex items-center justify-between gap-2 text-small text-faint">
+            <p v-if="directoryState === 'loading'" role="status">{{ t('aiAccess.assignment.loading') }}</p>
+            <p v-else-if="directoryState === 'unavailable'" role="status">{{ t('aiAccess.assignment.unavailable') }}</p>
+            <p v-else-if="!assignments.length" role="status">{{ t('aiAccess.assignment.noGrant') }}</p>
+            <button v-if="directoryState !== 'loading'" type="button" class="vxs-btn ml-auto" @click="loadAssignments">
+              {{ t('aiAccess.assignment.refresh') }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="!isRemote" class="flex gap-3">
           <div class="min-w-0 flex-1">
             <span class="mb-1 block text-small text-faint">{{ t('tasks.composer.actingAs') }}</span>
             <MemberSelect
@@ -172,26 +288,31 @@ async function submit() {
           </div>
         </div>
 
-        <AttachmentPicker v-model="attachments" :disabled="teams.busy" @busy="uploadingAttachments = $event">
-        <label class="block">
-          <span class="mb-1 block text-small text-faint">
-            {{ t('tasks.composer.brief') }}
-          </span>
-          <textarea
-            v-model="form.brief"
-            rows="7"
-            :placeholder="t('tasks.composer.briefPlaceholder')"
-            class="w-full resize-y rounded-md border border-line bg-inset px-3 py-2 outline-none focus:border-accent"
-            @keydown.ctrl.enter.prevent="submit"
-            @keydown.meta.enter.prevent="submit"
-          />
-        </label>
+        <p v-if="isRemote" class="text-small text-muted">{{ t('aiAccess.assignment.remoteHint') }}</p>
+        <p v-if="isRemote && hasLocalOnlyInput" role="alert" class="text-small text-danger">{{ t('aiAccess.assignment.localInputs') }}</p>
 
-        </AttachmentPicker>
+        <component :is="isRemote ? 'div' : AttachmentPicker"
+          v-bind="isRemote ? {} : { modelValue: attachments, disabled: teams.busy }"
+          @update:model-value="attachments = $event" @busy="uploadingAttachments = $event">
+          <label class="block">
+            <span class="mb-1 block text-small text-faint">
+              {{ t('tasks.composer.brief') }}
+            </span>
+            <textarea
+              v-model="form.brief"
+              rows="7"
+              :placeholder="t('tasks.composer.briefPlaceholder')"
+              class="w-full resize-y rounded-md border border-line bg-inset px-3 py-2 outline-none focus:border-accent"
+              @keydown.ctrl.enter.prevent="submit()"
+              @keydown.meta.enter.prevent="submit()"
+            />
+          </label>
+        </component>
 
         <TaskWritePaths v-model="form.writePaths" />
 
         <DependencyPicker
+          v-if="!isRemote"
           v-model="form.dependsOn"
           :hint="t('tasks.composer.dependsOnHint')"
         />
@@ -199,6 +320,7 @@ async function submit() {
         <!-- Both default to the assignee's, so the composer stays a title and a brief for
              anyone who has no opinion about either (§10.3). -->
         <RunOverrides
+          v-if="!isRemote"
           v-model:backend="form.backend"
           v-model:model="form.model"
           v-model:effort="form.effort"
@@ -206,15 +328,18 @@ async function submit() {
           :disabled="assigneeIsHuman"
         />
 
-        <p v-if="teams.error" class="rounded-md bg-danger-soft px-2 py-1 text-danger">
+        <p v-if="!isRemote && teams.error" class="rounded-md bg-danger-soft px-2 py-1 text-danger">
           {{ teams.error }}
         </p>
-      </div>
+      </fieldset>
 
+      <p v-if="remoteMessage" class="break-words border-t border-line px-4 py-2 text-small"
+        :class="{ 'text-danger': remoteProblem }" :role="remoteProblem ? 'alert' : 'status'">{{ remoteMessage }}</p>
       <footer
-        class="flex shrink-0 items-center gap-3 border-t border-line bg-elevated px-4 py-3"
+        class="flex shrink-0 flex-wrap items-center gap-3 border-t border-line bg-elevated px-4 py-3"
       >
         <label
+          v-if="!isRemote"
           class="flex flex-1 items-center gap-2"
           :class="assigneeIsHuman ? 'cursor-not-allowed text-faint' : 'cursor-pointer'"
           :title="
@@ -231,21 +356,30 @@ async function submit() {
           />
           {{ t('tasks.composer.autoStart') }}
         </label>
+        <span v-else class="flex-1" />
         <!-- The brief is a textarea, so Enter belongs to it; this is the way out of it. -->
-        <kbd class="shrink-0 font-mono text-small text-faint">Ctrl+Enter</kbd>
+        <kbd v-if="!isRemote" class="shrink-0 font-mono text-small text-faint">Ctrl+Enter</kbd>
         <button
           type="button"
           class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
-          @click="emit('close')"
+          :disabled="remoteBusy"
+          @click="closeDialog"
         >
-          {{ t('common.cancel') }}
+          {{ t(remoteFinal ? 'common.close' : 'common.cancel') }}
         </button>
         <button
+          v-if="!remoteFinal"
           type="submit"
-          class="vxs-btn-primary px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+          :class="isRemote && assignment?.canStart ? 'vxs-btn' : 'vxs-btn-primary'"
+          class="px-3 py-1.5 font-medium disabled:opacity-50"
           :disabled="!canSubmit"
         >
-          {{ t('tasks.composer.create') }}
+          {{ t(isRemote ? 'aiAccess.assignment.createDraft' : 'tasks.composer.create') }}
+        </button>
+        <button v-if="isRemote && assignment?.canStart && !remoteFinal" type="button" data-testid="task-start-remote"
+          class="vxs-btn-primary px-3 py-1.5"
+          :disabled="!canSubmit" @click="submit(true)">
+          {{ t('aiAccess.assignment.start', { source: assignment.source }) }}
         </button>
       </footer>
     </form>

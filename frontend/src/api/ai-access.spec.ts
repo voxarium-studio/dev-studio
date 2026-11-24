@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { aiAccessApi } from './ai-access'
+import { aiAccessApi, createAiAssignmentTask, loadAiAssignments, type AiRequest, type AiTargetEntry } from './ai-access'
 
 vi.mock('./auth', () => ({ authHeaders: () => ({ Authorization: 'Bearer studio-test-token' }) }))
+vi.mock('@/session/project-session', async (importOriginal) => {
+  const module = await importOriginal<typeof import('@/session/project-session')>()
+  const rendererSession = new module.ProjectSession('scoped')
+  rendererSession.bind({ project_id: 'scoped', epoch: 'runtime-epoch' })
+  return { ...module, rendererSession }
+})
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -101,5 +107,100 @@ describe('local Remote AI API', () => {
     expect(receive).not.toHaveBeenCalled()
     await expect(aiAccessApi.events(new AbortController().signal, receive)).rejects.toMatchObject({ code: 'invalid_response' })
     expect(receive).not.toHaveBeenCalled()
+  })
+})
+
+describe('ordinary task composer scoped requests', () => {
+  const base = '/api/projects/scoped/ai-access'
+  const input = { title: 'Draft title', brief: 'Same project', locale: 'en' as const, write_paths: [] }
+  const consumer = { state: 'ready', registration_id: 'my-device', project_id: 'remote-project', storage_epoch: 'storage-epoch' }
+  const target = {
+    persistent_id: consumer.project_id, storage_epoch: consumer.storage_epoch, server_instance_id: 'remote',
+    executor_registration_id: 'first-pc', export_id: 'export', export_revision: 3,
+  }
+  const row: AiTargetEntry = {
+    target, state: 'online', executor_epoch: 'active-epoch', display_name: 'Same project', registration_label: 'Same PC',
+    grant: { grant_id: 'grant', revision: 4, resource_scope: 'created_by_this_grantee', expires_at: 4_102_444_800_000,
+      team_ids: ['team'], member_ids: ['developer'], operations: ['create_task', 'run_task', 'view_status'],
+      team_name: 'Team', member_name: 'Developer' },
+  }
+
+  function scopedFetch(mode?: 'create-lost' | 'start-lost' | 'lease-changed' | 'revoked-after-forward') {
+    const commands: AiRequest[] = []
+    let catalogReads = 0
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      if (url === `${base}/consumer` && init.method === 'POST') return json(consumer)
+      if (url === `${base}/consumer/targets` && init.method === 'GET') {
+        catalogReads++
+        const sameName = { ...row, target: { ...target, executor_registration_id: 'second-pc' } }
+        const wrongEpoch = { ...row, target: { ...target, storage_epoch: 'other-epoch' } }
+        const local = { ...row, target: { ...target, executor_registration_id: consumer.registration_id } }
+        const noGrant = { ...row, grant: { ...row.grant, operations: ['view_status'] } }
+        return json({ targets: [
+          { ...row, ...(catalogReads > 1 && mode === 'lease-changed' ? { executor_epoch: 'new-epoch' } : {}) },
+          sameName, wrongEpoch, local, noGrant,
+        ], next_after: null })
+      }
+      if (url === `${base}/consumer/request` && init.method === 'POST') {
+        const { registration_id, request } = JSON.parse(String(init.body)) as { registration_id: string; request: AiRequest }
+        expect(registration_id).toBe(consumer.registration_id)
+        commands.push(request)
+        if (request.op === 'resource.get') return json({ state: 'completed', target: request.target,
+          result: { resource_id: 'created-task', kind: 'task', team_id: 'team', revision: 7 } })
+        const start = request.op === 'task.start'
+        if (mode === (start ? 'start-lost' : 'create-lost')) throw new Error('lost response')
+        if (start && mode === 'revoked-after-forward') return json({ state: 'outcome_unknown', code: 'denied',
+          target: request.target, command_id: request.command_id })
+        const state = start ? 'running' : 'completed'
+        return json({ state, target: request.target, command_id: request.command_id, result: {
+          state, command_id: request.command_id, op: request.op, resource_kind: 'task', resource_id: 'created-task',
+          ...(start ? { run_id: 'run' } : {}),
+        } })
+      }
+      throw new Error(`unscoped or unexpected fetch ${url}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+    return { fetch, commands }
+  }
+
+  it('shows exact separate targets for duplicate labels and starts only the selected original task', async () => {
+    const { commands, fetch } = scopedFetch()
+    const assignment = await loadAiAssignments()
+    expect(assignment).toHaveLength(2)
+    expect(assignment[0].key).not.toBe(assignment[1].key)
+    expect(assignment[1]).toMatchObject({ source: 'Same PC', teamName: 'Team', memberName: 'Developer', canStart: true })
+    await expect(createAiAssignmentTask(assignment[1], input, true, () => {})).resolves.toEqual({ draftId: 'created-task', started: true })
+    expect(commands.map(row => row.op)).toEqual(['task.create', 'resource.get', 'task.start'])
+    expect(commands.every(row => row.target.executor_registration_id === 'second-pc'
+      && row.grant_revision === 4 && row.target.export_revision === 3 && row.expected_executor_epoch === 'active-epoch')).toBe(true)
+    expect(commands[0].payload).toEqual({ ...input, team_id: 'team', assignee_id: 'developer' })
+    expect(commands[2]).toMatchObject({ payload: { resource_id: 'created-task' }, expected_resource_revision: 7 })
+    expect(commands[0].command_id).not.toBe(commands[2].command_id)
+    expect(fetch.mock.calls.every(([url]) => url.startsWith(base))).toBe(true)
+  })
+
+  it.each([['create-lost', ['task.create'], null], ['start-lost', ['task.create', 'resource.get', 'task.start'], 'created-task']] as const)(
+    'does not replay any command after %s', async (scenario, sequence, draftId) => {
+      const { commands } = scopedFetch(scenario)
+      const [choice] = await loadAiAssignments()
+      await expect(createAiAssignmentTask(choice, input, true, () => {})).rejects.toMatchObject({ unknown: true, draftId })
+      expect(commands.map(row => row.op)).toEqual(sequence)
+    },
+  )
+
+  it('never uses a new executor lease for a previously selected target', async () => {
+    const { commands } = scopedFetch('lease-changed')
+    const [choice] = await loadAiAssignments()
+    await expect(createAiAssignmentTask(choice, input, true, () => {})).rejects.toMatchObject({ code: 'stale_target', unknown: false })
+    expect(commands).toEqual([])
+  })
+
+  it('treats denial after a forwarded start as unknown without resending', async () => {
+    const { commands } = scopedFetch('revoked-after-forward')
+    const [choice] = await loadAiAssignments()
+    await expect(createAiAssignmentTask(choice, input, true, () => {})).rejects.toMatchObject({
+      code: 'outcome_unknown', unknown: true, draftId: 'created-task',
+    })
+    expect(commands.map(row => row.op)).toEqual(['task.create', 'resource.get', 'task.start'])
   })
 })

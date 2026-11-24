@@ -83,7 +83,9 @@ def mount_ai_control(app: FastAPI, store: Store, authenticator: Authenticator,
             return _error(400, "invalid_request")
         if ai_auth.personal(request.headers) is None:
             return _error(401, "unauthorised")
-        return _json(p.capabilities(ai_store.server_instance_id))
+        # Old ACP/1 readers reject unknown fields, including optional extensions.
+        live_workflows = request.headers.getlist(p.AI_FEATURES_HEADER) == [p.LIVE_WORKFLOWS_FEATURE]
+        return _json(p.capabilities(ai_store.server_instance_id, live_workflows=live_workflows))
 
     @app.post("/api/ai/v1/registrations")
     async def register(request: Request):

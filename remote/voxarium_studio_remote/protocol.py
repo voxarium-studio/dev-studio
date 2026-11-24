@@ -17,10 +17,13 @@ import binascii
 import hashlib
 import re
 import unicodedata
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 PROTOCOL_VERSION = 2
 CATALOG_API_VERSION = 2
+CATALOG_MUTATIONS = "catalog_mutations"
+CATALOG_MUTATIONS_HEADER = "X-Voxarium-Catalog-Mutations"
 CAPABILITIES = (
     "project_catalog", "explicit_project_create", "strict_connect",
     "project_snapshot", "legacy_resolution",
@@ -105,9 +108,79 @@ def check_path(raw: object) -> str:
 def check_content(raw: object) -> str:
     if not isinstance(raw, str):
         raise ProtocolError("Document content must be text")
-    if len(raw.encode("utf-8")) > MAX_DOC_BYTES:
+    try:
+        size = len(raw.encode("utf-8"))
+    except UnicodeError:
+        raise ProtocolError("Document content must be valid Unicode") from None
+    if size > MAX_DOC_BYTES:
         raise ProtocolError(f"Document exceeds {MAX_DOC_BYTES} bytes")
     return raw
+
+
+_CATALOG_FIELDS = {"t", "scope", "path", "request", "operation", "expected_epoch", "expected_rev"}
+_CATALOG_OPERATIONS = {"create", "move", "delete", "create_folder", "move_folder", "delete_folder"}
+_DOS_DEVICE = re.compile(r"(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)", re.I)
+_SHORT_NAME = re.compile(r"~[0-9]+(?:\.|$)")
+
+
+def catalog_request_id(raw: object) -> str | None:
+    return raw if isinstance(raw, str) and re.fullmatch(r"[a-zA-Z0-9_.:-]{1,64}", raw) else None
+
+
+def catalog_path(raw: object, *, folder: bool = False) -> str:
+    """Exact paths, portable to the mirrored Windows/macOS/Linux document trees (§16.7)."""
+    if (not isinstance(raw, str) or not raw or len(raw) > MAX_PATH_CHARS
+            or raw.strip() != raw or raw != unicodedata.normalize("NFC", raw)):
+        raise ProtocolError("Invalid catalog path")
+    for part in raw.split("/"):
+        if (not part or part in {".", ".."} or part.rstrip(" .") != part
+                or _DOS_DEVICE.fullmatch(part.split(".", 1)[0].rstrip(" "))
+                or _SHORT_NAME.search(part)
+                or any(c in '\\<>:"|?*' or unicodedata.category(c) in {"Cc", "Cf", "Cs"} for c in part)
+                or len(part.encode("utf-8")) > 255):
+            raise ProtocolError("Invalid catalog path")
+    if not folder:
+        check_path(raw)
+    return raw
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogMutation:
+    """Catalog command (§16.7). Committed document moves may add a nonempty
+    ``referrers`` list of canonical paths to ``catalog_result``; absence means none.
+    """
+
+    scope: str
+    path: str
+    request: str
+    operation: str
+    expected_epoch: str
+    expected_rev: int
+    target: str | None
+    content: str | None
+
+    @classmethod
+    def parse(cls, message: dict) -> CatalogMutation:
+        operation = message.get("operation")
+        if not isinstance(operation, str) or operation not in _CATALOG_OPERATIONS:
+            raise ProtocolError("Invalid catalog operation")
+        move = operation in {"move", "move_folder"}
+        allowed = _CATALOG_FIELDS | ({"target"} if move else {"content"} if operation == "create" else set())
+        required = _CATALOG_FIELDS | ({"target"} if move else set())
+        if not required <= message.keys() <= allowed:
+            raise ProtocolError("Invalid catalog fields")
+        request = catalog_request_id(message["request"])
+        epoch, rev = message["expected_epoch"], message["expected_rev"]
+        if (request is None or not isinstance(epoch, str) or not re.fullmatch(r"[0-9a-f]{32}", epoch)
+                or type(rev) is not int or not 0 <= rev <= 2**63 - 1):
+            raise ProtocolError("Invalid catalog expectation")
+        folder = operation.endswith("_folder")
+        return cls(
+            check_project_id(message["scope"]), catalog_path(message["path"], folder=folder),
+            request, operation, epoch, rev,
+            catalog_path(message["target"], folder=folder) if move else None,
+            check_content(message.get("content", "")) if operation == "create" else None,
+        )
 
 
 def check_space_name(raw: object) -> str:

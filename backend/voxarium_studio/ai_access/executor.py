@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
+import unicodedata
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -13,9 +15,13 @@ from uuid import UUID, uuid4
 from sqlmodel import select
 
 from ..models.ai_access import AiCommandLedger, AiMessageProvenance, AiResourceProvenance
-from ..models.teams import AgentChat, AgentChatMessage, AgentMessage, MemberKind, TeamMember, TeamTask
+from ..models.teams import AgentChat, AgentChatMessage, AgentMessage, MemberKind, Team, TeamMember, TeamTask
+from ..teams.effort_solver import is_effort_solver
+from ..teams.producer_identity import is_producer
 from ..ws.events import EventType
 from . import grants, identity, ledger, projection, protocol as p
+
+log = logging.getLogger(__name__)
 
 
 def now_ms() -> int:
@@ -68,6 +74,8 @@ async def _resource(session: Any, resource_id: str, kind: p.ResourceKind | None 
         if row is None or row.producer_mode or row.producer_workspace:
             raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
         member = await session.get(TeamMember, row.member_id)
+        if member is not None and is_producer(member):
+            raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
     else:
         raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
     if member is None or member.kind != MemberKind.AGENT:
@@ -76,11 +84,44 @@ async def _resource(session: Any, resource_id: str, kind: p.ResourceKind | None 
     return Resource(kind, row, member, origin)
 
 
+def _owner_producer_resource(ctx: Any, res: Resource) -> bool:
+    row, member, origin = res.row, res.member, res.provenance
+    return bool(
+        res.kind is p.ResourceKind.CHAT and isinstance(row, AgentChat)
+        and row.producer_mode and row.producer_workspace
+        and row.member_id == member.id and member.kind == MemberKind.AGENT and is_producer(member)
+        and member.id not in ctx.teams.removing_members
+        # A local revision sidecar is fine; any remote-creation provenance is not.
+        and (origin is None or all(value is None for value in (
+            origin.origin_user_id, origin.origin_registration_id, origin.origin_grant_id,
+            origin.origin_grant_revision, origin.origin_command_id, origin.origin_export_id,
+            origin.origin_created_at,
+        )))
+    )
+
+
+async def owner_producer_chat_resource(ctx: Any, session: Any, chat_id: str) -> Resource:
+    """VS-223: the same exact-session eligibility for local consent and ACP admission."""
+    row = await session.get(AgentChat, chat_id)
+    member = await session.get(TeamMember, row.member_id) if row is not None else None
+    if row is None or member is None:
+        raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+    origin = await session.get(AiResourceProvenance, (str(p.ResourceKind.CHAT), chat_id))
+    res = Resource(p.ResourceKind.CHAT, row, member, origin)
+    if not _owner_producer_resource(ctx, res) or await session.get(Team, member.team_id) is None:
+        raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+    return res
+
+
 def _execution_policy(ctx: Any, member: TeamMember, row: TeamTask | AgentChat | None = None) -> tuple[str, str, dict, int]:
     from ..teams.orchestrator import member_run_settings, project_mcp_servers
 
     backend = (row.agent_backend if row else None) or member.agent_backend
-    model = (row.model if row else None) or (member.model if backend == member.agent_backend else "")
+    producer = isinstance(row, AgentChat) and row.producer_mode
+    model_default = member.model if backend == member.agent_backend else ""
+    model = (row.model if row.model is not None else model_default) if producer else (
+        (row.model if row else None) or model_default
+    )
     settings = member_run_settings(member, ctx.config.teams)
     mcp_servers = project_mcp_servers(ctx.paths, ctx.config)
     effort = (row.effort if isinstance(row, TeamTask) else None) or member.effort
@@ -93,6 +134,8 @@ def _execution_policy(ctx: Any, member: TeamMember, row: TeamTask | AgentChat | 
             "id", "team_id", "kind", "manager_id", "skills", "agent", "isolate_worktree",
             "override_team_settings",
         }), "effort": effort, "run_settings": settings, "settings": ctx.config.teams.model_dump_json(),
+            **({"producer": {"policy": row.producer_policy, "effort": row.producer_effort_mode,
+                             "cost_limit": str(row.estimate_task_cost_usd)}} if producer else {}),
             "concurrency": ctx.config.concurrency.model_dump(mode="json")},
         mcp_policy={"strict": ctx.config.mcp.strict, "servers": mcp_servers},
     )
@@ -204,6 +247,14 @@ def _resource_scope(res: Resource) -> tuple:
             origin.origin_user_id if origin else None)
 
 
+def _owner_thread_resource(ctx: Any, res: Resource) -> bool:
+    return (
+        res.kind is p.ResourceKind.TASK and not res.row.archived and not res.row.producer_chat_id
+        and res.member.id not in ctx.teams.removing_members
+        and not (is_producer(res.member) or is_effort_solver(res.member))
+    )
+
+
 class Executor:
     def __init__(self, resolve: Callable[[p.Target], Any], *, clock: Callable[[], int] = now_ms) -> None:
         self._resolve = resolve
@@ -253,6 +304,11 @@ class Executor:
                 if req.expected_executor_epoch != executor_epoch:
                     raise p.ProtocolError(p.ErrorCode.STALE_TARGET)
                 if req.op == p.Operation.STREAM_UNSUBSCRIBE:
+                    record = grants.get_grant(actor.grant_id)
+                    if record is not None and record.grant.resource_scope in {
+                        p.ResourceScope.OWNER_TASK_THREADS, p.ResourceScope.OWNER_PRODUCER_THREAD,
+                    }:
+                        self._grant(ctx, req, actor)
                     if unsubscribe is None or not unsubscribe(payload.subscription_id, req.target,
                                                                actor, fwd.connection_id):
                         raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
@@ -287,19 +343,198 @@ class Executor:
                op: p.Operation | None = None, topic: str | None = None) -> p.Grant:
         operation = op or req.op
         member = res.member if res else member
-        return grants.effective_grant(
-            actor.grant_id, now_ms=self._time(), target=req.target, actor=actor, op=operation,
+        store = identity.load_registry()
+        record = store.grants.get(actor.grant_id)
+        task_threads = record is not None and record.grant.resource_scope is p.ResourceScope.OWNER_TASK_THREADS
+        producer_thread = record is not None and record.grant.resource_scope is p.ResourceScope.OWNER_PRODUCER_THREAD
+        if task_threads and res is not None and not _owner_thread_resource(ctx, res):
+            raise grants.GrantDenied(p.ErrorCode.NOT_AVAILABLE)
+        if producer_thread and res is not None and not _owner_producer_resource(ctx, res):
+            raise grants.GrantDenied(p.ErrorCode.NOT_AVAILABLE)
+        current_policy = None
+        if member and (operation in p.DISPATCHING or task_threads or producer_thread):
+            # Thread grants pin the assignee consent; notes never dispatch or change a task's
+            # model/settings. Dispatch grants retain the existing per-resource policy check.
+            current_policy = execution_policy_digest(ctx, member, res.row if res and not task_threads else None)
+        return grants.check_grant(
+            store, actor.grant_id, now_ms=self._time(), target=req.target, actor=actor, op=operation,
             team_id=member.team_id if member else None, member_id=member.id if member else None,
-            resource_id=res.row.id if res else None,
+            resource_id=res.row.id if res else None, resource_kind=res.kind if res else None,
             created_by_grantee=res.owned(actor, req.target.export_id) if res else False,
-            current_policy_digest=execution_policy_digest(ctx, member, res.row if res else None)
-            if member and operation in p.DISPATCHING else None, topic=topic,
+            current_policy_digest=current_policy, topic=topic,
         )
+
+    @staticmethod
+    async def _producer_thread_resource(ctx: Any, session: Any, grant: p.Grant,
+                                        resource_id: str | None) -> Resource:
+        if grant.resource_ids != [resource_id]:
+            raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+        return await owner_producer_chat_resource(ctx, session, grant.resource_ids[0])
+
+    @staticmethod
+    def _producer_send_blocked(ctx: Any, row: AgentChat) -> bool:
+        return (row.producer_paused or row.id in ctx.teams.paused_producer_chats
+                or row.producer_state == 'awaiting_approval' or bool(row.producer_plan))
+
+    async def _mutate_owner_producer(
+        self, ctx: Any, fwd: p.ForwardBody, body: p.ChatSendPayload, actor: p.RemoteActor,
+        epoch: str, connected: Callable[[], None],
+    ) -> p.ResponseBody:
+        """Durably claim the command before passing it once to the normal Producer chat path.
+
+        The ledger is the command admission/at-most-once boundary, not a shadow chat.
+        A crash after claim and before the normal Studio send commits can lose this
+        send; a crash after the message commits may leave the outcome unknown. Neither
+        state may be retried as a new launch on behalf of this command.
+        """
+        from ..teams.backends.base import available_backends
+        from ..teams.chat import UserContext
+        from ..teams.tools import SERVER_NAME
+
+        req = fwd.request
+        grant = self._grant(ctx, req, actor, op=p.Operation.COMMAND_GET)
+        chat_id = body.resource_id
+        svc = ctx.chats
+        command = ledger.Command.from_forward(fwd, resource_kind=p.ResourceKind.CHAT, resource_id=chat_id)
+
+        async def unknown() -> p.ResponseBody:
+            try:
+                receipt = await ledger.mark_terminal(
+                    ctx.db, command.key, p.CommandState.OUTCOME_UNKNOWN, now_ms=self._now(),
+                    error_code=p.ErrorCode.OUTCOME_UNKNOWN)
+                return self._response(req, receipt)
+            except ledger.LedgerError:
+                # Do not report a clean denial after the local send could have happened.
+                return p.ResponseBody(target=req.target, command_id=req.command_id,
+                    state=p.CommandState.OUTCOME_UNKNOWN, code=p.ErrorCode.OUTCOME_UNKNOWN)
+
+        async def checked_resource(session: Any) -> Resource:
+            res = await self._producer_thread_resource(ctx, session, grant, chat_id)
+            connected()
+            self._grant(ctx, req, actor, res=res)
+            return res
+
+        def can_send(res: Resource) -> None:
+            row = res.row
+            if svc.closing or self._producer_send_blocked(ctx, row):
+                raise p.ProtocolError(p.ErrorCode.DENIED)
+            backend = row.agent_backend or res.member.agent_backend
+            if backend not in available_backends() or SERVER_NAME in ctx.config.mcp.disabled:
+                raise p.ProtocolError(p.ErrorCode.DENIED)
+            if (svc.jobs.get(chat_id) is not None or chat_id in svc.compacting
+                    or any(item[0] == req.target.export_id or item[1] == actor.grant_id
+                           for item in self._active.values())):
+                raise p.ProtocolError(p.ErrorCode.BUSY)
+
+        async with ctx.db.session() as session:
+            await checked_resource(session)
+            old = await ledger._find(session, command.key)
+            connected()
+            if old is not None:
+                return self._response(req, ledger._match(old, command.payload_hash, scope_valid=True))
+
+        text = body.text.strip()
+        probe = ''.join(c for c in unicodedata.normalize('NFKC', text) if unicodedata.category(c) != 'Cf')
+        if (not probe.strip() or any(line.lstrip().startswith('/') for line in probe.splitlines())
+                or projection.has_internal_marker(probe)):
+            raise p.ProtocolError(p.ErrorCode.DENIED)
+        lock = svc.lock(chat_id)
+        if lock.locked():
+            raise p.ProtocolError(p.ErrorCode.BUSY)
+
+        async with lock:
+            run_id = str(uuid4())
+
+            async def reserve(session: Any) -> ledger.EffectResult:
+                can_send(await checked_resource(session))
+                uncertain = (await session.exec(select(AiCommandLedger.id).where(
+                    AiCommandLedger.resource_kind == str(p.ResourceKind.CHAT),
+                    AiCommandLedger.resource_id == chat_id,
+                    AiCommandLedger.op == str(p.Operation.CHAT_SEND),
+                    AiCommandLedger.state == str(p.CommandState.OUTCOME_UNKNOWN),
+                ).limit(1))).first()
+                if uncertain is not None:
+                    raise p.ProtocolError(p.ErrorCode.OUTCOME_UNKNOWN)
+                connected()
+                return ledger.EffectResult(p.ResourceKind.CHAT, chat_id, run_id=run_id)
+
+            receipt = await ledger.admit_mutation(ctx.db, command, reserve,
+                                                   current_executor_epoch=epoch, now_ms=self._time())
+            if receipt.duplicate:
+                return self._response(req, receipt)
+            token = await ledger.reserve_dispatch(ctx.db, command.key, run_id, now_ms=self._time())
+            if not await ledger.claim_dispatch(ctx.db, command.key, token, now_ms=self._time()):
+                return await unknown()
+            await ledger.mark_running(ctx.db, command.key, now_ms=self._time())
+            try:
+                async with ctx.db.session() as session:
+                    res = await checked_resource(session)
+                    if res.revision != (req.expected_resource_revision or 0) + 1:
+                        raise p.ProtocolError(p.ErrorCode.REVISION_CONFLICT)
+                connected()
+                self._grant(ctx, req, actor, res=res)
+                can_send(res)
+            except (p.ProtocolError, identity.AiAccessError):
+                receipt = await ledger.mark_terminal(
+                    ctx.db, command.key, p.CommandState.DENIED_BEFORE_DISPATCH, now_ms=self._now(),
+                    error_code=p.ErrorCode.DENIED)
+                return self._response(req, receipt)
+
+            try:
+                # Same implementation as ChatService.send, with its lock already held
+                # since the final CAS/eligibility check. No external context or files.
+                message = await svc._send(chat_id, text, UserContext())
+                handle = svc.jobs.get(chat_id)
+                if handle is not None and handle.task is not None:
+                    self._active[run_id] = (req.target.export_id, actor.grant_id, chat_id)
+                    handle.task.add_done_callback(lambda _: self._active.pop(run_id, None))
+                # The normal send has committed. Record only IDs/provenance in the
+                # receipt, never the text or the resulting AI turn's private context.
+                async with ctx.db.durable_session() as session:
+                    row = await ledger._find(session, command.key)
+                    if row is None or row.state != p.CommandState.RUNNING:
+                        raise p.ProtocolError(p.ErrorCode.OUTCOME_UNKNOWN)
+                    stamp = self._now()
+                    row.message_id = message.id
+                    row.state = str(p.CommandState.COMPLETED)
+                    row.updated_at = stamp
+                    session.add(row)
+                    session.add(AiMessageProvenance(
+                        message_id=message.id, resource_kind=str(p.ResourceKind.CHAT),
+                        resource_id=chat_id, user_id=actor.user_id, registration_id=actor.registration_id,
+                        grant_id=actor.grant_id, grant_revision=actor.grant_revision,
+                        command_id=command.key.command_id, export_id=req.target.export_id, created_at=stamp))
+                    origin = await session.get(AiResourceProvenance, (str(p.ResourceKind.CHAT), chat_id))
+                    if origin is not None:
+                        ledger._set_last_actor(origin, actor, str(req.op), stamp)
+                        session.add(origin)
+                    session.add(ledger._audit(row, str(p.CommandState.COMPLETED), stamp))
+                    receipt = ledger._receipt(row)
+            except Exception as exc:
+                # The normal send writes to the real chat before scheduling a turn.
+                # An error after entry may still mean the text landed: never say retry.
+                log.warning("Producer send outcome unconfirmed: %s", type(exc).__name__)
+                return await unknown()
+            return self._response(req, receipt)
 
     async def _mutate(self, ctx: Any, fwd: p.ForwardBody, body: Any, actor: p.RemoteActor,
                       epoch: str, connected: Callable[[], None], deadline: float) -> p.ResponseBody:
         req = fwd.request
         op = req.op
+        record = grants.get_grant(actor.grant_id)
+        if record is not None and record.grant.resource_scope is p.ResourceScope.OWNER_PRODUCER_THREAD:
+            if op is not p.Operation.CHAT_SEND:
+                raise p.ProtocolError(p.ErrorCode.DENIED)
+            # A wire cancellation must not interrupt the local durable transition;
+            # the connected checks still prevent an unclaimed send from starting.
+            send = asyncio.create_task(self._mutate_owner_producer(ctx, fwd, body, actor, epoch, connected),
+                                       name='ai-access-owner-producer-send')
+            try:
+                return await asyncio.shield(send)
+            except asyncio.CancelledError:
+                # Keep the surrounding admission lock through the child's cleanup.
+                await asyncio.gather(send, return_exceptions=True)
+                raise
         kind = p.ResourceKind.TASK if str(op).startswith("task.") else p.ResourceKind.CHAT
         creating = op in p.CREATING
         resource_id = None if creating else body.resource_id
@@ -315,6 +550,8 @@ class Executor:
                 member = await session.get(TeamMember, body.assignee_id if kind == p.ResourceKind.TASK
                                            else body.member_id)
                 if member is None or member.team_id != body.team_id or member.kind != MemberKind.AGENT:
+                    raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+                if kind is p.ResourceKind.CHAT and is_producer(member):
                     raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
                 connected()
                 self._grant(ctx, req, actor, member=member)
@@ -470,10 +707,22 @@ class Executor:
                                         "command_id": receipt.command_id, "state": str(receipt.state),
                                         "code": receipt.error_code, "result": receipt.to_wire()})
 
-    async def _resources(self, session: Any) -> list[Resource]:
+    async def _resources(self, session: Any, *, kind_filter: p.ResourceKind | None = None,
+                         owner_thread: p.Grant | None = None) -> list[Resource]:
         resources = []
         for model, kind in ((TeamTask, p.ResourceKind.TASK), (AgentChat, p.ResourceKind.CHAT)):
-            ids = (await session.exec(select(model.id).order_by(model.id)
+            if (kind_filter is not None and kind is not kind_filter) or (
+                owner_thread is not None and kind is not p.ResourceKind.TASK
+            ):
+                continue
+            statement = select(model.id)
+            if owner_thread is not None:
+                statement = statement.where(
+                    TeamTask.team_id.in_(owner_thread.team_ids),
+                    TeamTask.assignee_id.in_(owner_thread.member_ids),
+                    TeamTask.archived.is_(False), TeamTask.producer_chat_id.is_(None),
+                )
+            ids = (await session.exec(statement.order_by(model.id)
                                       .limit(p.MAX_INDEX_ROWS_PER_EXPORT + 1))).all()
             if len(ids) > p.MAX_INDEX_ROWS_PER_EXPORT:
                 raise p.ProtocolError(p.ErrorCode.CAPACITY_EXCEEDED)
@@ -488,17 +737,37 @@ class Executor:
         # Publish only metadata within at least one currently relevant local scope.
         candidates = [record.grant for record in grants.list_grants(export.export_id)
                       if record.grant.target == identity.export_target(export)
-                      and record.grant.effective(self._time())]
+                      and record.grant.effective(self._time())
+                      and (record.grant.resource_scope is not p.ResourceScope.OWNER_TASK_THREADS
+                           or grants.owner_task_thread_consent(export, record, record.grant))
+                      and (record.grant.resource_scope is not p.ResourceScope.OWNER_PRODUCER_THREAD
+                           or grants.owner_producer_thread_consent(export, record, record.grant))]
+        producer_grants = [g for g in candidates if g.resource_scope is p.ResourceScope.OWNER_PRODUCER_THREAD]
+        candidates = [g for g in candidates if g.resource_scope is not p.ResourceScope.OWNER_PRODUCER_THREAD]
         rows = []
+        thread_policies: dict[str, str] = {}
+
+        def includes(res: Resource, grant: p.Grant) -> bool:
+            if res.member.team_id not in grant.team_ids or res.member.id not in grant.member_ids:
+                return False
+            if grant.resource_scope is p.ResourceScope.OWNER_TASK_THREADS:
+                if not _owner_thread_resource(ctx, res):
+                    return False
+                if res.member.id not in thread_policies:
+                    thread_policies[res.member.id] = execution_policy_digest(ctx, res.member)
+                return thread_policies[res.member.id] == grant.execution_policy_digest
+            return (
+                grant.resource_scope == p.ResourceScope.ALL_RESOURCES_IN_SELECTED_TEAMS
+                or res.row.id in grant.resource_ids
+                or (grant.resource_scope == p.ResourceScope.CREATED_BY_THIS_GRANTEE and res.owned(
+                    p.RemoteActor(grant.grantee_user_id, grant.grantee_registration_id,
+                                  grant.grant_id, grant.revision), export.export_id))
+            )
+
         async with ctx.db.session() as session:
-            for res in await self._resources(session):
-                if not any(res.member.team_id in g.team_ids and res.member.id in g.member_ids and (
-                    g.resource_scope == p.ResourceScope.ALL_RESOURCES_IN_SELECTED_TEAMS
-                    or res.row.id in g.resource_ids
-                    or (g.resource_scope == p.ResourceScope.CREATED_BY_THIS_GRANTEE and res.owned(
-                        p.RemoteActor(g.grantee_user_id, g.grantee_registration_id, g.grant_id, g.revision),
-                        export.export_id))
-                ) for g in candidates):
+            generic_resources = await self._resources(session) if candidates else []
+            for res in generic_resources:
+                if not any(includes(res, grant) for grant in candidates):
                     continue
                 origin = res.provenance
                 remote_origin = None
@@ -507,18 +776,33 @@ class Executor:
                                      'registration_id': origin.origin_registration_id}
                 rows.append({'resource_id': res.row.id, 'kind': str(res.kind), 'team_id': res.member.team_id,
                              'member_id': res.member.id, 'revision': res.revision, 'remote_origin': remote_origin})
+            for resource_id in {grant.resource_ids[0] for grant in producer_grants}:
+                try:
+                    res = await owner_producer_chat_resource(ctx, session, resource_id)
+                except p.ProtocolError:
+                    continue
+                policy = execution_policy_digest(ctx, res.member, res.row)
+                if any(g.resource_ids == [resource_id] and g.team_ids == [res.member.team_id]
+                       and g.member_ids == [res.member.id] and g.execution_policy_digest == policy
+                       for g in producer_grants):
+                    rows.append({'resource_id': resource_id, 'kind': str(res.kind),
+                                 'team_id': res.member.team_id, 'member_id': res.member.id,
+                                 'revision': res.revision, 'remote_origin': None})
         if len(rows) > p.MAX_INDEX_ROWS_PER_EXPORT:
             raise p.ProtocolError(p.ErrorCode.CAPACITY_EXCEEDED)
         return sorted(rows, key=lambda row: row['resource_id'])
 
     def _status(self, ctx: Any, res: Resource, redactor: projection.Redactor,
-                *, target: p.Target) -> StatusDTO:
+                *, target: p.Target, owner_producer: bool = False) -> StatusDTO:
         row = res.row
         run_id = next((key for key, item in self._active.items() if item[0] == target.export_id and item[2] == row.id), None)
         if res.kind == p.ResourceKind.CHAT:
-            status = 'running' if ctx.chats.is_running(row.id) else ('error' if row.error else 'idle')
+            running = ctx.chats.is_running(row.id) or (owner_producer and row.id in ctx.chats.compacting)
+            status = 'running' if running else ('error' if row.error else 'idle')
             dto = projection.chat_status(row, redactor=redactor, team_id=res.member.team_id,
-                assignee_label=res.member.name, status=status, run_id=run_id)
+                assignee_label=res.member.name, status=status, run_id=run_id, owner_producer=owner_producer)
+            if owner_producer:
+                dto = dto.model_copy(update={'waiting': bool(self._producer_send_blocked(ctx, row))})
         else:
             dto = projection.task_status(row, redactor=redactor, assignee_label=res.member.name,
                 is_running=bool(run_id) or str(row.status) == 'in_progress', run_id=run_id)
@@ -682,14 +966,167 @@ class Executor:
         except (p.ProtocolError, identity.AiAccessError):
             return False
 
+    async def allow_owner_thread_response(self, fwd: p.ForwardBody, *, live: Callable[[], bool]) -> bool:
+        """Fence a built response again inside the socket send lock (VS-222/223).
+
+        A local revoke may finish while a response waits for the write lock, before
+        the Relay learns the revoke. Existing scopes retain their normal send path.
+        """
+        req = fwd.request
+        try:
+            async with self.admission:
+                record = grants.get_grant(req.grant_id)
+                if record is None:
+                    return False
+                if record.grant.resource_scope is p.ResourceScope.OWNER_PRODUCER_THREAD:
+                    ctx = self._resolve(req.target)
+                    if (ctx is None or not live() or req.grant_revision != fwd.current_grant_revision
+                            or req.op not in p.OWNER_PRODUCER_THREAD_OPERATIONS):
+                        return False
+                    body = req.parsed_payload()
+                    async with ctx.db.session() as session:
+                        res = await self._owner_producer_read_resource(ctx, session, req, body, fwd.actor())
+                    self._grant(ctx, req, fwd.actor(), res=res)
+                    return live() and self._resolve(req.target) is ctx
+                if record.grant.resource_scope is not p.ResourceScope.OWNER_TASK_THREADS:
+                    return True
+                ctx = self._resolve(req.target)
+                if ctx is None or not live():
+                    return False
+                body = req.parsed_payload()
+                actor = fwd.actor()
+                async with ctx.db.session() as session:
+                    resource_id = getattr(body, "resource_id", None)
+                    if req.op == p.Operation.COMMAND_GET:
+                        row = await ledger._find(session, ledger.LedgerKey.of(
+                            req.target, actor.registration_id, body.command_id))
+                        if (row is None or row.user_id != actor.user_id or row.grant_id != actor.grant_id
+                                or row.op != p.Operation.TASK_NOTE or row.resource_kind != p.ResourceKind.TASK):
+                            return False
+                        resource_id = row.resource_id
+                    if resource_id is not None:
+                        res = await _resource(session, resource_id, p.ResourceKind.TASK)
+                        self._grant(ctx, req, actor, res=res)
+                    else:
+                        member = await session.get(TeamMember, record.owner_member_id)
+                        if (member is None or member.kind != MemberKind.AGENT
+                                or member.id in ctx.teams.removing_members
+                                or is_producer(member) or is_effort_solver(member)):
+                            return False
+                        self._grant(ctx, req, actor, member=member)
+                return live() and self._resolve(req.target) is ctx
+        except (p.ProtocolError, identity.AiAccessError, ValueError):
+            return False
+
+    async def _producer_command(self, session: Any, req: p.RequestBody, body: p.CommandGetPayload,
+                                actor: p.RemoteActor) -> AiCommandLedger:
+        row = await ledger._find(session, ledger.LedgerKey.of(req.target, actor.registration_id, body.command_id))
+        if (row is None or row.user_id != actor.user_id or row.grant_id != actor.grant_id
+                or row.op != p.Operation.CHAT_SEND or row.resource_kind != p.ResourceKind.CHAT):
+            raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+        return row
+
+    async def _owner_producer_read_resource(self, ctx: Any, session: Any, req: p.RequestBody,
+                                            body: Any, actor: p.RemoteActor) -> Resource:
+        grant = self._grant(ctx, req, actor, op=p.Operation.COMMAND_GET)
+        if req.op == p.Operation.RESOURCE_LIST:
+            if ((body.kind is not None and body.kind is not p.ResourceKind.CHAT)
+                    or (body.team_id is not None and grant.team_ids != [body.team_id])):
+                raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+            resource_id = grant.resource_ids[0]
+        elif req.op == p.Operation.COMMAND_GET:
+            resource_id = (await self._producer_command(session, req, body, actor)).resource_id
+        else:
+            resource_id = body.resource_id
+        return await self._producer_thread_resource(ctx, session, grant, resource_id)
+
+    async def _read_owner_producer(self, ctx: Any, session: Any, req: p.RequestBody,
+                                   body: Any, actor: p.RemoteActor, redactor: projection.Redactor) -> dict:
+        if req.op not in p.OWNER_PRODUCER_THREAD_OPERATIONS:
+            raise p.ProtocolError(p.ErrorCode.DENIED)
+        res = await self._owner_producer_read_resource(ctx, session, req, body, actor)
+        grant = self._grant(ctx, req, actor, res=res)
+        # No subscription or replay buffers for consented Producer content.
+        watermark = {'stream_epoch': grant.grant_id, 'seq': 0}
+        if req.op == p.Operation.COMMAND_GET:
+            return ledger._receipt(await self._producer_command(session, req, body, actor)).to_wire()
+        if req.op in (p.Operation.RESOURCE_GET, p.Operation.RESOURCE_LIST):
+            status = self._status(ctx, res, redactor, target=req.target, owner_producer=True).model_dump(mode="json")
+            if req.op == p.Operation.RESOURCE_GET:
+                if body.include_plan:
+                    if p.Permission.VIEW_PRODUCER_PLAN not in grant.operations:
+                        raise p.ProtocolError(p.ErrorCode.DENIED)
+                    row = res.row
+                    assert isinstance(row, AgentChat)
+                    # Only actual rows explicitly linked to THIS checklist, never
+                    # the whole team board or a task belonging to another session.
+                    ids = {link["id"] for item in row.producer_checklist
+                           for link in item.get("tasks", []) if isinstance(link.get("id"), str)}
+                    tasks = {}
+                    if ids:
+                        statement = select(TeamTask).where(
+                            TeamTask.id.in_(ids), TeamTask.team_id == res.member.team_id,
+                            (TeamTask.producer_chat_id == row.id) | TeamTask.producer_chat_id.is_(None),
+                        )
+                        tasks = {task.id: (task, ctx.teams.display_id(task))
+                                 for task in (await session.exec(statement)).all()}
+                    self._grant(ctx, req, actor, res=res)
+                    status["plan"] = projection.producer_plan(
+                        row, tasks, redactor, target=req.target, grant_id=grant.grant_id,
+                        grant_revision=grant.revision, cursor=body.plan_cursor,
+                    ).model_dump(mode="json", exclude_none=True)
+                return status | watermark
+            binding = projection.CursorBinding(req.target, grant.grant_id, int(p.canonical_hash(status)[:15], 16))
+            return projection.paginate([status], binding, cursor=body.cursor, limit=body.limit).model_dump(mode="json")
+        if req.op != p.Operation.TRANSCRIPT_PAGE:
+            raise p.ProtocolError(p.ErrorCode.DENIED)
+
+        model = AgentChatMessage
+        statement = select(model, AiMessageProvenance.message_id).outerjoin(
+            AiMessageProvenance, AiMessageProvenance.message_id == model.id,
+        ).where(model.chat_id == res.row.id, model.member_id == res.member.id,
+                model.kind == 'text', model.role.in_(('user', 'assistant')), model.text != '')
+        if body.message_id is not None:
+            statement = statement.where(model.id == body.message_id)
+        rows = (await session.exec(statement.order_by(model.created_at.desc(), model.id.desc()).limit(4097))).all()
+        if len(rows) > 4096:
+            raise p.ProtocolError(p.ErrorCode.CAPACITY_EXCEEDED)
+        messages = []
+        for row, origin in rows:
+            item = projection.project_owner_producer_message(
+                row, resource_id=res.row.id, redactor=redactor, origin='remote' if origin else 'local',
+            )
+            if item is not None:
+                messages.append(item)
+        self._grant(ctx, req, actor, res=res)
+        if body.message_id is not None:
+            if not messages:
+                raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+            return projection.message_chunk(messages[0], body.offset).model_dump(mode="json") | watermark
+        fingerprint = tuple(p.canonical_hash((m.message_id, m.role, m.text, m.created_at, m.origin, m.delivery))
+                            for m in messages)
+        rev = int(p.canonical_hash([grant.revision, fingerprint])[:15], 16)
+        binding = projection.CursorBinding(req.target, grant.grant_id, rev)
+        return projection.transcript_page(messages, binding, cursor=body.cursor, limit=min(5, body.limit)
+                                          ).model_dump(mode="json") | watermark
+
     async def _read(self, ctx: Any, req: p.RequestBody, body: Any, actor: p.RemoteActor,
                     connected: Callable[[], None]) -> dict[str, Any]:
         redactor = self._redactor(ctx)
         async with ctx.db.session() as session:
+            record = grants.get_grant(actor.grant_id)
+            if record is not None and record.grant.resource_scope is p.ResourceScope.OWNER_PRODUCER_THREAD:
+                return await self._read_owner_producer(ctx, session, req, body, actor, redactor)
+            if req.op == p.Operation.RESOURCE_GET and body.include_plan:
+                raise p.ProtocolError(p.ErrorCode.DENIED)
             if req.op == p.Operation.COMMAND_GET:
+                grant = self._grant(ctx, req, actor)
                 key = ledger.LedgerKey.of(req.target, actor.registration_id, body.command_id)
                 row = await ledger._find(session, key)
                 if not row or row.user_id != actor.user_id or row.grant_id != actor.grant_id:
+                    raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+                if (grant.resource_scope is p.ResourceScope.OWNER_TASK_THREADS
+                        and (row.op != p.Operation.TASK_NOTE or row.resource_kind != p.ResourceKind.TASK)):
                     raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
                 res = await _resource(session, row.resource_id, p.ResourceKind(row.resource_kind))
                 self._grant(ctx, req, actor, res=res, op=p.Operation.RESOURCE_GET)
@@ -700,25 +1137,51 @@ class Executor:
                 return {'target': req.target.model_dump(mode='json')}
             if req.op == p.Operation.RESOURCE_LIST:
                 grant = self._grant(ctx, req, actor)
+                thread = grant if grant.resource_scope is p.ResourceScope.OWNER_TASK_THREADS else None
+                member = None
+                if thread is not None and (body.kind is p.ResourceKind.CHAT
+                        or (body.team_id is not None and body.team_id not in thread.team_ids)):
+                    raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+                if thread is not None:
+                    # Exactly one pinned assignee per owner grant. Check its live
+                    # policy once, rather than reloading it for every task in the page.
+                    member = await session.get(TeamMember, thread.member_ids[0])
+                    if member is None or member.kind != MemberKind.AGENT:
+                        raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
+                    self._grant(ctx, req, actor, member=member)
                 items = []
-                for res in await self._resources(session):
+                for res in await self._resources(session, kind_filter=body.kind, owner_thread=thread):
                     if body.team_id is not None and body.team_id != res.member.team_id:
                         continue
-                    try:
-                        self._grant(ctx, req, actor, res=res, op=p.Operation.RESOURCE_GET)
-                    except identity.AiAccessError:
-                        continue
-                    items.append(self._status(ctx, res, redactor, target=req.target))
-                rev = int(p.canonical_hash([item.model_dump(mode='json') for item in items])[:15], 16)
+                    if thread is not None:
+                        if not _owner_thread_resource(ctx, res):
+                            continue
+                    else:
+                        try:
+                            self._grant(ctx, req, actor, res=res, op=p.Operation.RESOURCE_GET)
+                        except identity.AiAccessError:
+                            continue
+                    status = self._status(ctx, res, redactor, target=req.target).model_dump(mode='json')
+                    if thread is not None:
+                        status['display_id'] = ctx.teams.display_id(res.row)
+                    items.append(status)
+                if thread is not None:
+                    self._grant(ctx, req, actor, member=member)
+                rev = int(p.canonical_hash(items)[:15], 16)
                 binding = projection.CursorBinding(req.target, grant.grant_id, rev)
-                return projection.paginate(items, binding, cursor=body.cursor, limit=min(3, body.limit)).model_dump(mode='json')
+                return projection.paginate(items, binding, cursor=body.cursor,
+                                           limit=min(24 if thread is not None else 3, body.limit)).model_dump(mode='json')
             res = await _resource(session, body.resource_id)
-            self._grant(ctx, req, actor, res=res)
+            grant = self._grant(ctx, req, actor, res=res)
             if req.op == p.Operation.RESOURCE_GET:
                 feed = self._feed(ctx, req.target, res, 'status')
                 status = await self._sample(feed, session, res, redactor)
                 epoch, seq = feed.stream.watermark()
-                return status.model_dump(mode='json') | {'stream_epoch': epoch, 'seq': seq}
+                result = status.model_dump(mode='json') | {'stream_epoch': epoch, 'seq': seq}
+                if grant.resource_scope is p.ResourceScope.OWNER_TASK_THREADS:
+                    self._grant(ctx, req, actor, res=res)
+                    result['display_id'] = ctx.teams.display_id(res.row)
+                return result
             if req.op != p.Operation.TRANSCRIPT_PAGE:
                 raise p.ProtocolError(p.ErrorCode.UNSUPPORTED)
             feed = self._feed(ctx, req.target, res, 'transcript')
@@ -731,7 +1194,15 @@ class Executor:
                     if item.message_id == body.message_id:
                         return projection.message_chunk(item, body.offset).model_dump(mode='json') | watermark
                 raise p.ProtocolError(p.ErrorCode.NOT_AVAILABLE)
-            rev = int(p.canonical_hash([epoch, feed.fingerprint])[:15], 16)
+            cursor_scope = [epoch, feed.fingerprint]
+            if grant.resource_scope is p.ResourceScope.OWNER_TASK_THREADS:
+                # The gallery needs a bounded newest window without paging the full
+                # transcript on every refresh. Task context stays available at the top.
+                documents = [m for m in projected if m.kind in {'brief', 'summary'}]
+                messages = [m for m in projected if m.kind not in {'brief', 'summary'}]
+                projected = documents + list(reversed(messages))
+                cursor_scope.append('owner-task-thread-newest')
+            rev = int(p.canonical_hash(cursor_scope)[:15], 16)
             binding = projection.CursorBinding(req.target, res.row.id, rev)
             page = projection.transcript_page(projected, binding, cursor=body.cursor, limit=min(5, body.limit))
             return page.model_dump(mode='json') | watermark

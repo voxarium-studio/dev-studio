@@ -27,6 +27,7 @@ from . import (
 
 api_router = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
 api_router.include_router(ai_access.router)
+api_router.include_router(ai_access.host_router)
 api_router.include_router(project.router)
 api_router.include_router(runtime.router)
 api_router.include_router(desktop.router)
@@ -56,6 +57,7 @@ project_router = APIRouter(
     prefix="/projects/{project_id}", dependencies=[Depends(get_ctx), Depends(sync.bind_http_editor_inventory)],
 )
 project_router.include_router(project.scoped_router)
+project_router.include_router(ai_access.host_router)
 for module in (
     explorer, pipelines, search, attachments, docs, sync, skills,
     memory, automations, mcp, vcs, teams, chats,

@@ -112,6 +112,10 @@ container_config=$(docker_cmd inspect --format "$config" "$old")
 [ "$original_config" = "$container_config" ] ||
     fail 'This installation has custom environment or launch settings. Update it using the original deployment configuration. Nothing was changed.'
 ai_control=$(docker_cmd inspect --format '{{range .Config.Env}}{{if eq (index (split . "=") 0) "VOXARIUM_REMOTE_AI_CONTROL"}}{{.}}{{end}}{{end}}' "$old")
+# Standard Admin deployments provide AICP/1 (§16.12), but Docker launch
+# settings may contain an explicit choice. Preserve both ways of setting it;
+# adding --ai-control to an env-based opt-out would override it.
+if [ -z "$ai_flag" ] && [ -z "$ai_control" ]; then ai_flag=--ai-control; fi
 case "$(docker_cmd inspect --format '{{.State.Status}}' "$old")" in
     running|restarting|created|exited) ;;
     *) fail 'The original container is not in an updatable state; nothing was changed.' ;;
@@ -336,9 +340,19 @@ candidate=$(docker_cmd create --cidfile "$work/candidate.id" --name "$staging" -
     --restart "$restart" --network host --volume "$volume:/data" \
     "$@" "$image" voxarium-studio-remote serve --host 127.0.0.1 --port 8787 $ai_flag) ||
     fail 'Could not create a replacement container; the current container was not changed.'
-# Compare Docker's normalized settings before cutting over. In particular,
-# do not silently drop any custom resource, network, or security options.
-settings='{{json .HostConfig}} {{json .Config.Labels}}'
+# Compare Docker settings and labels before cutover (dev spec §16.9).
+# ContainerIDFile only records the CLI's temporary --cidfile path for cleanup.
+# Docker represents the default OOM killer behavior as either null or false.
+settings='{{- range $key, $value := .HostConfig -}}
+    {{- if ne $key "ContainerIDFile" -}}
+        {{- $encoded := json $value -}}
+        {{- if and (eq $key "OomKillDisable") (eq $encoded "null") -}}
+            {{- $encoded = "false" -}}
+        {{- end -}}
+        {{- printf "%s=%s\n" (json $key) $encoded -}}
+    {{- end -}}
+{{- end -}}
+{{- json .Config.Labels -}}'
 original_settings=$(docker_cmd inspect --format "$settings" "$old")
 candidate_settings=$(docker_cmd inspect --format "$settings" "$candidate")
 [ "$original_settings" = "$candidate_settings" ] ||
@@ -698,6 +712,7 @@ class RemoteAdmin:
                 # Host networking avoids pre-Docker-28 localhost publishing leaks.
                 "--network", "host", "--volume", f"{VOLUME}:/data", IMAGE,
                 "voxarium-studio-remote", "serve", "--host", "127.0.0.1", "--port", "8787",
+                "--ai-control",
             ]),
             shlex.join(["docker_cmd", "exec", CONTAINER, "python", "-c", health]),
             tls_script(domain) if domain else http_script() if public_http else "",
@@ -850,6 +865,16 @@ class RemoteAdmin:
             ])
         return "\n\n".join(sections)
 
+    def telemetry_ai(self, installation: Installation) -> dict:
+        """Read aggregate AI telemetry over the bounded Admin RPC (dev spec §16.9)."""
+        if installation.status != "running":
+            return {"state": "unavailable"}
+        try:
+            return self.rpc(installation, "ai.telemetry")
+        except (AdminError, OSError):
+            # No banners, remote errors, or synthetic zeros in the telemetry view.
+            return {"state": "unavailable"}
+
     def _bounded_ssh(self, args: list[str], data: bytes, *, timeout: int,
                      stdout_limit: int, stderr_limit: int) -> tuple[int, bytes, bytes]:
         """Bound both pipes while running, not only after communicate allocated them.
@@ -919,9 +944,13 @@ class RemoteAdmin:
 
     def _rpc_run(self, args: list[str], data: bytes, timeout: int = 45) -> bytes:
         from .admin_rpc import MAX_RESPONSE_BYTES
-        code, output, _ = self._bounded_ssh(args, data, timeout=timeout,
-                                            stdout_limit=MAX_RESPONSE_BYTES, stderr_limit=16 * 1024)
+        code, output, diagnostic = self._bounded_ssh(args, data, timeout=timeout,
+                                                     stdout_limit=MAX_RESPONSE_BYTES, stderr_limit=16 * 1024)
         if code:
+            if (code == 2 and not output and args[-2:] == ["voxarium-studio-remote", "admin-rpc"]
+                    and args[:-3] in (["docker", "exec", "-i"], ["sudo", "-n", "--", "docker", "exec", "-i"])
+                    and _is_legacy_rpc_cli_error(diagnostic)):
+                raise _RPCCommandUnsupported()
             raise RPCFailure("unknown_outcome", unknown=True)
         return output
 
@@ -987,12 +1016,18 @@ class RemoteAdmin:
                     raise ValueError()
                 if operation in ("users.create", "users.rotate") and result["user"]["status"] != "active":
                     raise ValueError()
-        except Exception:
+        except Exception as exc:
+            if operation == "ai.telemetry" and isinstance(exc, _RPCCommandUnsupported):
+                return {"state": "unsupported"}
             if operation == "capabilities":
                 raise RPCUnavailable("RPC is absent or incompatible; update the server. Read-only fallback only.") from None
             raise RPCFailure("unknown_outcome", unknown=True) from None
         if "error" in response:
             code = response["error"]["code"]
+            if operation == "ai.telemetry" and code == "invalid_request":
+                # A correlated v1 response to this locally validated read-only
+                # operation: the server has Admin RPC but not this operation.
+                return {"state": "unsupported"}
             if code in ("unsupported_schema", "unsupported_version"):
                 raise RPCUnavailable("Server update or offline migration required; read-only fallback only.")
             raise RPCFailure(code)
@@ -1008,6 +1043,31 @@ class RemoteAdmin:
 
 class RPCUnavailable(AdminError):
     """RPC is absent/incompatible: legacy read-only display is the only fallback."""
+
+
+class _RPCCommandUnsupported(RPCUnavailable):
+    """The legacy Remote CLI explicitly rejected the admin-rpc command."""
+
+
+def _is_legacy_rpc_cli_error(diagnostic: bytes) -> bool:
+    # Match the complete no-TTY Typer error, not a substring in an SSH banner,
+    # Docker failure or unrelated usage error. Rich and plain Typer differ.
+    try:
+        lines = diagnostic.decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        return False
+    if lines[:2] != ["Usage: voxarium-studio-remote [OPTIONS] COMMAND [ARGS]...",
+                     "Try 'voxarium-studio-remote --help' for help."]:
+        return False
+    message = "No such command 'admin-rpc'."
+    body = lines[2:]
+    return body == ["", f"Error: {message}"] or (
+        len(body) == 3
+        and re.fullmatch("┌─ Error ─+┐", body[0]) is not None
+        and re.fullmatch(rf"│ {re.escape(message)} +│", body[1]) is not None
+        and re.fullmatch("└─+┘", body[2]) is not None
+        and len(body[0]) == len(body[1]) == len(body[2])
+    )
 
 
 class RPCFailure(AdminError):

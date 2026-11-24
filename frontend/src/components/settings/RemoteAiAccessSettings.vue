@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 
 import { aiAccessApi, AiAccessError, type AiDevice, type AiExport, type AiExportInput,
   type AiGrant, type AiGrantInput, type AiGrantReceipt, type AiPermission, type AiPolicy,
-  type AiRegistration, type AiResourceScope, type AiTarget } from '@/api/ai-access'
+  type AiHostStatus, type AiProducerShares, type AiRegistration, type AiResourceScope, type AiTarget } from '@/api/ai-access'
 import { api } from '@/api/client'
 import { createRemoteApiClient, type RemoteServerProfile } from '@/api/remote'
 import type { ProjectRemoteStatus, Team } from '@/api/types'
@@ -21,6 +21,82 @@ const needsRefresh = ref(true)
 const stale = () => new AiAccessError(409, 'stale_target')
 const error = ref<'loadFailed' | 'failed' | 'offline' | 'unknown' | 'stale' | 'notAvailable' | null>(null)
 let alive = true
+
+const hostStatus = shallowRef<AiHostStatus | null>(null)
+const hostBusy = ref(false)
+const hostProblem = ref<'failed' | 'notBound' | 'unsupported' | 'adminDisabled' | 'offline' | 'denied' | 'noAgents' | null>(null)
+const hostWriteFailed = ref(false)
+const hostHintId = useId()
+const producer = shallowRef<AiProducerShares | null>(null)
+const producerBusy = ref(false)
+const producerError = ref(false)
+const producerSessionId = ref('')
+const producerDeviceId = ref('')
+const producerShareState = computed(() => producer.value?.shares.find(row =>
+  row.session_id === producerSessionId.value && row.registration_id === producerDeviceId.value)?.state)
+const hostState = computed(() => {
+  const status = hostStatus.value
+  if (!status) return 'unconfirmed'
+  if (status.pending) return status.enabled ? 'enabling' : 'disabling'
+  if (!status.confirmed) return 'unconfirmed'
+  return status.enabled ? 'on' : 'off'
+})
+
+async function updateHost(enabled?: boolean) {
+  if (!alive || hostBusy.value || producerBusy.value || (enabled !== undefined && !hostStatus.value)) return
+  producer.value = null
+  producerError.value = false
+  hostBusy.value = true
+  hostProblem.value = null
+  hostWriteFailed.value = false
+  try {
+    const status = await aiAccessApi.hostStatus(enabled)
+    if (alive) hostStatus.value = status
+  } catch (cause) {
+    if (!alive) return
+    // A failed mutation can still have committed locally. Re-read, never replay;
+    // if the status is also unavailable do not leave a stale switch enabled.
+    hostStatus.value = null
+    if (enabled !== undefined) {
+      const status = await aiAccessApi.hostStatus().catch(() => null)
+      if (!alive) return
+      hostStatus.value = status
+    }
+    const code = cause instanceof AiAccessError ? cause.code : null
+    hostProblem.value = code === 'not_bound' ? 'notBound'
+      : ['unsupported', 'not_mounted', 'incompatible_version'].includes(code ?? '') ? 'unsupported'
+      : ['admin_disabled', 'ai_control_disabled'].includes(code ?? '') ? 'adminDisabled'
+      : ['network', 'offline', 'timeout', 'tls', 'catalog_unavailable'].includes(code ?? '') ? 'offline'
+      : ['denied', 'auth_failure'].includes(code ?? '') ? 'denied' : code === 'no_agents' ? 'noAgents' : 'failed'
+    hostWriteFailed.value = enabled !== undefined
+  } finally { if (alive) hostBusy.value = false }
+}
+
+async function updateProducer(enabled?: boolean) {
+  if (!alive || hostBusy.value || producerBusy.value || !hostStatus.value?.enabled) return
+  const previous = producer.value
+  if (enabled !== undefined && (!previous || (enabled && producerShareState.value === 'active')
+    || !previous.sessions.some(row => row.id === producerSessionId.value)
+    || !previous.devices.some(row => row.id === producerDeviceId.value))) return
+  producerBusy.value = true
+  producerError.value = false
+  producer.value = null
+  try {
+    if (enabled !== undefined && previous) {
+      try {
+        await aiAccessApi.setProducerShare({ enabled, export_id: previous.export_id, expected_revision: previous.export_revision,
+          registration_id: producerDeviceId.value, session_id: producerSessionId.value,
+          ...(enabled ? { include_plan: true } : {}) })
+      } catch { producerError.value = true }
+    }
+    const result = await aiAccessApi.producerShares()
+    if (!alive) return
+    producer.value = result
+    if (!result.devices.some(row => row.id === producerDeviceId.value)) producerDeviceId.value = ''
+    if (!result.sessions.some(row => row.id === producerSessionId.value)) producerSessionId.value = ''
+  } catch { if (alive) producerError.value = true }
+  finally { if (alive) producerBusy.value = false }
+}
 
 const profileId = ref('')
 const profile = computed(() => profiles.value.find(row => row.profile_id === profileId.value))
@@ -274,9 +350,12 @@ function loadOptions() {
 }
 function editGrant(grant: AiGrant) {
   if (!canAdministerGrant.value || !entry.value || !sameTarget(grant.target, entry.value.target)
-    || grant.revoked_at !== null || !isRevision(grant.revision)) return
+    || grant.revoked_at !== null || !isRevision(grant.revision) || ownerThreadGrant(grant)) return
   resetGrant()
   edit.value = grant
+}
+function ownerThreadGrant(grant: AiGrant): boolean {
+  return grant.resource_scope === 'owner_task_threads' || grant.resource_scope === 'owner_producer_thread'
 }
 const localId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const plan = computed<Plan | null>(() => {
@@ -361,12 +440,76 @@ function registrationText(reg: AiRegistration) {
 function deviceText(device: AiDevice) {
   return t('aiAccess.owner.deviceIdentity', { name: device.display_name, user: device.user_id, registration: device.registration_id, client: device.client_id })
 }
-onMounted(refresh)
+onMounted(() => {
+  if (props.project) void updateHost()
+  void refresh()
+})
 onBeforeUnmount(() => { alive = false })
 </script>
 
 <template>
-  <section class="space-y-3" :aria-busy="busy">
+  <section class="space-y-3">
+    <div v-if="project" class="space-y-2 rounded-md border border-line p-3" :aria-busy="hostBusy">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" role="switch" data-testid="ai-owner-host-toggle" class="vxs-btn inline-flex items-center gap-2"
+          :aria-checked="hostStatus?.enabled === true" :disabled="hostBusy || producerBusy || !hostStatus"
+          :aria-describedby="hostHintId" @click="updateHost(!hostStatus?.enabled)">
+          <span aria-hidden="true" class="flex h-4 w-7 items-center rounded-full p-0.5"
+            :class="hostStatus?.enabled ? 'justify-end bg-accent' : 'justify-start bg-line'">
+            <span class="size-3 rounded-full bg-surface" />
+          </span>
+          {{ t('aiAccess.host.toggle') }}
+        </button>
+        <button type="button" class="vxs-btn" data-testid="ai-owner-host-refresh" :disabled="hostBusy || producerBusy"
+          @click="updateHost()">{{ t('aiAccess.owner.refresh') }}</button>
+        <button v-if="hostStatus?.pending" type="button" class="vxs-btn" data-testid="ai-owner-host-retry"
+          :disabled="hostBusy || producerBusy" @click="updateHost(hostStatus.enabled)">{{ t('aiAccess.host.retry') }}</button>
+      </div>
+      <p :id="hostHintId" class="text-small text-muted">{{ t('aiAccess.host.hint') }}</p>
+      <p v-if="hostStatus?.name" class="break-words text-small">{{ t('aiAccess.host.name', { name: hostStatus.name }) }}</p>
+      <p v-if="hostBusy || hostStatus" role="status" class="text-small">
+        {{ t(hostBusy ? 'aiAccess.owner.busy' : `aiAccess.host.${hostState}`) }}
+      </p>
+      <p v-if="hostProblem" :role="hostWriteFailed ? 'alert' : 'status'" class="text-small text-danger">{{ t(`aiAccess.host.${hostProblem}`) }}</p>
+      <div v-if="hostStatus?.enabled && hostStatus.confirmed" class="space-y-2 border-t border-line pt-2" :aria-busy="producerBusy">
+        <p class="text-small text-muted">{{ t('aiAccess.host.producerHint') }}</p>
+        <button type="button" data-testid="ai-owner-producer-load" class="vxs-btn" :disabled="hostBusy || producerBusy" @click="updateProducer()">
+          {{ t('aiAccess.host.producerLoad') }}
+        </button>
+        <p v-if="producerError" role="alert" class="text-small text-danger">{{ t('aiAccess.host.producerError') }}</p>
+        <p v-if="producerBusy" role="status" class="text-small">{{ t('aiAccess.owner.busy') }}</p>
+        <fieldset v-if="producer" :disabled="hostBusy || producerBusy">
+          <p v-if="!producer.devices.length || !producer.sessions.length" class="text-small">{{ t('aiAccess.host.producerEmpty') }}</p>
+          <div v-else class="flex flex-wrap items-end gap-2">
+            <label class="grid gap-1">{{ t('aiAccess.host.producerSession') }}
+              <select v-model="producerSessionId" data-testid="ai-owner-producer-session" class="vxs-input max-w-full">
+                <option value="">—</option>
+                <option v-for="row in producer.sessions" :key="row.id" :value="row.id">{{ row.name || t('aiAccess.host.producerUntitled') }} · {{ row.id.slice(-10) }}</option>
+              </select>
+            </label>
+            <label class="grid gap-1">{{ t('aiAccess.host.producerDevice') }}
+              <select v-model="producerDeviceId" data-testid="ai-owner-producer-device" class="vxs-input max-w-full">
+                <option value="">—</option>
+                <option v-for="row in producer.devices" :key="row.id" :value="row.id">{{ row.name }} · {{ row.id.slice(-10) }}</option>
+              </select>
+            </label>
+            <template v-if="producerSessionId && producerDeviceId">
+              <p role="status" class="text-small">{{ t(`aiAccess.host.producer_${producerShareState ?? 'inactive'}`) }}</p>
+              <button v-if="!producerShareState || producerShareState === 'inactive'" type="button" data-testid="ai-owner-producer-allow"
+                class="vxs-btn" @click="updateProducer(true)">
+                {{ t('aiAccess.host.producerAllow') }}
+              </button>
+              <button v-if="producerShareState && producerShareState !== 'inactive'" type="button" data-testid="ai-owner-producer-revoke"
+                class="vxs-btn" @click="updateProducer(false)">
+                {{ t('aiAccess.host.producerRevoke') }}
+              </button>
+            </template>
+          </div>
+        </fieldset>
+      </div>
+    </div>
+    <details class="space-y-3" :aria-busy="busy">
+    <summary class="cursor-pointer font-medium">{{ t('aiAccess.host.advanced') }}</summary>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="font-medium">{{ t('aiAccess.owner.title') }}</h2>
       <button type="button" data-testid="ai-owner-refresh" class="vxs-btn" :disabled="busy" @click="refresh">{{ t('aiAccess.owner.refresh') }}</button>
@@ -546,7 +689,7 @@ onBeforeUnmount(() => { alive = false })
               <p class="break-words text-small">{{ t(`aiAccess.owner.${grant.resource_scope}`) }}<template v-if="grant.resource_ids.length">: {{ grant.resource_ids.join(', ') }}</template></p>
               <p class="text-small" role="status">{{ t(grant.revoked_at !== null ? (acked_revision === grant.revision ? 'aiAccess.owner.grantRevoked' : 'aiAccess.owner.grantRevokedLocal') : !sameTarget(entry.target, grant.target) ? 'aiAccess.owner.grantFenced' : grant.expires_at <= Date.now() ? 'aiAccess.owner.grantExpired' : acked_revision === grant.revision ? 'aiAccess.owner.grantAcknowledged' : 'aiAccess.owner.grantPending') }}</p>
               <div v-if="grant.revoked_at === null" class="flex flex-wrap gap-2">
-                <button type="button" class="vxs-btn" data-testid="ai-owner-edit-grant" :disabled="!canAdministerGrant || !sameTarget(entry.target, grant.target) || (!savedId && directory === null)" @click="editGrant(grant)">{{ t('aiAccess.owner.editGrant') }}</button>
+                <button v-if="!ownerThreadGrant(grant)" type="button" class="vxs-btn" data-testid="ai-owner-edit-grant" :disabled="!canAdministerGrant || !sameTarget(entry.target, grant.target) || (!savedId && directory === null)" @click="editGrant(grant)">{{ t('aiAccess.owner.editGrant') }}</button>
                 <button type="button" class="vxs-btn text-danger" data-testid="ai-owner-revoke" @click="revoke(grant)">{{ t('aiAccess.owner.revoke') }}</button>
               </div>
             </li>
@@ -555,5 +698,6 @@ onBeforeUnmount(() => { alive = false })
       </div>
     </fieldset>
     <p class="text-small text-muted">{{ t('aiAccess.owner.stopNote') }}</p>
+    </details>
   </section>
 </template>

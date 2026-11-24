@@ -279,7 +279,15 @@ const TEXTUAL_FIELDS = ['value', 'url', 'title', 'alt', 'label', 'identifier'] a
 
 /** Parse a span's content the way the surrounding line was parsed. */
 function parseInline(source: string, parse: (markdown: string) => Root): PhrasingContent[] {
-  const masked = maskColors(source)
+  // Remark parses a standalone paragraph, not a substring of the parent paragraph:
+  // it drops boundary whitespace (and can treat tabs as block indentation). In a
+  // bracketed span those bytes are authored inline content, including at both
+  // boundaries of nested spans. Parse only the payload and carry the exact margins.
+  const opening = /^[ \t]*/.exec(source)![0]
+  const rest = source.slice(opening.length)
+  const closing = /[ \t]*$/.exec(rest)![0]
+  const payload = rest.slice(0, rest.length - closing.length)
+  const masked = maskColors(payload)
   const root = parse(masked.text)
   const first = root.children[0]
   // A span holds phrasing by construction, so anything else means the content read as a
@@ -288,7 +296,11 @@ function parseInline(source: string, parse: (markdown: string) => Root): Phrasin
     return [{ type: 'text', value: source }]
   }
   applyColorSpans(root, masked, parse)
-  return first.children
+  return [
+    ...(opening ? [{ type: 'text' as const, value: opening }] : []),
+    ...first.children,
+    ...(closing ? [{ type: 'text' as const, value: closing }] : []),
+  ]
 }
 
 /** Cut a masked text node into text and `colorSpan` nodes. */

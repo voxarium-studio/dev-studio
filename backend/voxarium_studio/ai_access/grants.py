@@ -34,6 +34,7 @@ from .identity import (
     AckOutcome,
     AiAccessConflict,
     AiAccessError,
+    ExportRecord,
     GrantRecord,
     RegistryStore,
     export_published,
@@ -53,6 +54,7 @@ from .protocol import (
     Permission,
     ProtocolError,
     RemoteActor,
+    ResourceKind,
     ResourceScope,
     Target,
 )
@@ -205,6 +207,33 @@ def _ids(values: Iterable[str]) -> list[str]:
     return list(values)
 
 
+def owner_task_thread_consent(export: ExportRecord, record: GrantRecord, grant: Grant) -> bool:
+    """Private proof of the explicit owner opt-in; the Relay mirror alone is insufficient."""
+    consent = export.owner_hosting
+    member_id = record.owner_member_id
+    return bool(
+        consent is not None and consent.enabled and consent.task_threads
+        and member_id is not None and grant.member_ids == [member_id]
+        and grant.grantee_user_id == export.user_id
+        and consent.policies.get(member_id) == grant.execution_policy_digest
+    )
+
+
+def owner_producer_thread_consent(export: ExportRecord, record: GrantRecord, grant: Grant) -> bool:
+    """True for a private, unchanged opt-in to this Producer session and policy.
+
+    The ordinary owner-hosting member policies are not Producer consent. The live
+    session and current effective policy must also be checked on the executor.
+    """
+    consent = export.owner_hosting
+    return bool(
+        consent is not None and consent.enabled and record.owner_producer
+        and grant.resource_scope is ResourceScope.OWNER_PRODUCER_THREAD
+        and record.grant == grant and grant.revoked_at is None
+        and grant.grantee_user_id == export.user_id and grant.target == export_target(export)
+    )
+
+
 def create_grant(
     export_id: str, *, grantee_user_id: str, grantee_registration_id: str,
     operations: Iterable[Permission | str], team_ids: Iterable[str],
@@ -212,13 +241,16 @@ def create_grant(
     resource_scope: ResourceScope | str = ResourceScope.CREATED_BY_THIS_GRANTEE,
     resource_ids: Iterable[str] = (), expires_at: int | None = None,
     grant_id: str | None = None, expected_target: Target | None = None,
+    owner_member_id: str | None = None, owner_producer: bool = False,
+    team_name: str | None = None, member_name: str | None = None,
 ) -> GrantRecord:
     """Save explicit consent for one exact grantee device as ``pending`` (§4).
 
     No wildcards: one Remote ``user_id`` + ``registration_id``, at least one team and
     member. Expiry defaults to 24 h and may not exceed 30 days. The target is the
     export's current, published target and must match ``expected_target`` if supplied.
-    Effective only after a matching ACK.
+    Effective only after a matching ACK. `owner_producer=True` is private to the
+    explicit opt-in flow; it cannot be sent as advanced grant input.
     """
     try:
         issued = protocol.check_timestamp(now_ms)
@@ -232,6 +264,7 @@ def create_grant(
             "resource_scope": str(ResourceScope(resource_scope)),
             "resource_ids": _ids(resource_ids),
             "execution_policy_digest": execution_policy_digest,
+            "team_name": team_name, "member_name": member_name,
             "issued_at": issued,
             "expires_at": issued + protocol.GRANT_DEFAULT_MS if expires_at is None
             else expires_at,
@@ -241,16 +274,40 @@ def create_grant(
 
     def change(store: RegistryStore) -> tuple[RegistryStore | None, GrantRecord]:
         target = _published_export(store, protocol.check_uuid(export_id), expected_target=expected_target)
+        task_threads = data["resource_scope"] == ResourceScope.OWNER_TASK_THREADS
+        producer_thread = data["resource_scope"] == ResourceScope.OWNER_PRODUCER_THREAD
+        if owner_producer is not producer_thread or (producer_thread and owner_member_id is not None):
+            raise AiAccessError("invalid_grant")
+        if task_threads and owner_member_id is None:
+            raise AiAccessError("invalid_grant")
+        if owner_member_id is not None:
+            export = store.exports[target.export_id]
+            consent = export.owner_hosting
+            if (consent is None or not consent.enabled or export.user_id != grantee_user_id
+                    or data["member_ids"] != [owner_member_id]
+                    or consent.policies.get(owner_member_id) != execution_policy_digest
+                    or (task_threads and not consent.task_threads)):
+                raise AiAccessError(ErrorCode.STALE_TARGET)
+            existing = next((row for row in store.grants.values()
+                             if row.owner_member_id == owner_member_id and row.grant.target == target
+                             and (row.grant.resource_scope == ResourceScope.OWNER_TASK_THREADS) == task_threads
+                             and row.grant.grantee_user_id == grantee_user_id
+                             and row.grant.grantee_registration_id == grantee_registration_id), None)
+            if existing is not None:
+                return None, existing
         if chosen in store.grants:
             raise AiAccessError("grant_exists")
         live = sum(1 for record in store.grants.values()
-                   if record.grant.target.export_id == target.export_id
+                   if record.grant.target == target
                    and record.grant.revoked_at is None)
         if live >= protocol.MAX_GRANTS_PER_EXPORT:
             raise AiAccessError(ErrorCode.CAPACITY_EXCEEDED)
         grant = _grant({**data, "target": target.model_dump(mode="json")})
         record = GrantRecord(grant=grant, mirror=MirrorState.PENDING,
-                             mirror_hash=_frame_hash(grant))
+                             mirror_hash=_frame_hash(grant), owner_member_id=owner_member_id,
+                             owner_producer=owner_producer)
+        if producer_thread and not owner_producer_thread_consent(store.exports[target.export_id], record, grant):
+            raise AiAccessError(ErrorCode.STALE_TARGET)
         return replace_model(store, grants={**store.grants, chosen: record}), record
 
     try:
@@ -269,7 +326,7 @@ _UPDATABLE = frozenset({
 
 def update_grant(
     grant_id: str, *, expected_revision: int, now_ms: int,
-    expected_target: Target | None = None, **changes: Any,
+    expected_target: Target | None = None, owner_renewal: bool = False, **changes: Any,
 ) -> GrantRecord:
     """CAS update of one grant: only ``grant.revision`` increments (§4, §6).
 
@@ -308,12 +365,35 @@ def update_grant(
             elif key in {"team_ids", "member_ids", "resource_ids"}:
                 value = _ids(value)
             data[key] = value
+        if ResourceScope.OWNER_PRODUCER_THREAD in (current.resource_scope, data["resource_scope"]):
+            # A different device/session/policy or lifetime requires a new local
+            # opt-in, never a conversion or renewal via the advanced route.
+            raise AiAccessError("invalid_grant")
         data.update(revision=current.revision + 1, issued_at=issued)
         grant = _grant(data)
+        if (current.resource_scope is ResourceScope.OWNER_TASK_THREADS
+                or grant.resource_scope is ResourceScope.OWNER_TASK_THREADS):
+            # A full advanced PUT may echo the fields unchanged, but it cannot turn
+            # either kind of grant into the other or expand an automatic grant.
+            if (current.resource_scope is not grant.resource_scope
+                    or set(current.operations) != set(grant.operations)
+                    or current.team_ids != grant.team_ids or current.member_ids != grant.member_ids
+                    or current.resource_ids != grant.resource_ids
+                    or current.execution_policy_digest != grant.execution_policy_digest
+                    or record.owner_member_id is None):
+                raise AiAccessError("invalid_grant")
+            if grant.expires_at > current.expires_at and (
+                not owner_renewal or set(changes) != {"expires_at"}
+                or not owner_task_thread_consent(store.exports[target.export_id], record, grant)
+            ):
+                raise AiAccessError("invalid_grant")
+            if owner_renewal and current.expires_at - current.issued_at != protocol.GRANT_DEFAULT_MS:
+                # A locally shortened expiry is deliberate: do not renew it away.
+                return None, record
         updated = GrantRecord(
             grant=grant, active=_next_active(record.active, grant),
             mirror=MirrorState.PENDING, mirror_hash=_frame_hash(grant),
-            acked_revision=record.acked_revision,
+            acked_revision=record.acked_revision, owner_member_id=record.owner_member_id,
         )
         return replace_model(store, grants={**store.grants, grant.grant_id: updated}), updated
 
@@ -333,7 +413,8 @@ def revoked_record(record: GrantRecord, *, now_ms: int) -> GrantRecord:
     grant = replace_model(record.grant, revision=record.grant.revision + 1,
                           revoked_at=revoked_at)
     return GrantRecord(grant=grant, active=None, mirror=MirrorState.PENDING,
-                       mirror_hash=_frame_hash(grant), acked_revision=record.acked_revision)
+                       mirror_hash=_frame_hash(grant), acked_revision=record.acked_revision,
+                       owner_member_id=record.owner_member_id, owner_producer=record.owner_producer)
 
 
 def revoke_grant(grant_id: str, *, now_ms: int) -> GrantRevoke:
@@ -389,7 +470,8 @@ def apply_grant_ack(ack: MirrorAck) -> AckOutcome:
             return None, AckOutcome.DUPLICATE
         updated = GrantRecord(
             grant=grant, active=None if revoked else grant, mirror=expected_state,
-            mirror_hash=record.mirror_hash, acked_revision=grant.revision,
+            mirror_hash=record.mirror_hash, acked_revision=grant.revision, owner_member_id=record.owner_member_id,
+            owner_producer=record.owner_producer,
         )
         return (replace_model(store, grants={**store.grants, ack.grant_id: updated}),
                 AckOutcome.APPLIED)
@@ -420,7 +502,7 @@ _UNSCOPED_OPS = frozenset({
 def effective_grant(
     grant_id: str, *, now_ms: int, target: Target, actor: RemoteActor, op: Operation | str,
     team_id: str | None = None, member_id: str | None = None,
-    resource_id: str | None = None, created_by_grantee: bool = False,
+    resource_id: str | None = None, resource_kind: ResourceKind | None = None, created_by_grantee: bool = False,
     topic: str | None = None, current_policy_digest: str | None = None,
 ) -> Grant:
     """The honoured grant for one request on this PC, or :class:`GrantDenied` (§4–§7).
@@ -430,7 +512,7 @@ def effective_grant(
     """
     return check_grant(
         load_registry(), grant_id, now_ms=now_ms, target=target, actor=actor, op=op,
-        team_id=team_id, member_id=member_id, resource_id=resource_id,
+        team_id=team_id, member_id=member_id, resource_id=resource_id, resource_kind=resource_kind,
         created_by_grantee=created_by_grantee, topic=topic,
         current_policy_digest=current_policy_digest,
     )
@@ -439,7 +521,7 @@ def effective_grant(
 def check_grant(
     store: RegistryStore, grant_id: str, *, now_ms: int, target: Target, actor: RemoteActor,
     op: Operation | str, team_id: str | None = None, member_id: str | None = None,
-    resource_id: str | None = None, created_by_grantee: bool = False,
+    resource_id: str | None = None, resource_kind: ResourceKind | None = None, created_by_grantee: bool = False,
     topic: str | None = None, current_policy_digest: str | None = None,
 ) -> Grant:
     """Pure effective check against an already loaded registry snapshot.
@@ -487,6 +569,26 @@ def check_grant(
         raise deny(ErrorCode.EXPIRED)
     if not active.effective(now_ms):
         raise deny()
+    if active.resource_scope is ResourceScope.OWNER_TASK_THREADS:
+        if operation not in protocol.OWNER_TASK_THREAD_OPERATIONS or not owner_task_thread_consent(
+            export, record, active,
+        ):
+            raise deny()
+        if resource_id is not None and resource_kind != ResourceKind.TASK:
+            raise deny(ErrorCode.NOT_AVAILABLE)
+        if member_id is not None and current_policy_digest != active.execution_policy_digest:
+            raise deny()
+    if active.resource_scope is ResourceScope.OWNER_PRODUCER_THREAD:
+        if operation not in protocol.OWNER_PRODUCER_THREAD_OPERATIONS or not owner_producer_thread_consent(
+            export, record, active,
+        ):
+            raise deny()
+        if resource_id is not None and (
+            resource_kind != ResourceKind.CHAT or resource_id not in active.resource_ids
+        ):
+            raise deny(ErrorCode.NOT_AVAILABLE)
+        if member_id is not None and current_policy_digest != active.execution_policy_digest:
+            raise deny()
 
     creating = operation in protocol.CREATING
     if operation not in _UNSCOPED_OPS:

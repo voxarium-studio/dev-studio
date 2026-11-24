@@ -12,6 +12,7 @@ from ..core.security import LOOPBACK_HOSTS, _origin
 from ..ai_access import protocol as p
 from ..ai_access.identity import AiAccessError
 from ..ai_access.transport import RegistrationExists
+from .deps import Ctx
 
 
 async def _available_service(request: Request) -> Any:
@@ -32,6 +33,7 @@ async def _service(request: Request) -> Any:
 
 
 router = APIRouter(prefix='/ai-access')
+host_router = APIRouter(prefix='/ai-access')
 
 
 def _id(value: str) -> str:
@@ -60,6 +62,7 @@ _SAFE_ERRORS = {str(code) for code in p.ErrorCode} | {
     'recover_explicitly', 'ai_access_conflict', 'invalid_response', 'redirect_refused', 'remote_error',
     'invalid_remote_url', 'network', 'tls', 'ai_access_store_unavailable', 'server_instance_mismatch',
     'not_mounted', 'incompatible_version', 'publication_disabled', 'catalog_unavailable',
+    'unsupported', 'admin_disabled', 'not_bound', 'no_agents',
 }
 
 
@@ -104,6 +107,63 @@ class _Revision(p.Strict):
 
 class _Switch(_Revision):
     enabled: bool
+
+
+class _HostSwitch(p.Strict):
+    enabled: bool
+
+
+class _ProducerShare(_Switch):
+    export_id: p.Uuid
+    registration_id: p.Uuid
+    session_id: p.LocalId
+    include_plan: bool = False
+
+
+@host_router.get('/host')
+async def host_status(ctx: Ctx, response: Response, service=Depends(_service)):
+    response.headers['Cache-Control'] = 'no-store'
+    return _local(service.host_status, ctx)
+
+
+@host_router.put('/host')
+async def set_host(ctx: Ctx, request: Request, response: Response, service=Depends(_service)):
+    response.headers['Cache-Control'] = 'no-store'
+    body = await _body(request, _HostSwitch)
+    return await _call(service.set_host, ctx, body.enabled)
+
+
+@host_router.get('/host/producer')
+async def producer_shares(ctx: Ctx, response: Response, service=Depends(_service)):
+    response.headers['Cache-Control'] = 'no-store'
+    return await _call(service.producer_shares, ctx)
+
+
+@host_router.put('/host/producer')
+async def set_producer_share(ctx: Ctx, request: Request, response: Response, service=Depends(_service)):
+    response.headers['Cache-Control'] = 'no-store'
+    body = await _body(request, _ProducerShare)
+    return await _call(service.set_producer_share, ctx, **body.model_dump())
+
+
+@host_router.post('/consumer')
+async def consumer(ctx: Ctx, response: Response, service=Depends(_service)):
+    response.headers['Cache-Control'] = 'no-store'
+    return await _call(service.consumer_status, ctx)
+
+
+@host_router.get('/consumer/targets')
+async def consumer_targets(ctx: Ctx, request: Request, response: Response,
+                           service=Depends(_available_service)):
+    response.headers['Cache-Control'] = 'no-store'
+    return await _call(service.consumer_targets, ctx, after=_after(request))
+
+
+@host_router.post('/consumer/request')
+async def consumer_request(ctx: Ctx, request: Request, response: Response, service=Depends(_service)):
+    response.headers['Cache-Control'] = 'no-store'
+    body = await _body(request, _Request)
+    return await _call(service.consumer_request, ctx, body.registration_id, body.request)
 
 
 class _Export(p.Strict):
@@ -188,8 +248,7 @@ async def directory(registration_id: str, service=Depends(_service)):
     return {'registrations': await _call(service.directory, _id(registration_id))}
 
 
-@router.get('/registrations/{registration_id}/targets')
-async def targets(registration_id: str, request: Request, service=Depends(_available_service)):
+def _after(request: Request) -> str | None:
     after = None
     raw = request.scope['query_string']
     if raw:
@@ -200,7 +259,12 @@ async def targets(registration_id: str, request: Request, service=Depends(_avail
             after = p.check_uuid(items[0][1])
         except p.ProtocolError:
             raise HTTPException(400, detail='invalid_request') from None
-    return await _call(service.targets, _id(registration_id), after=after)
+    return after
+
+
+@router.get('/registrations/{registration_id}/targets')
+async def targets(registration_id: str, request: Request, service=Depends(_available_service)):
+    return await _call(service.targets, _id(registration_id), after=_after(request))
 
 
 @router.get('/exports')

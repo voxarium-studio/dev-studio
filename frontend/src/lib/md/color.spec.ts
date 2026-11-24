@@ -61,6 +61,22 @@ describe('a span is recognised', () => {
     expect(span?.children.some((child) => child.type === 'link')).toBe(true)
   })
 
+  it.each([
+    ['a[ b]{.red}.\n', 'a b.', 'a[ b]{.red}.\n'],
+    ['a[x\t]{.red} b.\n', 'ax\t b.', 'a[x\t]{.red} b.\n'],
+    ['A [nested [emphasis]{.blue} span]{.gray}.\n', 'A nested emphasis span.',
+      'A [nested [emphasis]{.blue} span]{.gray}.\n'],
+    ['A [nested ]{.gray}[emphasis]{.blue}[ span]{.gray}.\n', 'A nested emphasis span.',
+      'A [nested ]{.gray}[emphasis]{.blue}[ span]{.gray}.\n'],
+  ])('preserves authored text and exact boundary bytes in %j', (source, visible, expected) => {
+    const { root } = parseDocument(source)
+    const pm = mdastToProseMirror(root)
+    const text = (node: PmNode): string => node.text ?? node.content?.map(text).join('') ?? ''
+    expect(text(pm)).toBe(visible)
+    expect(roundTrip(source)).toBe(expected)
+    expect(roundTrip(expected)).toBe(expected)
+  })
+
   it('nests', () => {
     const outer = firstSpan('[outer [inner]{.red} tail]{.gray}\n')
     expect(outer).toMatchObject({ color: 'gray' })
