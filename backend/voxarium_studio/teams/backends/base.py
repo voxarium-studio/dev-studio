@@ -394,6 +394,9 @@ class AgentRunRequest:
     runtime_key: RuntimeSessionKey | None = None
     """Explicit project/owner/generation identity supplied by Studio run callers (§5.3.2)."""
 
+    context_window_limit: int | None = None
+    """Optional shared Team Settings context cap for this run, in tokens (§10.3, §10.6)."""
+
     @property
     def runtime_session_key(self) -> RuntimeSessionKey | str:
         """Raw IDs remain supported only for direct/legacy adapter callers."""

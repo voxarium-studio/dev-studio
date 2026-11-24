@@ -1896,11 +1896,16 @@ class TeamOrchestrator:
         """
         task_id = request.session_key
         teams = self.config.teams
+        if (not force and request.context_window_limit is not None
+                and getattr(backend, "handles_context_window_limit", False)):
+            # This backend compacts the live conversation, including tool rounds.
+            return False
         messages = await self._messages_of(task_id)
         if not compaction.has_dialogue(messages):
             return False
         if not force and not compaction.needs_compression(
-                messages, teams.context_compression_percent, teams.context_compression_tokens):
+                messages, teams.context_compression_percent, teams.context_compression_tokens,
+                window_limit=request.context_window_limit):
             return False
         # §10.4: the task card says "Compressing context…" for the whole summary call,
         # whether a run triggered it or the Compress button did.
@@ -2900,6 +2905,7 @@ class TeamOrchestrator:
                 continue_prompt=self.config.teams.prompts.text("stall_continue"),
                 max_message_bytes=self.config.teams.max_message_bytes,
                 delegated_work_idle_timeout=self.config.teams.delegated_work_idle_timeout,
+                context_window_limit=self.config.teams.context_window_limit,
                 inbox=inbox,
             )
             # §10.4: the Status column lists the servers the Studio handed this run. Recorded
@@ -3156,6 +3162,11 @@ class TeamOrchestrator:
         if outcome.errored:
             return outcome.limit
 
+        if before_launch is not None and request.context_window_limit is not None:
+            # Remote admission fences the original launch. Compress only after an
+            # authorized session has actually run, never during remote preparation.
+            await self._auto_compress(backend, request)
+
         # Work finished — hand it to the manager's review queue (§10.4 step 3).
         # `None` when this run said nothing at all, which leaves the previous run's
         # summary in place rather than blanking it on a resume that only used tools — and
@@ -3195,19 +3206,40 @@ class TeamOrchestrator:
             results = await self.subagents.collect_pending(task_id)
             if not results:
                 return outcome
+            if before_launch is None and request.context_window_limit is not None:
+                await self._auto_compress(backend, request)
             saved = await self._reload(task_id)
             prompt = results_prompt(results)
             # A backend without resumption still gets the original task and workspace
             # instructions, plus worker results. Each additional round spends a launch
             # from the bounded per-run worker budget, so this loop is finite.
-            if not saved.agent_session_id:
-                prompt = request.prompt + "\n\n" + prompt
             await self.record_message(
                 task_id, member_id, role="system", kind="continued",
                 text="Subagents finished; returning their results to the parent agent.",
             )
-            request = replace(request, prompt=prompt, images=[], recovery_prompt="",
-                              resume_session_id=saved.agent_session_id)
+            following = replace(request, prompt=prompt, images=[], recovery_prompt="",
+                                resume_session_id=saved.agent_session_id)
+            if not saved.agent_session_id:
+                handoff = (await self._with_compressed_context(following)
+                           if request.context_window_limit is not None else following)
+                if handoff is following:
+                    handoff = replace(following, prompt=request.prompt + "\n\n" + prompt)
+                following = handoff
+            request = following
+
+    async def _with_compressed_context(self, request: AgentRunRequest) -> AgentRunRequest:
+        messages = await self._messages_of(request.session_key)
+        summary = next((m for m in messages if m.kind in compaction.SUMMARY_KINDS), None)
+        if summary is None:
+            return request
+        pending = [m.text for m in messages if m.kind in {"note", "review"}]
+        return replace(
+            request, resume_session_id=None, recovery_prompt="",
+            prompt=("Continue the existing task from this compressed history. Do not "
+                    "repeat completed work.\n\n" + summary.text +
+                    "\n\nNew notes and reviews:\n" + "\n\n".join(pending) +
+                    "\n\nCurrent request:\n" + request.prompt),
+        )
 
     async def _drain(
         self, backend: Any, request: AgentRunRequest, task_id: str, member_id: str,
@@ -3220,17 +3252,7 @@ class TeamOrchestrator:
             await self._auto_compress(backend, request)
         task = await self.find_task(task_id)
         if task is not None and task.agent_session_id is None:
-            messages = await self._messages_of(task_id)
-            summary = next((m for m in messages if m.kind in compaction.SUMMARY_KINDS), None)
-            if summary is not None:
-                pending = [m.text for m in messages if m.kind in {"note", "review"}]
-                request = replace(
-                    request, resume_session_id=None, recovery_prompt="",
-                    prompt=("Continue the existing task from this compressed history. Do not "
-                            "repeat completed work.\n\n" + summary.text +
-                            "\n\nNew notes and reviews:\n" + "\n\n".join(pending) +
-                            "\n\nCurrent request:\n" + request.prompt),
-                )
+            request = await self._with_compressed_context(request)
         if task and task.worktree_path and Path(task.worktree_path).exists():
             return await self._drain_parent_events(backend, request, task_id, member_id, before_launch=before_launch)
 

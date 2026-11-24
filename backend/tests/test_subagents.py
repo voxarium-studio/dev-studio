@@ -362,6 +362,54 @@ async def test_a_launch_the_limit_refuses_is_not_sent_to_the_solver(runner, solv
     assert len(await children(ctx, task.id)) == 1
 
 
+async def test_shared_context_limit_compacts_worker_without_affecting_parent_session(runner):
+    ctx, install, start = runner
+    ctx.config.teams.context_window_limit = 2048
+    requests = []
+    observed = []
+
+    async def worker(request):
+        requests.append(request)
+        if request.session_key.endswith(":summary"):
+            yield result("Keep the validated parser changes.", tokens=13, cost=0.01)
+        elif len(requests) == 1:
+            yield AgentEvent(kind="text", text="Parser edits were validated.",
+                             data={"usage": {"input_tokens": 2048}})
+            yield result("Child findings", tokens=2048, session="old-child")
+        else:
+            yield result("Follow-up findings", session="new-child")
+
+    install("test_limited_worker", worker)
+
+    async def parent(request):
+        row = await ctx.teams.subagents.create(
+            request.task.id, MEMBER, description="Inspect", prompt="Review parser",
+            backend="test_limited_worker", model="worker-model",
+        )
+        await ctx.teams.subagents.wait(request.task.id, MEMBER, row["id"], timeout=5)
+        observed.append(await ctx.teams.subagents.get(request.task.id, MEMBER, row["id"]))
+        await ctx.teams.subagents.send(request.task.id, MEMBER, row["id"], "Check a second case")
+        await ctx.teams.subagents.wait(request.task.id, MEMBER, row["id"], timeout=5)
+        await ctx.teams.subagents.get(request.task.id, MEMBER, row["id"])
+        yield result("Integrated")
+
+    task, job = await start(parent)
+    await asyncio.wait_for(job, 12)
+    assert len(requests) == 3
+    assert requests[0].context_window_limit == requests[2].context_window_limit == 2048
+    assert requests[1].context_window_limit is None and requests[1].text_only
+    assert "Parser edits were validated." in requests[1].prompt
+    assert requests[2].resume_session_id is None
+    assert "Keep the validated parser changes." in requests[2].prompt
+    assert "Check a second case" in requests[2].prompt
+    assert observed[0]["session_id"] is None and observed[0]["summary"] == "Child findings"
+    assert observed[0]["total_tokens"] == 2061
+    assert [m["kind"] for m in observed[0]["messages"]] == ["user", "text", "result", "compressed summary"]
+    saved = await load(ctx, task.id)
+    assert saved.agent_session_id == "parent-session"
+    assert saved.total_tokens == 2061
+
+
 async def test_cancel_during_evaluation_leaves_no_worker_and_releases_the_run(runner, monkeypatch):
     ctx, _, start = runner
     evaluating = asyncio.Event()

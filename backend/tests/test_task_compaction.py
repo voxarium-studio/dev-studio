@@ -277,6 +277,24 @@ async def test_automatic_compression_at_seventy_percent_marks_the_task(setup, wa
     assert kinds.count("compressed summary") == 1
 
 
+@pytest.mark.parametrize("provider_window,threshold", [(0, 100_000), (20_000, 14_000)])
+def test_disabling_limit_does_not_reuse_an_overridden_window_from_telemetry(provider_window, threshold):
+    from voxarium_studio.teams.transcript import compact_state
+    from voxarium_studio.teams.usage import RunUsage
+
+    usage = RunUsage()
+    usage.observe(AgentEvent(kind="system", text="usage_update", data={
+        "subtype": "usage_update", "context_tokens": 2000,
+        "context_window": 2048, "provider_context_window": provider_window,
+    }))
+    snapshot = usage.snapshot(0)
+    message = AgentMessage(task_id="task", member_id=DEV, role="system", kind=snapshot.kind,
+                           text=snapshot.text, data=snapshot.data)
+    assert compact_state(message, "task")
+    assert message.data["context_window"] == 2048  # Displayed effective limit.
+    assert compaction.compression_threshold([message], 70, 100_000) == threshold
+
+
 async def test_below_seventy_percent_nothing_is_compressed(setup, wait_for):
     ctx, task, backend = setup
     ctx.config.teams.context_compression_tokens = 0
@@ -285,6 +303,35 @@ async def test_below_seventy_percent_nothing_is_compressed(setup, wait_for):
     await ctx.teams.start_task(task.id)
     await wait_for(task.id)
     assert not [r for r in backend.requests if r.session_key.endswith(":summary")]
+
+
+@pytest.mark.parametrize("usage,compressed", [(2047, False), (2048, True)])
+async def test_team_context_window_limit_is_inclusive_and_ignores_legacy_thresholds(
+    setup, wait_for, usage, compressed
+):
+    ctx, task, backend = setup
+    ctx.config.teams.context_window_limit = 2048
+    ctx.config.teams.context_compression_percent = 0  # Does not disable the override.
+    ctx.config.teams.context_compression_tokens = 1
+    backend.window, backend.usage = 200_000, usage
+    async with ctx.db.session() as session:
+        member = await session.get(TeamMember, DEV)
+        member.run_settings_override = True
+        session.add(member)
+
+    await ctx.teams.update_task(task.id, {"status": TaskStatus.PENDING})
+    await ctx.teams.start_task(task.id)
+    await wait_for(task.id)
+
+    assert backend.requests[0].context_window_limit == 2048
+    assert backend.requests[0].resume_session_id == "old-session"
+    assert (len(backend.requests) == 2) is compressed
+    if compressed:
+        assert backend.requests[1].context_window_limit is None
+        assert backend.requests[1].session_key.endswith(":summary")
+        assert (await ctx.teams._reload(task.id)).agent_session_id is None
+    else:
+        assert (await ctx.teams._reload(task.id)).agent_session_id == "new-session"
 
 
 def test_only_dialogue_text_is_sent_to_compression():

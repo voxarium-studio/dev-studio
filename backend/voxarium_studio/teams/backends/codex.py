@@ -97,6 +97,7 @@ _WRITER_RETRY_DELAYS = (1.0, 3.0, 6.0)
 # token_count after each model response, including the current context window (§10.6).
 _USAGE_POLL_SECONDS = 0.25
 _ROLLOUT_LINE_BYTES = 1024 * 1024
+_SHUTDOWN_GRACE_SECONDS = 5.0
 
 #: Which sandbox each of the Claude SDK's permission modes becomes. ``plan`` reads only;
 #: ``bypassPermissions`` is the one that drops the sandbox, which the flag spells out.
@@ -400,8 +401,16 @@ class CodexBackend(AgentBackend):
             usage_active = False
             frames = _frames(process.stdout, request.max_message_bytes)
             frame_task = asyncio.create_task(anext(frames, None))
+            loop = asyncio.get_running_loop()
+            shutdown_deadline: float | None = None
             while frame_task is not None:
-                await asyncio.wait({frame_task}, timeout=_USAGE_POLL_SECONDS)
+                poll_timeout = _USAGE_POLL_SECONDS
+                if shutdown_deadline is not None:
+                    remaining = shutdown_deadline - loop.time()
+                    if remaining <= 0:
+                        break
+                    poll_timeout = min(poll_timeout, remaining)
+                await asyncio.wait({frame_task}, timeout=poll_timeout)
                 if session_id and usage_active:
                     snapshot = await asyncio.to_thread(usage.poll, session_id)
                     state.set_usage_baseline(usage.accounting_baseline)
@@ -430,7 +439,12 @@ class CodexBackend(AgentBackend):
                         session_id=session_id,
                     )
                     continue
-                if frame.get("type") in {
+                frame_type = frame.get("type")
+                if frame_type in {"turn.completed", "turn.failed"} and shutdown_deadline is None:
+                    # §10.6: give exec time to flush the rollout and close its pipes
+                    # after the terminal frame. Neither can hold the run indefinitely.
+                    shutdown_deadline = loop.time() + _SHUTDOWN_GRACE_SECONDS
+                if frame_type in {
                     "turn.started", "turn.completed", "item.started", "item.updated", "item.completed"
                 }:
                     # A failed resume may still have an external writer appending to
@@ -446,7 +460,23 @@ class CodexBackend(AgentBackend):
                     update.session_id = session_id
                     yield update
 
-            exit_code = await process.wait()
+            shutdown_timed_out = frame_task is not None
+            if not shutdown_timed_out:
+                try:
+                    async with asyncio.timeout_at(shutdown_deadline):
+                        await process.wait()
+                        await asyncio.shield(stderr_task)
+                except TimeoutError:
+                    shutdown_timed_out = True
+            exit_code = process.returncode
+            if shutdown_timed_out:
+                await _close_process(process)
+                yield AgentEvent(
+                    kind="system",
+                    text="Codex reported the end of the turn, but cleanup exceeded the shutdown grace period.",
+                    data={"subtype": "shutdown_timeout"},
+                    session_id=session_id,
+                )
             if session_id and usage_active:
                 # The final accounting can be flushed after the last stdout frame.
                 snapshot = await asyncio.to_thread(usage.poll, session_id, force=True)
@@ -457,16 +487,15 @@ class CodexBackend(AgentBackend):
                 if update is not None:
                     update.session_id = session_id
                     yield update
-            if stderr_task is not None:
-                await stderr_task
             if state.reconnecting and not state.failed:
                 # A retry notice is not a failure while the CLI is alive (§10.6),
                 # but an interrupted stream without turn.completed is not success.
                 state.failed = True
                 state.error_text = f"Codex ended before reconnecting completed: {state.reconnecting}"
                 yield AgentEvent(kind="error", text=state.error_text, session_id=session_id)
-            failed = exit_code != 0 or state.failed
-            if exit_code != 0 and not state.failed:
+            exited_with_error = exit_code is not None and exit_code != 0
+            failed = exited_with_error or state.failed
+            if exited_with_error and not state.failed:
                 # Codex said nothing structured about why: its stderr is the only account.
                 tail = "".join(stderr_tail).strip()
                 yield AgentEvent(
@@ -501,12 +530,22 @@ class CodexBackend(AgentBackend):
                 await asyncio.gather(frame_task, return_exceptions=True)
             if stderr_task is not None and not stderr_task.done():
                 stderr_task.cancel()
-            if process is not None and process.returncode is None:
-                # Cancellation, or a failure before the stream ended: the subprocess must
-                # not outlive the run that owns it.
-                await kill_process_tree(process)
+            if process is not None:
+                await _close_process(process)
             if stderr_task is not None:
                 await asyncio.gather(stderr_task, return_exceptions=True)
+
+
+async def _close_process(process: asyncio.subprocess.Process) -> None:
+    # §10.6: A descendant can keep a read pipe open after exec exits. Process has
+    # no public pipe-close method. Close only the readers before waiting for the
+    # tree so the parent is still available to taskkill on Windows.
+    for fd in (1, 2):
+        pipe = process._transport.get_pipe_transport(fd)
+        if pipe is not None:
+            pipe.close()
+    if process.returncode is None:
+        await kill_process_tree(process)
 
 
 # ------------------------------------------------------------------ the command
@@ -1140,7 +1179,7 @@ class _RunState:
             )
         ]
 
-    def result_data(self, *, exit_code: int, is_error: bool) -> dict[str, Any]:
+    def result_data(self, *, exit_code: int | None, is_error: bool) -> dict[str, Any]:
         """The run's accounting in the shape the orchestrator stores (``_store_result_stats``).
 
         Codex reports tokens, not a bill. Keep the API-equivalent estimate explicitly

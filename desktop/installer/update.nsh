@@ -7,6 +7,9 @@
   Var studioInstallDir
   Var studioInstalledVersion
   Var studioExistingInstall
+  Var studioUpgradeTempActive
+  Var studioSavedTemp
+  Var studioSavedTmp
 !endif
 
 !macro customHeader
@@ -15,6 +18,7 @@
 !macroend
 
 !macro customInstall
+  Call StudioRestoreUpgradeTemp
   # Keep the actual build label for Windows and the next upgrade page (§2.7).
   # Electron's VERSION remains numeric for packaging and the updater.
   WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "DisplayVersion" "$(studio_buildVersion)"
@@ -23,6 +27,11 @@
 
 !macro customInit
   Call StudioDetectInstallation
+  Call StudioShortenUpgradeTemp
+  ${If} ${UAC_IsInnerInstance}
+  ${AndIf} ${Silent}
+    Call StudioCheckAppRunning
+  ${EndIf}
 !macroend
 
 !macro customWelcomePage
@@ -30,6 +39,10 @@
   # even to an existing installation's path, which can silently move an upgrade.
   !undef allowToChangeInstallationDirectory
   Page custom StudioUpdatePage
+
+  Function StudioCheckAppRunning
+    !insertmacro StudioCheckInstallationProcesses
+  FunctionEnd
 
   Function StudioDetectInstallation
     StrCpy $studioExistingInstall "0"
@@ -43,6 +56,57 @@
         StrCpy $studioInstalledVersion "$(studio_unknownVersion)"
       ${EndIf}
     ${EndIf}
+  FunctionEnd
+
+  Function StudioShortenUpgradeTemp
+    ${If} $studioExistingInstall != "1"
+    ${OrIf} $studioUpgradeTempActive == "1"
+    ${OrIfNot} ${FileExists} "$PROFILE\*.*"
+      Return
+    ${EndIf}
+
+    Push $0
+    Push $1
+    ${GetRoot} "$TEMP" $0
+    ${GetRoot} "$PROFILE" $1
+    ${If} $0 != ""
+    ${AndIf} $0 == $1
+      StrLen $0 $TEMP
+      StrLen $1 $PROFILE
+      # The legacy uninstaller stages every file under $PLUGINSDIR\old-install.
+      # Give it room for deeply nested plugin environments within its Win32 path limit.
+      ${If} $1 < $0
+        StrCpy $studioUpgradeTempActive "1"
+        ReadEnvStr $studioSavedTemp "TEMP"
+        ReadEnvStr $studioSavedTmp "TMP"
+        System::Call 'kernel32::SetEnvironmentVariableW(w "TEMP", w "$PROFILE") i.r0'
+        System::Call 'kernel32::SetEnvironmentVariableW(w "TMP", w "$PROFILE") i.r1'
+        ${If} $0 == 0
+        ${OrIf} $1 == 0
+          Call StudioRestoreUpgradeTemp
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+    Pop $1
+    Pop $0
+    ClearErrors
+  FunctionEnd
+
+  Function StudioRestoreUpgradeTemp
+    ${If} $studioUpgradeTempActive != "1"
+      Return
+    ${EndIf}
+    ${If} $studioSavedTemp == ""
+      System::Call 'kernel32::SetEnvironmentVariableW(w "TEMP", p 0)'
+    ${Else}
+      System::Call 'kernel32::SetEnvironmentVariableW(w "TEMP", w "$studioSavedTemp")'
+    ${EndIf}
+    ${If} $studioSavedTmp == ""
+      System::Call 'kernel32::SetEnvironmentVariableW(w "TMP", p 0)'
+    ${Else}
+      System::Call 'kernel32::SetEnvironmentVariableW(w "TMP", w "$studioSavedTmp")'
+    ${EndIf}
+    StrCpy $studioUpgradeTempActive "0"
   FunctionEnd
 
   Function StudioUpdatePage
@@ -89,6 +153,7 @@
 
   Function StudioDirectoryPre
     Call StudioDetectInstallation
+    Call StudioShortenUpgradeTemp
     ${If} $studioExistingInstall == "1"
     ${OrIf} ${isUpdated}
       Abort
@@ -105,43 +170,72 @@
         StrCpy $INSTDIR "$INSTDIR\${APP_FILENAME}"
       ${EndIf}
     ${EndIf}
+    # electron-builder skips CHECK_APP_RUNNING in the elevated inner installer.
+    ${If} ${UAC_IsInnerInstance}
+      Call StudioCheckAppRunning
+    ${EndIf}
   FunctionEnd
 !macroend
 
-!macro customCheckAppRunning
-  # Explicitly offer termination of this installation's processes (dev spec §2.7).
-  # Silent installs still fail safely; updater shutdown gets its usual grace period.
+!macro StudioRunProcessCheck OPTIONS
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\studio-check-installation.ps1" -Directory "$INSTDIR" -InstallerProcessId $2 ${OPTIONS}'
+  Pop $0
+  Pop $1
+!macroend
+
+!macro StudioCheckInstallationProcesses
+  # Give the installed app time to close, then stop any remaining processes (§2.7).
   InitPluginsDir
   File /oname=$PLUGINSDIR\studio-check-installation.ps1 "${PROJECT_DIR}\scripts\check-installation.ps1"
   System::Call 'kernel32::GetCurrentProcessId() i.r2'
+  StrCpy $3 "0"
+  !ifndef BUILD_UNINSTALLER
+    # A custom folder selected on a fresh install can contain unrelated apps.
+    ${If} $studioExistingInstall == "1"
+    ${AndIf} $INSTDIR == $studioInstallDir
+      StrCpy $3 "1"
+    ${EndIf}
+  !endif
   ${Do}
     StrCpy $1 "0"
+    ${If} $3 == "1"
+      StrCpy $1 "5"
+    ${EndIf}
     ${If} ${isUpdated}
       StrCpy $1 "15"
     ${EndIf}
-    nsExec::ExecToStack '"$PowerShellPath" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\studio-check-installation.ps1" -Directory "$INSTDIR" -WaitSeconds $1 -InstallerProcessId $2'
-    Pop $0
-    Pop $1
-    ${If} $0 == 0
-      ${Break}
+    ${If} $3 == "1"
+      !insertmacro StudioRunProcessCheck "-WaitSeconds $1 -Close"
+    ${Else}
+      !insertmacro StudioRunProcessCheck "-WaitSeconds $1"
     ${EndIf}
     ${If} $0 == 1
-      MessageBox MB_YESNOCANCEL|MB_ICONEXCLAMATION|MB_DEFBUTTON3 "$(studio_appBusy)" /SD IDCANCEL IDYES studioTerminate IDNO studioRetry
+      ${If} $3 != "1"
+        MessageBox MB_YESNOCANCEL|MB_ICONEXCLAMATION|MB_DEFBUTTON3 "$(studio_appBusy)" /SD IDCANCEL IDYES studioTerminate IDNO studioRetry
+        SetErrorLevel 2
+        Quit
+        studioTerminate:
+      ${EndIf}
+      DetailPrint "$(appClosing)"
+      !insertmacro StudioRunProcessCheck "-WaitSeconds 10 -Terminate"
+    ${EndIf}
+    ${If} $0 == 0
+      ${Break}
+    ${ElseIf} $0 == 1
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(studio_closeFailed)" /SD IDCANCEL IDRETRY studioRetry
     ${Else}
       MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(studio_checkFailed)" /SD IDCANCEL IDRETRY studioRetry
     ${EndIf}
     SetErrorLevel 2
     Quit
-    studioTerminate:
-      nsExec::ExecToStack '"$PowerShellPath" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\studio-check-installation.ps1" -Directory "$INSTDIR" -WaitSeconds 10 -InstallerProcessId $2 -Terminate'
-      Pop $0
-      Pop $1
-      ${If} $0 == 0
-        ${Break}
-      ${EndIf}
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(studio_closeFailed)" /SD IDCANCEL IDRETRY studioRetry
-      SetErrorLevel 2
-      Quit
     studioRetry:
   ${Loop}
+!macroend
+
+!macro customCheckAppRunning
+  !ifdef BUILD_UNINSTALLER
+    !insertmacro StudioCheckInstallationProcesses
+  !else
+    Call StudioCheckAppRunning
+  !endif
 !macroend

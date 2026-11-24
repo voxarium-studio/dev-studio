@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import AsyncExitStack
 import json
+import logging
 import math
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
@@ -18,18 +19,20 @@ from sqlmodel import select
 
 from ..models.base import utcnow
 from ..models.subagents import SubagentMessage, TaskSubagent
-from ..models.teams import TaskStatus, TeamMember, TeamTask
+from ..models.teams import AgentMessage, TaskStatus, TeamMember, TeamTask
+from . import compaction
 from .backends.base import AgentRunRequest, RuntimeSessionKey, get_backend, runtime_session_owner
 from .effort_solver import EFFORT_SOLVER_ID, resolve_model
 from .effort_solver_runner import EffortSolution, solve_effort
 from .tools import SERVER_NAME, build_toolset
-from .usage import RunUsage
+from .usage import RunUsage, token_count, usage_components, usage_directions
 
 if TYPE_CHECKING:
     from .orchestrator import TeamOrchestrator
     from .slots import AgentSlotLease
 
 ACTIVE = {"queued", "running"}
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -309,6 +312,68 @@ class SubagentManager:
         await session.exec(delete(SubagentMessage).where(SubagentMessage.subagent_id.in_(ids)))
         await session.exec(delete(TaskSubagent).where(TaskSubagent.task_id == task_id))
 
+    async def _context_handoff(self, row: TaskSubagent) -> str:
+        async with self.owner.db.session() as session:
+            return (await session.exec(select(SubagentMessage.text).where(
+                SubagentMessage.subagent_id == row.id, SubagentMessage.kind == compaction.SUMMARY_KIND,
+            ).order_by(SubagentMessage.created_at.desc(), SubagentMessage.id.desc()).limit(1))).first() or ""
+
+    async def _compact_context(self, backend, request: AgentRunRequest, row: TaskSubagent) -> None:
+        limit = request.context_window_limit
+        if limit is None or getattr(backend, "handles_context_window_limit", False):
+            return
+        async with self.owner.db.session() as session:
+            messages = (await session.exec(select(SubagentMessage).where(
+                SubagentMessage.subagent_id == row.id,
+            ).order_by(SubagentMessage.created_at.desc(), SubagentMessage.id.desc()))).all()
+        # The public worker transcript stays intact. Only the new dialogue and the
+        # latest handoff are sent to the compression model (§10.4).
+        dialogue = []
+        for m in messages:
+            role = "user" if m.kind == "user" else "assistant" if m.kind in {"text", "thinking", "tool_use"} else "system"
+            dialogue.append(AgentMessage(
+                task_id=row.task_id, member_id=row.member_id, role=role,
+                kind="note" if m.kind == "user" else m.kind, text=m.text, data=m.data,
+            ))
+            if m.kind in compaction.SUMMARY_KINDS:
+                break
+        dialogue.reverse()
+        if not compaction.needs_compression(dialogue, 0, 0, window_limit=limit):
+            return
+
+        async def account(data: dict) -> None:
+            uncached, cached = usage_components(data)
+            sent, received = usage_directions(data)
+            raw_cost = data.get("total_cost_usd", 0)
+            cost = (float(raw_cost) if isinstance(raw_cost, (int, float))
+                    and not isinstance(raw_cost, bool) and math.isfinite(raw_cost) and raw_cost >= 0 else 0.0)
+            stats = {
+                "total_tokens": max(token_count(data.get("total_tokens")) or 0, uncached + cached),
+                "total_uncached_tokens": uncached, "total_cached_tokens": cached,
+                "total_input_tokens": sent, "total_output_tokens": received, "total_cost_usd": cost,
+                "num_turns": token_count(data.get("num_turns")) or 0,
+            }
+            async with self.owner.db.session() as session:
+                for key, delta in stats.items():
+                    setattr(row, key, getattr(row, key) + delta)
+                session.add(row)
+                await session.exec(update(TeamTask).where(TeamTask.id == row.task_id).values(
+                    **{key: getattr(TeamTask, key) + delta for key, delta in stats.items()},
+                ))
+            await self.owner._publish_task_changed(row.task_id)
+
+        try:
+            summary, _ = await compaction.summarize(
+                backend, request, dialogue, self.owner.config.teams.prompts.text("task_compact"), account,
+            )
+        except Exception:
+            log.exception("Context compression failed for subagent %s", row.id)
+            return
+        async with self.owner.db.session() as session:
+            session.add(SubagentMessage(subagent_id=row.id, kind=compaction.SUMMARY_KIND, text=summary))
+            row.session_id = None
+            session.add(row)
+
     async def _execute(self, run: ParentRun, row: TaskSubagent, prompt: str) -> None:
         try:
             async with self.owner.jobs.slot("agent"):
@@ -342,6 +407,7 @@ class SubagentManager:
                     proactive_subagents=False,
                     recovery_prompt=(f"Delegated assignment: {row.description}\nPrevious result: {row.summary}\n\n{prompt}"),
                     model=row.model, effort=row.effort, mcp_servers=servers, extra_allowed_tools=allowed,
+                    context_window_limit=self.owner.config.teams.context_window_limit,
                 )
                 # §10.10: a worker is a fresh use of its parent member, including when
                 # its backend differs. Inherited system instructions contain only the
@@ -354,6 +420,9 @@ class SubagentManager:
                     *request.extra_allowed_tools, *required.skills.allowed_tools(),
                 ]))
                 if not row.session_id:
+                    if handoff := await self._context_handoff(row):
+                        request.prompt = (f"Continue the delegated assignment from this compressed history:\n\n"
+                                          f"{handoff}\n\nCurrent request:\n{request.prompt}")
                     request.prompt = required.prepend(request.prompt)
                 request.recovery_prompt = required.prepend(request.recovery_prompt)
                 row.status, row.summary = "running", ""
@@ -369,8 +438,9 @@ class SubagentManager:
                 credited_cost = 0.0
                 last_text, result_text = "", ""
                 failed = False
+                backend = get_backend(row.backend)
                 async with AsyncExitStack() as cleanup:
-                    stream = get_backend(row.backend).run(request)
+                    stream = backend.run(request)
                     # Bundled backends are async generators; plugins may implement
                     # only AsyncIterator. Close explicitly wherever it is supported.
                     close = getattr(stream, "aclose", None)
@@ -436,6 +506,8 @@ class SubagentManager:
                         await self._emit(row, "task_progress", last_tool=last_tool)
                         if delta or uncached_delta or cached_delta or input_delta or output_delta or cost_delta or turns:
                             await self.owner._publish_task_changed(row.task_id)
+                if not failed:
+                    await self._compact_context(backend, request, row)
                 row.status = "failed" if failed else "completed"
                 row.summary = result_text or last_text
                 row.finished_at = utcnow()

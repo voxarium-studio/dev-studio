@@ -11,6 +11,7 @@ import yaml
 from voxarium_studio.models.teams import AgentChat, Team, TeamMember, TeamTask
 from voxarium_studio.teams.backends.base import AgentEvent, register_backend
 from voxarium_studio.teams.chat import ChatBusy, ChatService, UserContext
+from voxarium_studio.teams.compaction import SUMMARY_KIND
 from voxarium_studio.teams.orchestrator import RoutingError
 from voxarium_studio.teams.tools import build_toolset
 
@@ -21,9 +22,11 @@ DEV = f"{TEAM}__dev"
 
 class ProducerBackend:
     named_agents = False
+    handles_context_window_limit = False
     requests = []
     fail = False
     overflow = False
+    context_tokens = None
 
     def is_available(self):
         return True, "test backend"
@@ -35,9 +38,15 @@ class ProducerBackend:
             type(self).overflow = False
             yield AgentEvent(kind="error", text="context window exceeded" if not self.fail else "offline")
             return
-        yield AgentEvent(kind="text", text="Summary: build a small game; preserve approved tasks."
-                         if summary else "What would you like to do next?", session_id="producer-session")
-        yield AgentEvent(kind="result", text="Done", data={"num_turns": 1}, is_final=True)
+        summary_text = "Summary: build a small game; preserve approved tasks."
+        yield AgentEvent(kind="text", text=summary_text if summary else "What would you like to do next?",
+                         session_id="producer-session")
+        if not summary and self.context_tokens is not None:
+            yield AgentEvent(kind="system", text="usage_update", data={
+                "subtype": "usage_update", "context_tokens": self.context_tokens,
+            })
+        yield AgentEvent(kind="result", text=summary_text if summary else "Done",
+                         data={"num_turns": 1}, is_final=True)
 
 
 register_backend("producer_test", ProducerBackend)
@@ -55,6 +64,7 @@ async def producer(ctx):
     ProducerBackend.requests = []
     ProducerBackend.fail = False
     ProducerBackend.overflow = False
+    ProducerBackend.context_tokens = None
     async with ctx.db.session() as session:
         for key in (PRODUCER, DEV):
             member = await session.get(TeamMember, key)
@@ -830,6 +840,44 @@ async def test_compaction_keeps_messages_recorded_while_summarizing(producer):
     assert [(m.kind, m.text) for m in transcript] == [
         ("producer_compacted", "Captured conversation summary"), ("text", "New requirements"),
     ]
+
+
+@pytest.mark.parametrize(("reported", "in_run"), [(1023, False), (1024, False), (1024, True)])
+async def test_producer_context_override_preserves_the_transcript_and_state(
+    producer, monkeypatch, reported, in_run,
+):
+    producer.config.teams.context_window_limit = 1024
+    monkeypatch.setattr(ProducerBackend, "handles_context_window_limit", in_run)
+    # The explicit token limit replaces, rather than combines with, the old character trigger.
+    monkeypatch.setattr("voxarium_studio.teams.producer.COMPACT_CHARS", 1)
+    chat = await opened(producer)
+    previous = await producer.chats.messages(chat.id)
+    ProducerBackend.context_tokens = reported
+    current = await producer.chats.send(chat.id, "Retain this instruction in the UI", UserContext())
+    await finished(producer, chat.id)
+    compacted = reported >= 1024 and not in_run
+    assert len(ProducerBackend.requests) == 2 + compacted
+    assert ProducerBackend.requests[1].context_window_limit == 1024
+    saved = await producer.chats.get_chat(chat.id)
+    assert saved.producer_state == "awaiting_user"
+    assert (saved.agent_session_id is None) is compacted
+    transcript = await producer.chats.messages(chat.id)
+    assert {*(m.id for m in previous), current.id}.issubset(m.id for m in transcript)
+    assert sum(m.kind == SUMMARY_KIND for m in transcript) == compacted
+    assert not any(m.kind == "producer_compacted" for m in transcript)
+    if compacted:
+        summary = ProducerBackend.requests[-1]
+        assert "Summarize this Producer conversation" in summary.prompt
+        assert current.text in summary.prompt
+        assert summary.context_window_limit is None
+    ProducerBackend.context_tokens = 32
+    await producer.chats.send(chat.id, "Continue the plan", UserContext())
+    await finished(producer, chat.id)
+    continued = ProducerBackend.requests[-1]
+    assert "Producer state (current)" in continued.prompt
+    assert continued.prompt.count("Continue the plan") == 1
+    assert ("Summary: build a small game" in continued.prompt) is compacted
+    assert current.text not in continued.prompt
 
 
 async def test_compaction_is_live_state_on_the_chat(producer):

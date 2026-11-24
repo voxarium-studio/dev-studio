@@ -119,6 +119,108 @@ async def test_stream_and_resume_fresh_instance(monkeypatch, tmp_path):
     assert [m["role"] for m in sent[1][1]["messages"]] == ["system", "user", "assistant", "user"]
 
 
+@pytest.mark.parametrize("mode", ["chat_completions", "responses"])
+async def test_shared_window_compacts_before_sending_even_without_usage(monkeypatch, tmp_path, mode):
+    runtime = OpenAIApiBackend(connection(api_mode=mode))
+    owner = runtime_session_owner(tmp_path, "chat", "limited-chat")
+    req = request(tmp_path, text_only=True, context_window_limit=4096, resume_session_id=uuid4().hex,
+                  runtime_key=RuntimeSessionKey(owner))
+    path = runtime._history_path(req, req.resume_session_id)
+    runtime._save(path, [{"role": "assistant", "content": "Old evidence " * 1250}])
+    output = [{"type": "message", "role": "assistant",
+               "content": [{"type": "output_text", "text": "Compressed evidence"}]}]
+    if mode == "responses":
+        payload = {"status": "completed", "output": output}
+        summary = payload
+        completion = stream({"type": "response.completed", "response": payload})
+        max_tokens_field, messages_field = "max_output_tokens", "input"
+    else:
+        summary = {"choices": [{"message": {"content": "Compressed evidence"}, "finish_reason": "stop"}]}
+        completion = stream({"choices": [{"delta": {"content": "Answer"}, "finish_reason": "stop"}]})
+        max_tokens_field, messages_field = "max_completion_tokens", "messages"
+    factory = httpx.AsyncClient
+    sent = []
+
+    def handle(http_request):
+        body = json.loads(http_request.content)
+        sent.append(body)
+        return httpx.Response(200, text=completion) if body["stream"] else httpx.Response(200, json=summary)
+
+    monkeypatch.setattr("voxarium_studio.teams.backends.openai_api.httpx.AsyncClient",
+                        lambda **kw: factory(transport=httpx.MockTransport(handle), **kw))
+    events = [e async for e in runtime.run(req)]
+    assert not events[-1].data["is_error"], events[-1].text
+    assert len(sent) > 1 and sent[-1]["stream"] and not any(body["stream"] for body in sent[:-1])
+    assert sent[-1][max_tokens_field] == 409
+    assert "Compressed evidence" in sent[-1][messages_field][1]["content"]
+    assert sent[-1][messages_field][-1]["content"] == req.prompt
+    updates = [e for e in events if e.data.get("subtype") == "usage_update"]
+    assert updates[-1].data["context_window"] == 4096
+    assert 0 < updates[-1].data["context_tokens"] < 4096
+    assert updates[-1].data["total_tokens"] == 0  # Estimates are not billed usage.
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["viewer"]["window"] == 4096
+    assert "reported_tokens" not in saved["viewer"]
+    assert saved["context_usage"]["window_limit"] == 0
+
+
+async def test_disabling_shared_window_refreshes_live_context_without_provider_usage(monkeypatch, tmp_path):
+    c = connection()
+    key = RuntimeSessionKey(runtime_session_owner(tmp_path, "chat", "limited-chat"))
+    completion = stream({"choices": [{"delta": {"content": "Answer"}, "finish_reason": "stop"}]})
+    sent = fake_http(monkeypatch, [(200, completion), (200, completion)])
+    first = request(tmp_path, text_only=True, context_window_limit=2000, runtime_key=key)
+    events = [e async for e in OpenAIApiBackend(c).run(first)]
+    assert not events[-1].data["is_error"], events[-1].text
+    follow = request(tmp_path, text_only=True, runtime_key=key, resume_session_id=events[-1].session_id)
+    again = [e async for e in OpenAIApiBackend(c).run(follow)]
+    assert not again[-1].data["is_error"], again[-1].text
+    assert [body["max_completion_tokens"] for _, body in sent] == [200, 3276]
+    assert next(e.data["context_window"] for e in again if e.data.get("subtype") == "usage_update") == 32768
+
+
+@pytest.mark.parametrize("raised,learned,expected", [(None, 0, 12000), (16000, 0, 12000), (6000, 0, 6000),
+                                                    (16000, 8000, 8000)])
+async def test_shared_window_recomputed_on_resume(monkeypatch, tmp_path, raised, learned, expected):
+    from voxarium_studio.teams.backends.api_context import ContextUsage
+
+    c = connection(context_window=12000)
+    runtime = OpenAIApiBackend(c)
+    req = request(tmp_path, text_only=True, context_window_limit=2000, resume_session_id=uuid4().hex)
+    runtime._save(runtime._history_path(req, req.resume_session_id), [{"role": "user", "content": "Goal"}],
+                  ContextUsage(window_limit=learned))
+    sent = fake_http(monkeypatch, [(200, text_stream()), (200, text_stream())])
+    first = [e async for e in runtime.run(req)]
+    follow = request(tmp_path, text_only=True, context_window_limit=raised, resume_session_id=first[-1].session_id)
+    again = [e async for e in OpenAIApiBackend(c).run(follow)]
+    for events, (_, body), effective in zip((first, again), sent, (2000, expected), strict=True):
+        assert not events[-1].data["is_error"], events[-1].text
+        assert body["max_completion_tokens"] == effective // 10
+        assert next(e.data["context_window"] for e in events if e.data.get("subtype") == "usage_update") == effective
+
+
+async def test_provider_overflow_under_shared_window_recovers_without_pinning_it(monkeypatch, tmp_path):
+    c = connection(context_window=16000)
+    runtime = OpenAIApiBackend(c)
+    req = request(tmp_path, text_only=True, context_window_limit=8000, resume_session_id=uuid4().hex)
+    path = runtime._history_path(req, req.resume_session_id)
+    runtime._save(path, [{"role": "assistant", "content": "Prior evidence"}])
+    summary = {"choices": [{"message": {"content": "Compressed evidence"}, "finish_reason": "stop"}]}
+    sent = fake_http(monkeypatch, [
+        (400, '{"error":{"code":"context_length_exceeded"}}'),
+        (200, json.dumps(summary)), (200, text_stream()), (200, text_stream()),
+    ])
+    events = [e async for e in runtime.run(req)]
+    assert not events[-1].data["is_error"], events[-1].text
+    assert any(e.data.get("subtype") == "context_overflow_recovery" and e.data["context_window"] == 4000
+               for e in events)
+    assert next(e.data["context_window"] for e in reversed(events) if e.data.get("subtype") == "usage_update") == 4000
+    follow = request(tmp_path, text_only=True, resume_session_id=req.resume_session_id)
+    again = [e async for e in OpenAIApiBackend(c).run(follow)]
+    assert not again[-1].data["is_error"], again[-1].text
+    assert [body["max_completion_tokens"] for _, body in sent if body["stream"]] == [800, 400, 1600]
+
+
 async def test_tool_round_fragmented_arguments(monkeypatch, tmp_path):
     (tmp_path / "hello.txt").write_text("Tool text", encoding="utf-8")
     tool = stream({"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "call1", "function": {"name": "Read", "arguments": '{"path":'}}]}}]},

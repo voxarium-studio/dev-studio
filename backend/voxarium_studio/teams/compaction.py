@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import aclosing
 from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Protocol
 
 from ..models.teams import AgentMessage
 from .backends.base import AgentRunRequest
@@ -22,12 +22,19 @@ ACCOUNTING_KIND = "accounting"
 EVIDENCE_KINDS = SUMMARY_KINDS | {ACCOUNTING_KIND}
 
 
-def has_dialogue(messages: list[AgentMessage]) -> bool:
+class ContextMessage(Protocol):
+    role: str
+    kind: str
+    text: str
+    data: dict[str, Any]
+
+
+def has_dialogue(messages: Sequence[ContextMessage]) -> bool:
     """Only new, nonempty dialogue can start another compression (§10.4)."""
     return any(m.kind in INPUT_KINDS and m.text.strip() for m in messages)
 
 
-def transcript_text(messages: list[AgentMessage]) -> str:
+def transcript_text(messages: Sequence[ContextMessage]) -> str:
     # Only prose participates (§10.4). A previous compressed handoff is a summary,
     # including the legacy spelling; its audit metadata is never model input.
     return "\n\n".join(
@@ -41,7 +48,7 @@ def _count(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
 
-def context_tokens(messages: list[AgentMessage]) -> int:
+def context_tokens(messages: Sequence[ContextMessage]) -> int:
     """Latest request usage, never cumulative run usage; estimate when unreported."""
     for message in reversed(messages):
         if message.kind in SUMMARY_KINDS:
@@ -65,7 +72,7 @@ def context_tokens(messages: list[AgentMessage]) -> int:
     return math.ceil(len(transcript_text(messages)) / 4)
 
 
-def context_window(messages: list[AgentMessage]) -> int | None:
+def context_window(messages: Sequence[ContextMessage]) -> int | None:
     """The newest window a runtime reported for this task's model (§10.4).
 
     A window belongs to the session model rather than to one request, so it is read past
@@ -75,17 +82,23 @@ def context_window(messages: list[AgentMessage]) -> int | None:
     for message in reversed(messages):
         if message.data.get("parent_tool_use_id"):
             continue
-        if (window := _count(message.data.get("context_window"))):
+        # A run may have had an artificial limit since disabled. Its provider
+        # window, when known, is safe to reuse; the removed limit is not.
+        if (window := _count(message.data.get("provider_context_window", message.data.get("context_window")))):
             return window
     return None
 
 
-def compression_threshold(messages: list[AgentMessage], percent: int, fallback_tokens: int) -> int:
+def compression_threshold(
+    messages: Sequence[ContextMessage], percent: int, fallback_tokens: int, *, window_limit: int | None = None
+) -> int:
     """Tokens at which automatic compression starts; zero when it is off (§10.4).
 
-    ``percent`` of the reported window wins; a runtime that never reports its window
-    falls back to the absolute ``fallback_tokens``.
+    An explicit Team Settings limit is an absolute threshold. Otherwise use ``percent``
+    of the reported window or the fallback for a runtime that never reports its window.
     """
+    if window_limit is not None:
+        return window_limit
     if not percent:
         return 0
     window = context_window(messages)
@@ -94,8 +107,10 @@ def compression_threshold(messages: list[AgentMessage], percent: int, fallback_t
     return fallback_tokens
 
 
-def needs_compression(messages: list[AgentMessage], percent: int, fallback_tokens: int) -> bool:
-    threshold = compression_threshold(messages, percent, fallback_tokens)
+def needs_compression(
+    messages: Sequence[ContextMessage], percent: int, fallback_tokens: int, *, window_limit: int | None = None
+) -> bool:
+    threshold = compression_threshold(messages, percent, fallback_tokens, window_limit=window_limit)
     return bool(threshold) and has_dialogue(messages) and context_tokens(messages) >= threshold
 
 
@@ -205,7 +220,7 @@ def retain_evidence(messages: list[AgentMessage]) -> list[dict[str, Any]]:
     return records
 
 
-async def summarize(backend: Any, request: AgentRunRequest, messages: list[AgentMessage],
+async def summarize(backend: Any, request: AgentRunRequest, messages: Sequence[ContextMessage],
                     instruction: str, on_result: Callable[[dict[str, Any]], Awaitable[None]]
                     ) -> tuple[str, list[dict[str, Any]]]:
     """Summarize all chunks, then reduce them to one bounded handoff message."""
@@ -220,8 +235,10 @@ async def summarize(backend: Any, request: AgentRunRequest, messages: list[Agent
         permission_mode="plan", max_turns=2,
         session_key=f"{request.session_key}:summary", resume_session_id=None,
         recovery_prompt="", system_prompt=instruction, agent_name=None,
-        mcp_servers={}, extra_allowed_tools=[], plugin_dirs=[], images=[],
+        mcp_servers={}, extra_allowed_tools=[], plugin_dirs=[], skill_files={}, images=[], inbox=None,
         max_continuations=0, writable_roots=[], text_only=True, proactive_subagents=False,
+        # This is already the compression call, not a continuation of the limited session.
+        context_window_limit=None,
     )
     # Each call has a deadline; no writes to the task until every chunk succeeds.
     for _round in range(8):

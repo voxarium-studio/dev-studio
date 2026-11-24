@@ -76,6 +76,12 @@ class RunUsage:
                 value = token_count(data.get(key))
                 if value is not None:
                     self.context[key] = value
+            if token_count(data.get("context_window")) is not None:
+                provider_window = token_count(data.get("provider_context_window"))
+                if provider_window is None:
+                    self.context.pop("provider_context_window", None)
+                else:
+                    self.context["provider_context_window"] = provider_window
             return total is not None or bool(uncached or cached or self.context)
         if event.kind not in {"text", "thinking", "tool_use"}:
             return False

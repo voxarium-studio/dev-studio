@@ -190,6 +190,29 @@ def test_config_round_trips(project: Path) -> None:
     assert reloaded.teams.max_delegation_depth == 1
 
 
+def test_team_context_window_limit_can_be_saved_and_cleared(client, project: Path) -> None:
+    paths = ProjectPaths.for_project(project)
+    before = client.get("/api/settings").json()["teams"]
+    assert before["context_window_limit"] is None
+
+    response = client.put("/api/settings", json={"teams": {"context_window_limit": 32_768}})
+    assert response.status_code == 200
+    assert response.json()["teams"] == {**before, "context_window_limit": 32_768}
+    assert load_config(paths).teams.context_window_limit == 32_768
+
+    response = client.put("/api/settings", json={"teams": {"context_window_limit": None}})
+    assert response.status_code == 200
+    assert response.json()["teams"] == before
+    assert load_config(paths).teams.context_window_limit is None
+
+
+@pytest.mark.parametrize("value", [0, 1023, 100_000_001, True, 2048.5, "2048"])
+def test_team_context_window_limit_rejects_invalid_token_counts(client, value) -> None:
+    response = client.put("/api/settings", json={"teams": {"context_window_limit": value}})
+    assert response.status_code == 422
+    assert client.get("/api/settings").json()["teams"]["context_window_limit"] is None
+
+
 def test_a_config_still_naming_the_preview_limit_loads_and_loses_it(project: Path) -> None:
     """`max_preview_bytes` left the project config on 2026-09-08 — it is the Studio's number.
 

@@ -48,7 +48,7 @@ def compact_state(message, owner_id: str) -> bool:
                                   "total_input_tokens", "total_output_tokens",
                                   "task_total_tokens", "task_total_uncached_tokens", "task_total_cached_tokens",
                                   "task_total_input_tokens", "task_total_output_tokens",
-                                  "accounting_version", "context_tokens", "context_window")
+                                  "accounting_version", "context_tokens", "context_window", "provider_context_window")
             if isinstance(value := message.data.get(key), int) and not isinstance(value, bool) and value >= 0
         }}
     return True

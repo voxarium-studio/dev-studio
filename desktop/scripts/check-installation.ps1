@@ -1,7 +1,8 @@
-# Guard for installer replacement/uninstall; termination requires explicit consent (dev spec §2.7).
+# Guard for installer replacement/uninstall (dev spec §2.7).
 param(
     [Parameter(Mandatory = $true)][string]$Directory,
     [ValidateRange(0, 60)][int]$WaitSeconds = 0,
+    [switch]$Close,
     [switch]$Terminate,
     [int]$InstallerProcessId = 0
 )
@@ -32,10 +33,9 @@ try {
                 $_.ExecutablePath.StartsWith($InstallRoot, [StringComparison]::OrdinalIgnoreCase)
         })
         if ($Busy.Count -eq 0) { exit 0 }
-        if ($Terminate) {
+        if ($Close -or $Terminate) {
             foreach ($Candidate in $Busy) {
-                # Recheck identity before stopping: a process may exit (and its PID
-                # may be reused) between enumeration and the user's confirmation.
+                # A process may exit and its PID may be reused after enumeration.
                 $Process = Get-Process -Id $Candidate.ProcessId -ErrorAction SilentlyContinue
                 if (-not $Process) { continue }
                 try {
@@ -45,8 +45,11 @@ try {
                     # The CIM snapshot already checked the executable path. Process.Path
                     # is null for a 64-bit worker in NSIS's 32-bit PowerShell host;
                     # its start time still identifies the exact enumerated process.
-                    if ($StartedTicks -eq $Candidate.CreationDate.ToUniversalTime().Ticks) {
+                    if ($StartedTicks -ne $Candidate.CreationDate.ToUniversalTime().Ticks) { continue }
+                    if ($Terminate) {
                         Stop-Process -InputObject $Process -Force
+                    } else {
+                        [void]$Process.CloseMainWindow()
                     }
                 } catch {
                     # A concurrent normal exit is fine. Access denied / a surviving
@@ -55,6 +58,8 @@ try {
                 } finally { $Process.Dispose() }
             }
         }
+        # A single close request lets the application finish its own shutdown.
+        $Close = $false
         if ([DateTime]::UtcNow -ge $Deadline) { exit 1 }
         Start-Sleep -Milliseconds 250
     } while ($true)

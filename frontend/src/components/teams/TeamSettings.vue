@@ -15,12 +15,23 @@ const teams = useTeamsStore()
 const config = computed(() => session.project?.config.teams)
 const permissionMode = ref('bypassPermissions')
 const maxTurns = ref(40)
+const minContextWindowLimit = 1024
+const maxContextWindowLimit = 100_000_000
+const contextWindowEnabled = ref(false)
+const contextWindowLimit = ref<number | string>(100_000)
 const requiredSkills = ref<string[]>([])
 const requiredDocuments = ref<string[]>([])
 const saving = ref(false)
 const saveError = ref<string | null>(null)
 const invalidTurns = computed(() => !Number.isInteger(maxTurns.value) || maxTurns.value < 1 || maxTurns.value > 1000)
-type DefaultsPatch = Pick<Partial<TeamsConfig>, 'permission_mode' | 'max_turns' | 'required_skills' | 'required_documents'>
+const contextWindowPatch = computed(() => {
+  if (!contextWindowEnabled.value) return null
+  const limit = contextWindowLimit.value
+  return typeof limit === 'number' && Number.isInteger(limit) && limit >= minContextWindowLimit && limit <= maxContextWindowLimit
+    ? limit : undefined
+})
+const invalidContextWindow = computed(() => contextWindowPatch.value === undefined)
+type DefaultsPatch = Pick<Partial<TeamsConfig>, 'permission_mode' | 'max_turns' | 'context_window_limit' | 'required_skills' | 'required_documents'>
 let pending: DefaultsPatch = {}
 let inFlight: DefaultsPatch = {}
 let failedPatch: DefaultsPatch = {}
@@ -29,6 +40,7 @@ let flushing: Promise<void> | null = null
 let requestQueue: Promise<unknown> = Promise.resolve()
 let seededMode = 'bypassPermissions'
 let seededTurns = 40
+let seededContextWindowLimit: number | null = null
 let seededSkills: string[] = []
 let seededDocuments: string[] = []
 
@@ -41,7 +53,7 @@ function updateSettings(patch: SettingsUpdate) {
 }
 
 // Prompt saves also replace the config object; only changed session defaults reseed these
-// fields so an unrelated save cannot erase a max-turns draft the user is still editing.
+// fields so an unrelated save cannot erase a draft the user is still editing.
 watch([() => config.value?.permission_mode, () => config.value?.max_turns], ([mode, turns]) => {
   if (permissionMode.value === seededMode && pending.permission_mode === undefined && inFlight.permission_mode === undefined) {
     permissionMode.value = mode ?? 'bypassPermissions'
@@ -51,6 +63,14 @@ watch([() => config.value?.permission_mode, () => config.value?.max_turns], ([mo
   }
   seededMode = mode ?? 'bypassPermissions'
   seededTurns = turns ?? 40
+}, { immediate: true })
+
+watch(() => config.value?.context_window_limit ?? null, (limit) => {
+  if (contextWindowPatch.value === seededContextWindowLimit && pending.context_window_limit === undefined && inFlight.context_window_limit === undefined) {
+    contextWindowEnabled.value = limit !== null
+    if (limit !== null) contextWindowLimit.value = limit
+  }
+  seededContextWindowLimit = limit
 }, { immediate: true })
 
 watch([() => config.value?.required_skills, () => config.value?.required_documents], ([skills, documents]) => {
@@ -75,6 +95,8 @@ function scheduleSave(patch: DefaultsPatch, immediate = false): void {
     if (invalidTurns.value) delete pending.max_turns
     else pending.max_turns = patch.max_turns
   }
+  if (invalidContextWindow.value) delete pending.context_window_limit
+  else if (patch.context_window_limit !== undefined) pending.context_window_limit = patch.context_window_limit
   if (patch.required_skills !== undefined) pending.required_skills = [...patch.required_skills]
   if (patch.required_documents !== undefined) pending.required_documents = [...patch.required_documents]
   saveError.value = null
@@ -92,6 +114,8 @@ function flush(): Promise<void> {
       const patch = { ...failedPatch, ...pending }
       failedPatch = {}
       pending = {}
+      if (invalidContextWindow.value) delete patch.context_window_limit
+      if (!Object.keys(patch).length) break
       inFlight = patch
       saving.value = true
       try {
@@ -145,6 +169,31 @@ onBeforeUnmount(() => { void flush() })
               @input="scheduleSave({ max_turns: maxTurns })"
             />
           </label>
+          <div class="space-y-2">
+            <label class="flex items-center gap-2 text-small text-muted">
+              <input
+                v-model="contextWindowEnabled"
+                type="checkbox"
+                @change="scheduleSave({ context_window_limit: contextWindowPatch }, true)"
+              />
+              {{ t('teams.settings.contextWindowOverride') }}
+            </label>
+            <p class="text-small text-faint">{{ t('teams.settings.contextWindowHint') }}</p>
+            <label v-if="contextWindowEnabled" class="block">
+              <span class="mb-1 block text-small text-muted">{{ t('teams.settings.contextWindowLimit') }}</span>
+              <input
+                v-model.number="contextWindowLimit"
+                type="number"
+                :min="minContextWindowLimit"
+                :max="maxContextWindowLimit"
+                step="1"
+                class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent disabled:opacity-60"
+                :aria-invalid="invalidContextWindow"
+                @input="scheduleSave({ context_window_limit: contextWindowPatch })"
+              />
+            </label>
+            <p v-if="invalidContextWindow" class="text-small text-warning" role="alert">{{ t('teams.settings.invalidContextWindow') }}</p>
+          </div>
         </fieldset>
         <p v-if="invalidTurns" class="text-small text-warning" role="alert">{{ t('teams.settings.invalidTurns') }}</p>
         <p v-if="saveError" class="text-small text-danger" role="alert">{{ saveError }}</p>
@@ -152,7 +201,7 @@ onBeforeUnmount(() => { void flush() })
           v-if="saveError"
           class="rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
           :disabled="saving || invalidTurns"
-          @click="scheduleSave({ permission_mode: permissionMode, max_turns: maxTurns, required_skills: requiredSkills, required_documents: requiredDocuments }, true)"
+          @click="scheduleSave({ permission_mode: permissionMode, max_turns: maxTurns, context_window_limit: contextWindowPatch, required_skills: requiredSkills, required_documents: requiredDocuments }, true)"
         >{{ t('common.retry') }}</button>
         <p v-if="saving" class="text-small text-faint" role="status">{{ t('common.saving') }}</p>
       </section>

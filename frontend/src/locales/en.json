@@ -1423,9 +1423,13 @@
     },
     "settings": {
       "title": "Team Settings",
-      "description": "Shared defaults for every agent. Enable an agent's override to give that agent different values.",
+      "description": "Shared settings for every agent. Agents can override the shared permission mode and max turns.",
       "lockedHint": "Press Edit to change the shared defaults and agent prompts.",
-      "invalidTurns": "Max turns must be a whole number from 1 to 1000."
+      "invalidTurns": "Max turns must be a whole number from 1 to 1000.",
+      "contextWindowOverride": "Use a project-wide context limit",
+      "contextWindowHint": "When enabled, reaching this size triggers automatic context compression regardless of each agent’s run settings. When off, the normal compression rules apply.",
+      "contextWindowLimit": "Context limit (tokens)",
+      "invalidContextWindow": "Enter a whole number from 1,024 to 100,000,000."
     },
     "chart": {
       "reportsToEdge": "{target} reports to {source}",

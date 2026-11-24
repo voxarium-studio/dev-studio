@@ -91,6 +91,7 @@ def estimate_tokens(system_prompt, messages, tools):
 class ContextUsage:
     prompt_tokens: int = 0
     request_estimate: int = 0
+    # Persisted recovery budget learned from provider overflow, not the team setting.
     window_limit: int = 0
 
     @classmethod

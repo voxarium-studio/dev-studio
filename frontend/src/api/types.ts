@@ -1837,6 +1837,8 @@ export interface TeamsConfig {
   max_delegated_tasks_per_task: number
   /** Automatic resumes of a session that stopped mid-work, e.g. on `max_turns` (§10.3). */
   max_run_continuations: number
+  /** Project-wide context compression limit in tokens; null uses the normal thresholds (§10.4). */
+  context_window_limit?: number | null
   /** Automatic task compression threshold; zero disables automatic compression (§10.4). */
   context_compression_percent?: number
   context_compression_tokens?: number

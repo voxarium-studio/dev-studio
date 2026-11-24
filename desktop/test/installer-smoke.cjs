@@ -26,8 +26,8 @@ function successful(exe, args, options) {
   assert.equal(result.status, 0, `${exe}: ${result.stdout}\n${result.stderr}`);
   return result.stdout;
 }
-function install(version, args = []) {
-  return run(path.join(root, 'dist', `setup-${version}.exe`), ['/S', '/currentuser', ...args], { windowsVerbatimArguments: true });
+function install(version, args = [], env = process.env) {
+  return run(path.join(root, 'dist', `setup-${version}.exe`), ['/S', '/currentuser', ...args], { windowsVerbatimArguments: true, env });
 }
 async function main() {
   assert.equal(process.platform, 'win32');
@@ -39,6 +39,8 @@ async function main() {
   fs.writeFileSync(path.join(root, 'project-data.txt'), 'project stays');
   let worker;
   let workerExit;
+  const upgradeTemp = fs.mkdtempSync(path.join(process.env.LOCALAPPDATA, 'Temp', 'voxarium-smoke-'));
+  const upgradeEnv = { ...process.env, TEMP: upgradeTemp, TMP: upgradeTemp };
   try {
     for (const version of ['1.0.0', '2.0.0']) {
       fs.writeFileSync(path.join(payload, `${productName}.exe`), `test payload ${version}`);
@@ -58,43 +60,55 @@ module.exports = { ...base, appId: 'studio.voxarium.installer-smoke', productNam
         '--config', config, '--prepackaged', payload, '--win', 'nsis', '--x64', '--publish', 'never']);
       fs.writeFileSync(path.join(root, `build-${version}.log`), output);
     }
-    assert.equal(install('1.0.0', [`/D=${installation}`]).status, 0);
-    assert.equal(fs.readFileSync(path.join(installation, `${productName}.exe`), 'utf8'), 'test payload 1.0.0');
-    assert.ok(successful('reg.exe', ['query', registry, '/v', 'InstallLocation', '/reg:64']).includes(installation));
 
-    // A bundled worker must block replacement even if no Electron window exists.
+    // Choosing an unregistered folder never authorizes automatic termination.
     const workerExe = path.join(installation, 'worker.exe');
+    fs.mkdirSync(installation, { recursive: true });
     fs.copyFileSync(process.execPath, workerExe);
     worker = spawn(workerExe, ['-e', 'setInterval(() => {}, 1000)'], { windowsHide: true, stdio: 'ignore' });
     workerExit = once(worker, 'exit');
     await once(worker, 'spawn');
-    assert.equal(install('2.0.0').status, 2, 'Busy installation must fail before replacing files');
+    assert.equal(install('2.0.0', [`/D=${installation}`]).status, 2);
+    assert.doesNotThrow(() => process.kill(worker.pid, 0));
+    worker.kill();
+    await workerExit;
+    worker = null;
+    fs.unlinkSync(workerExe);
+
+    assert.equal(install('1.0.0', [`/D=${installation}`]).status, 0);
     assert.equal(fs.readFileSync(path.join(installation, `${productName}.exe`), 'utf8'), 'test payload 1.0.0');
+    assert.ok(successful('reg.exe', ['query', registry, '/v', 'InstallLocation', '/reg:64']).includes(installation));
+
+    // The old uninstaller moves everything through %TEMP%\ns*.tmp\old-install.
+    const relativeFile = path.join('resources', ...Array(5).fill('a'.repeat(33)), 'legacy.txt');
+    const longFile = path.join(installation, relativeFile);
+    assert.ok(longFile.length < 260);
+    assert.ok(path.join(upgradeTemp, 'ns1234.tmp', 'old-install', relativeFile).length >= 260);
+    fs.mkdirSync(path.dirname(longFile), { recursive: true });
+    fs.writeFileSync(longFile, 'removed by upgrade');
+
+    // A headless worker will survive the normal close request and block removal.
+    fs.copyFileSync(process.execPath, workerExe);
+    worker = spawn(workerExe, ['-e', 'setInterval(() => {}, 1000)'], { windowsHide: true, stdio: 'ignore' });
+    workerExit = once(worker, 'exit');
+    await once(worker, 'spawn');
+    // No /D: the update must retain even a directory without the product name.
     if (process.argv.includes('--interactive')) {
-      // Drive the real native dialog manually or with desktop automation: first
-      // Retry/Cancel, then Yes/Finish. The fixture never starts the Studio backend.
-      for (const expected of [2, 0]) {
-        console.log(expected === 2 ? 'UI: retry the busy check, then cancel' : 'UI: confirm process termination, then finish');
-        const setup = spawn(path.join(root, 'dist', 'setup-2.0.0.exe'), ['/currentuser'],
-          { stdio: 'ignore', windowsHide: false });
-        assert.equal((await once(setup, 'exit'))[0], expected);
-        if (expected === 2) {
-          assert.doesNotThrow(() => process.kill(worker.pid, 0), 'Cancel must leave the worker running');
-          assert.equal(fs.readFileSync(path.join(installation, `${productName}.exe`), 'utf8'), 'test payload 1.0.0');
-        }
-      }
+      console.log('UI: start the upgrade and wait for the worker to close automatically.');
+      const setup = spawn(path.join(root, 'dist', 'setup-2.0.0.exe'), ['/currentuser'],
+        { stdio: 'ignore', windowsHide: false, env: upgradeEnv });
+      assert.equal((await once(setup, 'exit'))[0], 0);
     } else {
-      successful('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-        '-File', path.join(desktop, 'scripts/check-installation.ps1'), '-Directory', installation,
-        '-Terminate', '-WaitSeconds', '10']);
+      const result = install('2.0.0', [], upgradeEnv);
+      assert.equal(result.status, 0, `Setup failed to upgrade the busy installation: ${result.stdout}\n${result.stderr}`);
     }
+    assert.throws(() => process.kill(worker.pid, 0), 'Setup must terminate the worker');
     await workerExit;
     worker = null;
 
-    // No /D: the update must retain even a directory without the product name.
-    assert.equal(install('2.0.0').status, 0);
     assert.equal(fs.readFileSync(path.join(installation, `${productName}.exe`), 'utf8'), 'test payload 2.0.0');
     assert.equal(fs.existsSync(path.join(installation, 'obsolete.txt')), false);
+    assert.equal(fs.existsSync(longFile), false);
     assert.ok(successful('reg.exe', ['query', uninstallRegistry, '/v', 'DisplayVersion', '/reg:64']).includes('abcdef0'));
     assert.ok(successful('reg.exe', ['query', uninstallRegistry, '/v', 'DisplayName', '/reg:64']).includes(`${productName} abcdef0`));
     assert.equal(fs.readFileSync(marker, 'utf8'), 'settings stay');
@@ -103,7 +117,7 @@ module.exports = { ...base, appId: 'studio.voxarium.installer-smoke', productNam
     assert.ok(successful('reg.exe', ['query', uninstallRegistry, '/v', 'DisplayVersion', '/reg:64']).includes('abcdef0'));
     assert.ok(successful('reg.exe', ['query', uninstallRegistry, '/v', 'DisplayName', '/reg:64']).includes(`${productName} abcdef0`));
     assert.equal(fs.readFileSync(marker, 'utf8'), 'settings stay');
-    console.log('PASS: legacy install, busy-process guard, termination, in-place commit upgrade, displayed commit version/name, obsolete-file cleanup, profile/project preservation, updater reinstall');
+    console.log('PASS: legacy install, automatic termination, long-path cleanup, in-place commit upgrade, displayed commit version/name, profile/project preservation, updater reinstall');
   } finally {
     if (worker) { worker.kill(); await workerExit; }
     const uninstaller = path.join(installation, `Uninstall ${productName}.exe`);
@@ -114,6 +128,7 @@ module.exports = { ...base, appId: 'studio.voxarium.installer-smoke', productNam
     }
     fs.unlinkSync(marker);
     fs.rmdirSync(profile);
+    fs.rmdirSync(upgradeTemp);
   }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -80,6 +80,7 @@ _NATIVE = {
 
 class OpenAIApiBackend:
     named_agents = False
+    handles_context_window_limit = True
 
     def __init__(self, connection: ApiBackendConfig):
         self.connection = connection
@@ -95,6 +96,26 @@ class OpenAIApiBackend:
     def _history_path(self, request, session_id):
         root = request.runtime_key.owner.project_root if request.runtime_key else request.workdir
         return ProjectPaths.for_project(root).data / "api-sessions" / self.connection.id / f"{session_id}.json"
+
+    def _provider_window(self, context=None):
+        window = self.connection.context_window or 32768
+        if context is not None and context.window_limit >= 1024:
+            return min(window, context.window_limit)
+        return window
+
+    def _context_window(self, request, context=None):
+        # §10.6: Team Settings can lower the protective API budget, not raise it.
+        provider_window = self._provider_window(context)
+        return min(provider_window, request.context_window_limit or provider_window)
+
+    def _window_telemetry(self, request, context, window, *, report_estimate=False):
+        data = {"context_window": window}
+        if request.context_window_limit is not None or report_estimate:
+            # Keep the displayed run budget separate from the window used by the
+            # task's legacy percentage rule if the override is removed.
+            data["provider_context_window"] = (self._provider_window(context)
+                                               if self.connection.context_window or context.window_limit else 0)
+        return data
 
     def _save(self, path, messages, context=None, *, viewer=None):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -116,7 +137,7 @@ class OpenAIApiBackend:
 
     async def _compact_if_needed(self, client, request, model, messages, schemas, usage,
                                  context, history_path, session_id, *, force=False, window=None, viewer=None):
-        window = window or self.connection.context_window or 32768
+        window = window or self._context_window(request, context)
         estimate = estimate_tokens(request.system_prompt, messages, schemas)
         before = context.tokens(estimate)
         if not force and before * 10 < window * 9:
@@ -126,9 +147,10 @@ class OpenAIApiBackend:
         available = window * 9 // 10 - fixed - 128
         if available < 256:
             raise ContextBudgetError("The current message, system prompt and MCP tools leave no room for a context summary. Reduce them; the previous history is unchanged.")
+        window_data = self._window_telemetry(request, context, window)
         yield AgentEvent("continued", "Compacting API context at 90% of the configured window.",
                          data={"subtype": "context_compaction_started", "context_tokens": before,
-                               "context_window": window}, session_id=session_id)
+                               **window_data}, session_id=session_id)
         headers = {}
         if self.connection.api_key.get_secret_value():
             headers["Authorization"] = "Bearer " + self.connection.api_key.get_secret_value()
@@ -169,11 +191,11 @@ class OpenAIApiBackend:
         yield AgentEvent("continued", ("API context recovered locally; exact history archived. Continuing the same session."
                                       if recovered else "API context compacted; continuing the same session."),
                          data={"subtype": "context_compacted", "context_tokens_before": before,
-                               "context_tokens": after, "context_window": window,
+                               "context_tokens": after, **window_data,
                                "local_recovery": recovered}, session_id=session_id)
         yield AgentEvent("system", "usage_update", data={"subtype": "usage_update",
                          "usage": dict(usage), "total_tokens": sum(usage.values()),
-                         "context_tokens": after, "context_window": window}, session_id=session_id)
+                         "context_tokens": after, **window_data}, session_id=session_id)
 
     async def _native(self, name, args, request, *, window=None):
         root = request.workdir.resolve()
@@ -281,7 +303,7 @@ class OpenAIApiBackend:
     def _tool_budget(self, request, *, window=None):
         # §10.6: bound every tool (including MCP/shell), not just file reads.
         return max(256, min(request.max_message_bytes, 16384,
-                            (window or self.connection.context_window or 32768) // 8))
+                            (window or self._context_window(request)) // 8))
 
     async def _bound_output(self, output, request, history_path, call_id, *, window=None):
         budget = self._tool_budget(request, window=window)
@@ -412,7 +434,6 @@ class OpenAIApiBackend:
         usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0}
         model = request.model or self.connection.model
         turns = 0
-        effective_window = self.connection.context_window or 32768
         context = ContextUsage()
         viewer = None
         owner = request.runtime_key.owner if request.runtime_key else None
@@ -429,14 +450,17 @@ class OpenAIApiBackend:
                     if previous_viewer and previous_viewer["owner"] != identity:
                         raise ValueError("OpenAI API session belongs to another owner")
                     context = ContextUsage.restore(saved.get("context_usage"))
-                    if context.window_limit >= 1024:
-                        effective_window = min(effective_window, context.window_limit)
                 # A cancelled tool round must still be a valid Chat Completions history.
                 replied = {m.get("tool_call_id") for m in messages if m["role"] == "tool"}
                 for message in list(messages):
                     for call in message.get("tool_calls", []):
                         if call["id"] not in replied:
                             messages.append({"role": "tool", "tool_call_id": call["id"], "content": "Interrupted; inspect current state before retrying."})
+            effective_window = self._context_window(request, context)
+            # Refresh a previous run's live context display when its window changes,
+            # including removing a team cap from an unconfigured connection.
+            report_estimate = (request.context_window_limit is not None
+                               or previous_viewer.get("window", effective_window) != effective_window)
             prompt = request.prompt if messages or not request.recovery_prompt else request.recovery_prompt
             content = [{"type": "text", "text": prompt}]
             for attachment in request.images:
@@ -458,6 +482,15 @@ class OpenAIApiBackend:
                               "compacted": previous_viewer.get("compacted", False)}
                     self._save(history_path, messages, context, viewer=viewer)
                 client = await stack.enter_async_context(httpx.AsyncClient(timeout=httpx.Timeout(600, connect=30), follow_redirects=False))
+
+                def usage_event(context_tokens):
+                    return AgentEvent("system", "usage_update", data={
+                        "subtype": "usage_update", "total_tokens": sum(usage.values()), "usage": dict(usage),
+                        "context_tokens": context_tokens,
+                        **(self._window_telemetry(request, context, effective_window, report_estimate=report_estimate)
+                           if report_estimate or self.connection.context_window or context.window_limit else {}),
+                    }, session_id=session_id)
+
                 expanded_output = False
                 for turns in range(1, (request.max_turns or 40) + 1):
                     context_retries = stream_retries = 0
@@ -492,6 +525,7 @@ class OpenAIApiBackend:
                             if viewer is not None:
                                 viewer.pop("reported_tokens", None)
                             output_tokens = None
+                            observed_usage = False
                             body = self._wire_body(body)
                             if self.window:
                                 reservation = await self.window.reserve_request(body, self.connection.tpm, output_limit)
@@ -501,6 +535,7 @@ class OpenAIApiBackend:
                                     responses_output = chunk["responses_output"]
                                 stats = chunk.get("usage")
                                 if stats:
+                                    observed_usage = True
                                     if self.window:
                                         self.window.observe(reservation, stats, output_limit)
                                     context.observe(stats, request_estimate)
@@ -512,8 +547,10 @@ class OpenAIApiBackend:
                                     if "completion_tokens" in stats:
                                         output_tokens = stats["completion_tokens"]
                                     usage["output_tokens"] += stats.get("completion_tokens", 0)
-                                    yield AgentEvent("system", "usage_update", data={"subtype": "usage_update", "total_tokens": sum(usage.values()), "usage": dict(usage), "context_tokens": stats.get("prompt_tokens", 0),
-                                                     **({"context_window": self.connection.context_window} if self.connection.context_window else {})}, session_id=session_id)
+                                    context_tokens = stats.get("prompt_tokens", 0)
+                                    if report_estimate and not context.prompt_tokens:
+                                        context_tokens = request_estimate
+                                    yield usage_event(context_tokens)
                                 for choice in chunk.get("choices", []):
                                     delta = choice.get("delta", {})
                                     finish = choice.get("finish_reason") or finish
@@ -545,19 +582,27 @@ class OpenAIApiBackend:
                                 raise ApiRunError("OpenAI API stopped the response because of its content filter.")
                             if finish not in {"stop", "tool_calls"}:
                                 raise ApiRunError("OpenAI API marked the response incomplete without a recognized reason.")
+                            if report_estimate and not observed_usage:
+                                yield usage_event(context.tokens(request_estimate))
                             break
                         except ContextOverflow:
                             if context_retries == 6 or effective_window <= 1024:
                                 raise ContextBudgetError("The provider still rejects the context after recovery. Check the configured context window or reduce the current instruction and enabled tools; history is preserved.") from None
                             context_retries += 1
                             force_compaction = True
-                            effective_window = max(1024, effective_window // 2)
-                            context.window_limit = effective_window
+                            reduced_window = max(1024, effective_window // 2)
+                            # A reduction relative to the team cap is a run-local retry
+                            # budget; a later run may have a different cap (or none).
+                            if effective_window == self._provider_window(context):
+                                context.window_limit = reduced_window
+                            effective_window = reduced_window
                             if viewer is not None:
                                 viewer["window"] = effective_window
                             self._save(history_path, messages, context, viewer=viewer)
                             yield AgentEvent("continued", "Provider rejected the context; reducing its budget and recovering before retrying.",
-                                             data={"subtype": "context_overflow_recovery", "context_window": effective_window}, session_id=session_id)
+                                             data={"subtype": "context_overflow_recovery",
+                                                   **self._window_telemetry(request, context, effective_window)},
+                                             session_id=session_id)
                         except (TransientStreamError, httpx.ReadError, httpx.ReadTimeout, httpx.RemoteProtocolError,
                                 httpx.ConnectError, httpx.ConnectTimeout) as exc:
                             diagnostic = (str(exc) if isinstance(exc, TransientStreamError)

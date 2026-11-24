@@ -29,7 +29,7 @@ TEAM = "team_default"
 DEV = f"{TEAM}__dev"
 
 FAKE_CODEX = '''
-import json, os, sys
+import json, os, sys, time
 if os.environ.get("FAKE_CODEX_EARLY_EXIT"):
     sys.stderr.write("error: invalid policy override\\n")
     sys.stderr.flush()
@@ -70,6 +70,11 @@ if script:
     sys.stdout.flush()
 sys.stderr.write(os.environ.get("FAKE_CODEX_STDERR", ""))
 sys.stderr.flush()
+hang_after_stream = os.environ.get("FAKE_CODEX_HANG_AFTER_STREAM")
+if hang_after_stream:
+    if hang_after_stream == "stderr":
+        os.close(sys.stdout.fileno())
+    time.sleep(120)
 sys.exit(int(os.environ.get("FAKE_CODEX_EXIT", "0")))
 '''
 
@@ -356,6 +361,26 @@ async def test_reconnecting_is_progress_until_the_cli_finishes(fake: Fake, tmp_p
     notice = next(event for event in events if event.text == RECONNECTING["message"])
     assert notice.kind == "system" and notice.data["subtype"] == "reconnecting"
     assert notice.session_id == "thr_1"
+
+
+@pytest.mark.parametrize("failed", [False, True])
+@pytest.mark.parametrize("open_pipes", ["both", "stderr"])
+async def test_terminal_turn_is_reported_even_if_codex_hangs_on_shutdown(
+    fake, tmp_path, monkeypatch, failed, open_pipes,
+):
+    monkeypatch.setenv("FAKE_CODEX_HANG_AFTER_STREAM", open_pipes)
+    monkeypatch.setattr(codex, "_SHUTDOWN_GRACE_SECONDS", 0.2)
+    if failed:
+        fake.say([*HAPPY_RUN, {"type": "turn.failed", "error": {"message": "Turn failed"}}])
+
+    events = await asyncio.wait_for(run(make_request(tmp_path)), timeout=10)
+
+    assert any(event.data.get("subtype") == "shutdown_timeout" for event in events)
+    result = events[-1]
+    assert result.kind == "result" and result.is_final
+    assert result.data["is_error"] is failed
+    assert result.data["num_turns"] == 1 and result.data["total_tokens"] == 1050
+    assert result.text == ("Turn failed" if failed else "All done.")
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows agent process tree")

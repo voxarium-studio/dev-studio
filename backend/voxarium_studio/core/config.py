@@ -241,11 +241,14 @@ class TeamsConfig(BaseModel):
     session, which is why it is bounded and configurable rather than "keep going".
     """
 
+    context_window_limit: int | None = Field(default=None, ge=1024, le=100_000_000, strict=True)
+    """Project-wide context compression limit in tokens, independent of member overrides (§10.4)."""
+
     context_compression_percent: int = Field(default=70, ge=0, le=100)
     """Compact task history once the latest request fills this share of the window (§10.4).
 
-    The window is the one the runtime last reported for the task's model. Zero disables
-    automatic compression; Compress still works.
+    Without a context window override, the window is the one the runtime last reported
+    for the task's model. Zero disables that automatic compression; Compress still works.
     """
 
     context_compression_tokens: int = Field(default=100_000, ge=0)
