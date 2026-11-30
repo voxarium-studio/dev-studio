@@ -19,6 +19,7 @@ const props = withDefaults(defineProps<{
   backend?: string
   shared?: boolean
   disabled?: boolean
+  compact?: boolean
 }>(), { inheritedSkills: () => [], inheritedDocuments: () => [] })
 const emit = defineEmits<{
   'update:skills': [string[]]
@@ -123,19 +124,22 @@ function navigateDocuments(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <section class="space-y-4 border-t border-line-subtle pt-4">
-    <div>
+  <section :class="compact ? 'flex max-w-full flex-wrap items-start gap-2' : 'space-y-4 border-t border-line-subtle pt-4'">
+    <div v-if="!compact">
       <h3 class="text-small font-semibold tracking-wide text-muted uppercase">{{ t('teams.requirements.title') }}</h3>
       <p class="mt-1 text-small text-faint">{{ t(shared ? 'teams.requirements.sharedHint' : 'teams.requirements.memberHint') }}</p>
     </div>
 
-    <div class="space-y-2">
-      <h4 class="flex items-center gap-1.5 font-medium"><GraduationCap class="size-4 text-accent" />{{ t('teams.requirements.skills') }}</h4>
-      <p class="text-small text-faint">{{ t('teams.requirements.skillsHint') }}</p>
+    <div class="min-w-0 space-y-2" :class="{ 'w-44 max-w-full': compact }">
+      <h4 v-if="!compact" class="flex items-center gap-1.5 font-medium"><GraduationCap class="size-4 text-accent" />{{ t('teams.requirements.skills') }}</h4>
+      <p v-if="!compact" class="text-small text-faint">{{ t('teams.requirements.skillsHint') }}</p>
+      <SkillPicker :skills="skillsStore.skills" :selected="combinedSkills" :backend="backend" :disabled="disabled"
+        :compact="compact" :loading="skillsStore.loading" :error="skillsStore.error"
+        :placeholder="t(compact ? 'teams.requirements.skills' : 'teams.requirements.addSkill')" @select="addSkill" />
       <ul v-if="chips.length" class="space-y-1.5">
         <li v-for="chip in chips" :key="chip.name" class="flex min-w-0 items-center gap-2 rounded-md border border-line bg-inset px-2 py-1.5">
           <div class="min-w-0 flex-1">
-            <p class="truncate text-small font-medium" :class="chip.missing ? 'text-warning' : ''" :title="chip.skill?.path || chip.name">
+            <p class="truncate text-small font-medium" :class="chip.missing ? 'text-warning' : ''" :data-vxs-tooltip="chip.skill?.path || chip.name">
               {{ chip.skill ? skillDisplayName(chip.skill) : chip.name }}
             </p>
             <p v-if="chip.missing" class="text-small text-warning">{{ t('teams.requirements.missingSkill') }}</p>
@@ -147,52 +151,54 @@ function navigateDocuments(event: KeyboardEvent): void {
             </span>
           </div>
           <button v-if="skills.includes(chip.name)" type="button" :disabled="disabled"
-            class="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-danger focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+            class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
             :aria-label="t('teams.requirements.removeSkill', { name: chip.skill ? skillDisplayName(chip.skill) : chip.name })"
             @click="emit('update:skills', skills.filter(name => name !== chip.name))"><X class="size-3.5" /></button>
         </li>
       </ul>
-      <SkillPicker :skills="skillsStore.skills" :selected="combinedSkills" :backend="backend" :disabled="disabled"
-        :loading="skillsStore.loading" :error="skillsStore.error" :placeholder="t('teams.requirements.addSkill')" @select="addSkill" />
     </div>
 
-    <div class="space-y-2">
-      <h4 class="flex items-center gap-1.5 font-medium"><FileText class="size-4 text-accent" />{{ t('teams.requirements.documents') }}</h4>
-      <p class="text-small text-faint">{{ t('teams.requirements.documentsHint') }}</p>
+    <div class="min-w-0 space-y-2" :class="{ 'w-52 max-w-full': compact }">
+      <h4 v-if="!compact" class="flex items-center gap-1.5 font-medium"><FileText class="size-4 text-accent" />{{ t('teams.requirements.documents') }}</h4>
+      <p v-if="!compact" class="text-small text-faint">{{ t('teams.requirements.documentsHint') }}</p>
+      <button ref="docTrigger" type="button" :disabled="disabled" :aria-expanded="docsOpen" :aria-controls="documentPanelId"
+        class="vxs-btn vxs-btn--outlined vxs-compact w-full text-left text-small" :class="{ 'px-2.5': compact }"
+        @click="toggleDocuments" @keydown.esc="docsOpen && closeDocuments($event)">
+        <FileText v-if="compact" class="size-4 shrink-0 text-faint" aria-hidden="true" />
+        <Plus v-else class="size-3.5 shrink-0" aria-hidden="true" />
+        <span class="min-w-0 flex-1">{{ t(compact ? 'teams.requirements.documents' : 'teams.requirements.addDocument') }}</span>
+      </button>
       <ul v-if="combinedDocuments.length" class="space-y-1.5">
         <li v-for="path in combinedDocuments" :key="path" class="flex min-w-0 items-center gap-2 rounded-md border border-line bg-inset px-2 py-1.5">
           <div class="min-w-0 flex-1">
-            <p class="truncate text-small font-medium" :title="path">{{ docsByPath.get(path)?.title || path }}</p>
-            <p v-if="docsByPath.get(path)?.title" class="truncate font-mono text-small text-faint" :title="path">{{ path }}</p>
+            <p class="truncate text-small font-medium" :data-vxs-tooltip="path">{{ docsByPath.get(path)?.title || path }}</p>
+            <p v-if="docsByPath.get(path)?.title" class="truncate font-mono text-small text-faint" :data-vxs-tooltip="path">{{ path }}</p>
             <p v-if="docs !== null && !docsError && !docsByPath.has(path)" class="text-small text-warning">{{ t('teams.requirements.missingDocument') }}</p>
             <span v-if="inheritedDocuments.includes(path)" class="mt-0.5 inline-flex items-center gap-1 text-small text-faint">
               <LockKeyhole class="size-3" />{{ t('teams.requirements.inherited') }}
             </span>
           </div>
           <button v-if="documents.includes(path)" type="button" :disabled="disabled"
-            class="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-danger focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+            class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
             :aria-label="t('teams.requirements.removeDocument', { name: docsByPath.get(path)?.title || path })"
             @click="emit('update:documents', documents.filter(name => name !== path))"><X class="size-3.5" /></button>
         </li>
       </ul>
-      <button ref="docTrigger" type="button" :disabled="disabled" :aria-expanded="docsOpen" :aria-controls="documentPanelId"
-        class="flex w-full items-center gap-2 rounded-md border border-line bg-inset px-2.5 py-2 text-left text-small text-muted hover:border-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
-        @click="toggleDocuments"><Plus class="size-3.5" />{{ t('teams.requirements.addDocument') }}</button>
       <div v-if="docsOpen" :id="documentPanelId" class="overflow-hidden rounded-md border border-line bg-surface" @keydown.esc="closeDocuments" @keydown="navigateDocuments">
         <div class="flex items-center gap-2 border-b border-line px-2.5 py-2">
           <Search class="size-3.5 shrink-0 text-faint" />
-          <input ref="searchInput" v-model="query" type="search" :placeholder="t('teams.requirements.searchDocuments')" :aria-label="t('teams.requirements.searchDocuments')" class="min-w-0 flex-1 bg-transparent text-small outline-none placeholder:text-faint" />
+          <input ref="searchInput" v-model="query" type="search" :placeholder="t('teams.requirements.searchDocuments')" :aria-label="t('teams.requirements.searchDocuments')" class="vxs-field vxs-field--search vxs-compact min-w-0 flex-1 text-small" />
         </div>
         <p v-if="docsLoading" class="px-3 py-3 text-small text-faint" role="status">{{ t('common.loading') }}</p>
         <div v-else-if="docsError" class="space-y-2 p-3">
           <p class="text-small text-danger" role="alert">{{ docsError }}</p>
-          <button type="button" class="rounded-md border border-line px-2 py-1 text-small hover:bg-hover" @click="loadDocuments">{{ t('common.retry') }}</button>
+          <button type="button" class="vxs-btn vxs-btn--outlined vxs-compact text-small" @click="loadDocuments">{{ t('common.retry') }}</button>
         </div>
         <ul v-else-if="availableDocuments.length" ref="docResults" class="max-h-52 overflow-y-auto p-1">
           <li v-for="doc in availableDocuments" :key="doc.path">
-            <button type="button" :disabled="disabled" class="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-hover focus-visible:bg-accent-soft focus-visible:outline-none disabled:opacity-50" @click="addDocument(doc.path)">
+            <button type="button" :disabled="disabled" class="vxs-list-action flex w-full items-center gap-2 text-left" @click="addDocument(doc.path)">
               <FileText class="size-4 shrink-0 text-faint" />
-              <span class="min-w-0 flex-1"><span class="block truncate text-small font-medium">{{ doc.title }}</span><span class="block truncate font-mono text-small text-faint" :title="doc.path">{{ doc.path }}</span></span>
+              <span class="min-w-0 flex-1"><span class="block truncate text-small font-medium">{{ doc.title }}</span><span class="block truncate font-mono text-small text-faint" :data-vxs-tooltip="doc.path">{{ doc.path }}</span></span>
               <Plus class="size-3.5 shrink-0 text-faint" />
             </button>
           </li>

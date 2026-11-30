@@ -9,13 +9,23 @@ import { t } from '@/i18n'
 
 const transport = vi.hoisted(() => ({ upload: vi.fn(), reviewUpload: vi.fn() }))
 vi.mock('@/api/client', () => ({
-  api: { removeTaskAttachment: vi.fn() }, uploadAttachment: transport.upload,
+  api: { removeTaskAttachment: vi.fn(), docs: vi.fn(async () => [{ path: 'guides/start.md', title: 'Start guide' }]) }, uploadAttachment: transport.upload,
   uploadTaskAttachment: transport.reviewUpload,
   attachmentUrl: (reference: string) => `/attachment/${reference}`,
   taskAttachmentUrl: () => '/task-attachment',
 }))
 vi.mock('@/stores/session', () => ({ useSessionStore: () => ({ project: { root: 'D:/close-task' } }) }))
 vi.mock('@/stores/teams', () => ({ useTeamsStore: () => teams }))
+vi.mock('@/stores/skills', () => ({
+  useSkillsStore: () => ({ skills: null, subscribe: vi.fn(), load: vi.fn() }),
+}))
+vi.mock('@/components/skills/SkillPicker.vue', () => ({
+  default: {
+    props: ['placeholder', 'disabled'],
+    emits: ['select'],
+    template: '<button :disabled="disabled" @click="$emit(\'select\', \'guide\')">{{ placeholder }}</button>',
+  },
+}))
 // Keep before/controls slots: the actual brief AttachmentPicker is in #before.
 vi.mock('./ConversationPanel.vue', () => ({ default: { template: '<div><slot name="before" /><slot name="controls" /></div>' } }))
 vi.mock('./MemberMark.vue', () => ({ default: { template: '<span />' } }))
@@ -79,7 +89,7 @@ function button(label: string, within: ParentNode = root) {
   return found!
 }
 async function edit() {
-  root.querySelector<HTMLButtonElement>(`button[title="${t('taskDetail.header.edit')}"]`)!.click()
+  root.querySelector<HTMLButtonElement>(`button[aria-label="${t('taskDetail.header.edit')}"]`)!.click()
   await flush()
 }
 async function type(selector: string, value: string) {
@@ -145,6 +155,40 @@ afterEach(async () => {
   root.remove()
   vi.useRealTimers()
   expect(await rendererCloseBarrier.prepare()).toBe(true)
+})
+
+it('places required context by the attachment button and saves task-only selections', async () => {
+  await mount()
+  const actions = button(t('attachments.add')).parentElement!
+  button(t('teams.requirements.skills'), actions).click()
+  await flush()
+  expect(teams.updateTask).toHaveBeenLastCalledWith(task.id, { required_skills: ['guide'] })
+  button(t('teams.requirements.documents'), actions).click()
+  await flush()
+  const search = root.querySelector<HTMLInputElement>('input[type=search]')!
+  expect(document.activeElement).toBe(search)
+  const guide = [...actions.querySelectorAll('button')].find(item => item.textContent?.includes('guides/start.md'))!
+  guide.click()
+  await flush()
+  expect(teams.updateTask).toHaveBeenLastCalledWith(task.id, { required_documents: ['guides/start.md'] })
+
+  const remove = t('teams.requirements.removeDocument', { name: 'Start guide' })
+  actions.querySelector<HTMLButtonElement>(`button[aria-label="${remove}"]`)!.click()
+  await flush()
+  expect(teams.updateTask).toHaveBeenLastCalledWith(task.id, { required_documents: [] })
+})
+
+it('shows a rejected context edit without changing the saved requirements', async () => {
+  teams.updateTask.mockImplementationOnce(async () => {
+    teams.error = 'Required skill is unavailable'
+    return false
+  })
+  await mount()
+  button(t('teams.requirements.skills')).click()
+  await flush()
+  expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe(teams.error)
+  expect(task.required_skills).toBeUndefined()
+  teams.error = null
 })
 
 describe('mounted TaskDetail close guard', () => {
@@ -327,9 +371,9 @@ describe('remote control placement', () => {
     await mount()
     const header = root.querySelector('header')!
     const actions = [...header.querySelectorAll<HTMLButtonElement>('button')]
-    const remote = actions.findIndex(element => element.title === t('taskDetail.remote.title'))
-    const edit = actions.findIndex(element => element.title === t('taskDetail.header.edit'))
-    const close = actions.findIndex(element => element.title === t('common.close'))
+    const remote = actions.findIndex(element => element.getAttribute('aria-label') === t('taskDetail.remote.title'))
+    const edit = actions.findIndex(element => element.getAttribute('aria-label') === t('taskDetail.header.edit'))
+    const close = actions.findIndex(element => element.getAttribute('aria-label') === t('common.close'))
     expect(remote).toBeGreaterThanOrEqual(0)
     expect(remote).toBeLessThan(edit)
     expect(edit).toBeLessThan(close)
@@ -347,7 +391,7 @@ describe('remote control placement', () => {
   it('does not offer session controls for a human task', async () => {
     task.assignee = { kind: 'human' } as NonNullable<Task['assignee']>
     await mount()
-    expect(root.querySelector(`button[title="${t('taskDetail.remote.title')}"]`)).toBeNull()
+    expect(root.querySelector(`button[aria-label="${t('taskDetail.remote.title')}"]`)).toBeNull()
     expect(root.querySelector('footer')?.textContent).not.toContain(t('taskDetail.remote.title'))
   })
 })

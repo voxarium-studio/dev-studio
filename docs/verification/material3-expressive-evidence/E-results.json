@@ -1,0 +1,7304 @@
+{
+  "runtime": {
+    "node": "24.22.1",
+    "acorn": "8.18.0",
+    "ada": "4.0.0",
+    "amaro": "1.1.11",
+    "ares": "1.34.9",
+    "brotli": "1.2.0",
+    "cldr": "48.0",
+    "icu": "78.2",
+    "llhttp": "9.4.3",
+    "merve": "1.2.2",
+    "modules": "150",
+    "napi": "10",
+    "nbytes": "0.1.4",
+    "ncrypto": "0.0.1",
+    "nghttp2": "1.70.0",
+    "nghttp3": "",
+    "ngtcp2": "",
+    "openssl": "0.0.0",
+    "simdjson": "4.6.11",
+    "simdutf": "7.7.0",
+    "sqlite": "3.53.4",
+    "tz": "2026e",
+    "undici": "7.30.1",
+    "unicode": "17.0",
+    "uv": "1.52.1",
+    "uvwasi": "0.0.23",
+    "v8": "15.6.75.19-electron.0",
+    "zlib": "1.3.2.1-motley",
+    "zstd": "1.6.0",
+    "electron": "45.1.0",
+    "chrome": "156.0.8078.49"
+  },
+  "version": {
+    "version": "53072eb"
+  },
+  "viewport": [
+    900,
+    740
+  ],
+  "sources": {
+    "frontend/src/main.ts": "d0205619e95051bfeb447a00c5348cd05fa35cc422e04b733a3d70d1d748acb2",
+    "frontend/src/DesktopShell.vue": "677355bc24ba5f46d6f7b0710a34c3632886f1e3b1c001fc5cc85204186744d9",
+    "frontend/src/desktop/tabs.ts": "df708e090f3ad39444b1e6b19635bd271aa1a6b9f97e5c90cafcf66e8bee4690",
+    "frontend/src/components/layout/ProjectTabStrip.vue": "80b73f99ce87c541dac0c8045457b3bc8f2de99118ac48c92fa663c842294b22",
+    "frontend/src/styles/controls.css": "78c532b2e5a560c54235dbe9c645d22e28a7df15868f3fa8e3919bbae328b0a3",
+    "backend/plugins_builtin/graphify/frontend/SettingsPage.js": "ebbcd67080f3a4bdbdf77bd9d8921827ecb20d1318e886180103f2821707b903",
+    "desktop/tab-drag.cjs": "8eea7799d058e677b60680ff4abae4d9411d2225f262a6a7cd0dce9344e091b7",
+    "desktop/tabs.cjs": "3d47da69ada6c9a6a5f646c07a5fe38db699e0076bfaf127d4015fbc89d777f4",
+    "desktop/test/tab-drag.test.cjs": "3a6947179292f429303e7e95e742620f83e7e88d915e59d76e2e17a4ed3d5908",
+    "desktop/test/tab-drag-ipc.test.cjs": "444cd23e8828464755fd7e3ad53e23abd84615ca6ddf66802060bc759458f8e4"
+  },
+  "shell": {
+    "initial": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t0",
+      "focus": null,
+      "detachFocused": false,
+      "order": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": false,
+      "outline": "rgb(255, 255, 255) none 3px",
+      "scroll": 0,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t0",
+        "t1",
+        "t2"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [],
+      "events": []
+    },
+    "swipeStart": {
+      "x": 660,
+      "y": 24,
+      "hit": "t2",
+      "width": 215.09375,
+      "height": 40
+    },
+    "swipe": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t0",
+      "focus": null,
+      "detachFocused": false,
+      "order": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": false,
+      "outline": "rgb(255, 255, 255) none 3px",
+      "scroll": 345,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t1",
+        "t2",
+        "t3"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        }
+      ]
+    },
+    "tapStart": {
+      "x": 629,
+      "y": 24,
+      "hit": "t3",
+      "width": 215.09375,
+      "height": 40
+    },
+    "tap": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t3",
+      "focus": "t3",
+      "detachFocused": false,
+      "order": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": false,
+      "outline": "rgb(26, 235, 255) solid 1px",
+      "scroll": 498,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t1",
+        "t2",
+        "t3",
+        "t4"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 1,
+            "tabId": "t3",
+            "tabRevision": 1
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        }
+      ]
+    },
+    "mouseClickPoint": {
+      "x": 694,
+      "y": 24,
+      "hit": "t4",
+      "width": 215.09375,
+      "height": 40
+    },
+    "mouseClick": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t4",
+      "focus": "t4",
+      "detachFocused": false,
+      "order": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": false,
+      "outline": "rgb(26, 235, 255) solid 1px",
+      "scroll": 923,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t3",
+        "t4",
+        "t5"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 1,
+            "tabId": "t3",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1,
+            "point": {
+              "x": 694,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        }
+      ]
+    },
+    "mouseDragStart": {
+      "x": 123,
+      "y": 24,
+      "hit": "t3",
+      "width": 215.09375,
+      "height": 40
+    },
+    "mouseCaptureBeforeMove": {
+      "id": 1,
+      "held": true
+    },
+    "mouseDrag": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t4",
+      "focus": "t3",
+      "detachFocused": false,
+      "order": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": false,
+      "outline": "rgb(255, 255, 255) none 3px",
+      "scroll": 923,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t3",
+        "t4",
+        "t5"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 1,
+            "tabId": "t3",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1,
+            "point": {
+              "x": 694,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t3",
+            "tabRevision": 1,
+            "point": {
+              "x": 123,
+              "y": 24
+            }
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 0,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        }
+      ]
+    },
+    "mouseCaptureAfterRelease": false,
+    "keyEnd": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t10",
+      "focus": "t10",
+      "detachFocused": false,
+      "order": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": true,
+      "outline": "rgb(26, 235, 255) solid 2px",
+      "scroll": 2488,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t9",
+        "t10"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 1,
+            "tabId": "t3",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1,
+            "point": {
+              "x": 694,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t3",
+            "tabRevision": 1,
+            "point": {
+              "x": 123,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 0,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        }
+      ]
+    },
+    "keyWrap": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t0",
+      "focus": "t0",
+      "detachFocused": false,
+      "order": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": true,
+      "outline": "rgb(26, 235, 255) solid 2px",
+      "scroll": 0,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t0",
+        "t1",
+        "t2"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 1,
+            "tabId": "t3",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1,
+            "point": {
+              "x": 694,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t3",
+            "tabRevision": 1,
+            "point": {
+              "x": 123,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 4,
+            "tabId": "t0",
+            "tabRevision": 1
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 0,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        }
+      ]
+    },
+    "keyWrapLeft": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t10",
+      "focus": "t10",
+      "detachFocused": false,
+      "order": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": true,
+      "outline": "rgb(26, 235, 255) solid 2px",
+      "scroll": 2488,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t9",
+        "t10"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 1,
+            "tabId": "t3",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1,
+            "point": {
+              "x": 694,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t3",
+            "tabRevision": 1,
+            "point": {
+              "x": 123,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 4,
+            "tabId": "t0",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 5,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 0,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        }
+      ]
+    },
+    "keyHome": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t0",
+      "focus": "t0",
+      "detachFocused": false,
+      "order": [
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": true,
+      "outline": "rgb(26, 235, 255) solid 2px",
+      "scroll": 0,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t0",
+        "t1",
+        "t2"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 1,
+            "tabId": "t3",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1,
+            "point": {
+              "x": 694,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t3",
+            "tabRevision": 1,
+            "point": {
+              "x": 123,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 4,
+            "tabId": "t0",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 5,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 6,
+            "tabId": "t0",
+            "tabRevision": 1
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 0,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        }
+      ]
+    },
+    "keyContext": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t0",
+      "focus": "t0",
+      "detachFocused": true,
+      "order": [
+        "t1",
+        "t0",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": true,
+      "outline": "rgb(26, 235, 255) solid 2px",
+      "scroll": 0,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t1",
+        "t0",
+        "t2"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 1,
+            "tabId": "t3",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1,
+            "point": {
+              "x": 694,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t3",
+            "tabRevision": 1,
+            "point": {
+              "x": 123,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 4,
+            "tabId": "t0",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 5,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 6,
+            "tabId": "t0",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "reorderTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 7,
+            "tabId": "t0",
+            "tabRevision": 1,
+            "index": 1
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 0,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        }
+      ]
+    },
+    "keyDetach": {
+      "theme": "dark",
+      "forced": true,
+      "reduced": true,
+      "active": "t0",
+      "focus": "t0",
+      "detachFocused": true,
+      "order": [
+        "t1",
+        "t0",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10"
+      ],
+      "focusVisible": true,
+      "outline": "rgb(26, 235, 255) solid 2px",
+      "scroll": 0,
+      "max": 2488,
+      "viewport": 650,
+      "zone": [
+        48,
+        698
+      ],
+      "visibleIds": [
+        "t1",
+        "t0",
+        "t2"
+      ],
+      "touchAction": "pan-x",
+      "tabRegion": "no-drag",
+      "stripRegion": "no-drag",
+      "navRegion": "drag",
+      "trace": [
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 1,
+            "tabId": "t3",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1,
+            "point": {
+              "x": 694,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 2,
+            "tabId": "t4",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "beginDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t3",
+            "tabRevision": 1,
+            "point": {
+              "x": 123,
+              "y": 24
+            }
+          }
+        },
+        {
+          "name": "cancelDrag",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "token": "mock-lease"
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 3,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 4,
+            "tabId": "t0",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 5,
+            "tabId": "t10",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "activateTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 6,
+            "tabId": "t0",
+            "tabRevision": 1
+          }
+        },
+        {
+          "name": "reorderTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 7,
+            "tabId": "t0",
+            "tabRevision": 1,
+            "index": 1
+          }
+        },
+        {
+          "name": "detachTab",
+          "req": {
+            "windowId": "w1",
+            "windowRevision": 8,
+            "tabId": "t0",
+            "tabRevision": 1
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 660,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 648,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 636,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointercancel",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t2",
+          "pointer": "touch",
+          "id": 2,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "touch",
+          "id": 3,
+          "trusted": true,
+          "x": 629,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t4",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 694,
+          "y": 24,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 0,
+          "button": -1,
+          "held": false
+        },
+        {
+          "type": "pointerdown",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 123,
+          "y": 24,
+          "buttons": 1,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "gotpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 143,
+          "y": 24,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointermove",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 1,
+          "button": -1,
+          "held": true
+        },
+        {
+          "type": "pointerup",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": true
+        },
+        {
+          "type": "lostpointercapture",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "tab": "t3",
+          "pointer": "mouse",
+          "id": 1,
+          "trusted": true,
+          "x": 163,
+          "y": 99,
+          "buttons": 0,
+          "button": 0,
+          "held": false
+        },
+        {
+          "type": "click",
+          "pointer": "",
+          "id": -1,
+          "trusted": true,
+          "x": 0,
+          "y": 0,
+          "buttons": 0,
+          "button": 0
+        }
+      ]
+    }
+  },
+  "graphify": {
+    "light-normal-full": {
+      "0": {
+        "theme": "light",
+        "reduced": false,
+        "forced": false,
+        "roles": {
+          "Canvas": "rgb(255, 255, 255)",
+          "CanvasText": "rgb(0, 0, 0)",
+          "Highlight": "rgb(0, 120, 212)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "0",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(220, 220, 220)",
+          "outlineColor": "rgb(23, 23, 23)",
+          "outlineWidth": "3px",
+          "outlineStyle": "none",
+          "forcedAdjust": "auto"
+        },
+        "fill": {
+          "width": 0,
+          "inlineWidth": "0%",
+          "bg": "color(srgb 0.182118 0.118588 0.273882)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 0,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 10.98
+      },
+      "42": {
+        "theme": "light",
+        "reduced": false,
+        "forced": false,
+        "roles": {
+          "Canvas": "rgb(255, 255, 255)",
+          "CanvasText": "rgb(0, 0, 0)",
+          "Highlight": "rgb(0, 120, 212)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "42",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(220, 220, 220)",
+          "outlineColor": "rgb(23, 23, 23)",
+          "outlineWidth": "3px",
+          "outlineStyle": "none",
+          "forcedAdjust": "auto"
+        },
+        "fill": {
+          "width": 248.625,
+          "inlineWidth": "42%",
+          "bg": "color(srgb 0.182118 0.118588 0.273882)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 42,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 10.98
+      },
+      "100": {
+        "theme": "light",
+        "reduced": false,
+        "forced": false,
+        "roles": {
+          "Canvas": "rgb(255, 255, 255)",
+          "CanvasText": "rgb(0, 0, 0)",
+          "Highlight": "rgb(0, 120, 212)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "100",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(220, 220, 220)",
+          "outlineColor": "rgb(23, 23, 23)",
+          "outlineWidth": "3px",
+          "outlineStyle": "none",
+          "forcedAdjust": "auto"
+        },
+        "fill": {
+          "width": 592,
+          "inlineWidth": "100%",
+          "bg": "color(srgb 0.182118 0.118588 0.273882)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 100,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 10.98
+      },
+      "unknown": {
+        "theme": "light",
+        "reduced": false,
+        "forced": false,
+        "roles": {
+          "Canvas": "rgb(255, 255, 255)",
+          "CanvasText": "rgb(0, 0, 0)",
+          "Highlight": "rgb(0, 120, 212)"
+        },
+        "label": "Indexing…",
+        "ariaNow": null,
+        "hint": {
+          "text": "Progress is unknown.",
+          "visible": true
+        },
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(220, 220, 220)",
+          "outlineColor": "rgb(23, 23, 23)",
+          "outlineWidth": "3px",
+          "outlineStyle": "none",
+          "forcedAdjust": "auto"
+        },
+        "fill": null,
+        "mark": {
+          "width": "12px",
+          "height": "4px",
+          "bg": "color(srgb 0.182118 0.118588 0.273882)",
+          "content": "\"\"",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "description": "Progress is unknown.",
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 10.98
+      }
+    },
+    "light-forced-reduce": {
+      "0": {
+        "theme": "light",
+        "reduced": true,
+        "forced": true,
+        "roles": {
+          "Canvas": "rgb(255, 255, 255)",
+          "CanvasText": "rgb(0, 0, 0)",
+          "Highlight": "rgb(55, 0, 110)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "0",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(255, 255, 255)",
+          "outlineColor": "rgb(0, 0, 0)",
+          "outlineWidth": "1px",
+          "outlineStyle": "solid",
+          "forcedAdjust": "none"
+        },
+        "fill": {
+          "width": 0,
+          "inlineWidth": "0%",
+          "bg": "rgb(55, 0, 110)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 0,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 15.13
+      },
+      "42": {
+        "theme": "light",
+        "reduced": true,
+        "forced": true,
+        "roles": {
+          "Canvas": "rgb(255, 255, 255)",
+          "CanvasText": "rgb(0, 0, 0)",
+          "Highlight": "rgb(55, 0, 110)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "42",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(255, 255, 255)",
+          "outlineColor": "rgb(0, 0, 0)",
+          "outlineWidth": "1px",
+          "outlineStyle": "solid",
+          "forcedAdjust": "none"
+        },
+        "fill": {
+          "width": 248.625,
+          "inlineWidth": "42%",
+          "bg": "rgb(55, 0, 110)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 42,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 15.13
+      },
+      "100": {
+        "theme": "light",
+        "reduced": true,
+        "forced": true,
+        "roles": {
+          "Canvas": "rgb(255, 255, 255)",
+          "CanvasText": "rgb(0, 0, 0)",
+          "Highlight": "rgb(55, 0, 110)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "100",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(255, 255, 255)",
+          "outlineColor": "rgb(0, 0, 0)",
+          "outlineWidth": "1px",
+          "outlineStyle": "solid",
+          "forcedAdjust": "none"
+        },
+        "fill": {
+          "width": 592,
+          "inlineWidth": "100%",
+          "bg": "rgb(55, 0, 110)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 100,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 15.13
+      },
+      "unknown": {
+        "theme": "light",
+        "reduced": true,
+        "forced": true,
+        "roles": {
+          "Canvas": "rgb(255, 255, 255)",
+          "CanvasText": "rgb(0, 0, 0)",
+          "Highlight": "rgb(55, 0, 110)"
+        },
+        "label": "Indexing…",
+        "ariaNow": null,
+        "hint": {
+          "text": "Progress is unknown.",
+          "visible": true
+        },
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(255, 255, 255)",
+          "outlineColor": "rgb(0, 0, 0)",
+          "outlineWidth": "1px",
+          "outlineStyle": "solid",
+          "forcedAdjust": "none"
+        },
+        "fill": null,
+        "mark": {
+          "width": "12px",
+          "height": "4px",
+          "bg": "rgb(55, 0, 110)",
+          "content": "\"\"",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "description": "Progress is unknown.",
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 15.13
+      }
+    },
+    "dark-normal-full": {
+      "0": {
+        "theme": "dark",
+        "reduced": false,
+        "forced": false,
+        "roles": {
+          "Canvas": "rgb(18, 18, 18)",
+          "CanvasText": "rgb(255, 255, 255)",
+          "Highlight": "rgb(25, 103, 210)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "0",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(71, 71, 71)",
+          "outlineColor": "rgb(226, 226, 226)",
+          "outlineWidth": "3px",
+          "outlineStyle": "none",
+          "forcedAdjust": "auto"
+        },
+        "fill": {
+          "width": 0,
+          "inlineWidth": "0%",
+          "bg": "color(srgb 0.871529 0.825647 0.937804)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 0,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 6.47
+      },
+      "42": {
+        "theme": "dark",
+        "reduced": false,
+        "forced": false,
+        "roles": {
+          "Canvas": "rgb(18, 18, 18)",
+          "CanvasText": "rgb(255, 255, 255)",
+          "Highlight": "rgb(25, 103, 210)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "42",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(71, 71, 71)",
+          "outlineColor": "rgb(226, 226, 226)",
+          "outlineWidth": "3px",
+          "outlineStyle": "none",
+          "forcedAdjust": "auto"
+        },
+        "fill": {
+          "width": 248.625,
+          "inlineWidth": "42%",
+          "bg": "color(srgb 0.871529 0.825647 0.937804)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 42,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 6.47
+      },
+      "100": {
+        "theme": "dark",
+        "reduced": false,
+        "forced": false,
+        "roles": {
+          "Canvas": "rgb(18, 18, 18)",
+          "CanvasText": "rgb(255, 255, 255)",
+          "Highlight": "rgb(25, 103, 210)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "100",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(71, 71, 71)",
+          "outlineColor": "rgb(226, 226, 226)",
+          "outlineWidth": "3px",
+          "outlineStyle": "none",
+          "forcedAdjust": "auto"
+        },
+        "fill": {
+          "width": 592,
+          "inlineWidth": "100%",
+          "bg": "color(srgb 0.871529 0.825647 0.937804)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 100,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 6.47
+      },
+      "unknown": {
+        "theme": "dark",
+        "reduced": false,
+        "forced": false,
+        "roles": {
+          "Canvas": "rgb(18, 18, 18)",
+          "CanvasText": "rgb(255, 255, 255)",
+          "Highlight": "rgb(25, 103, 210)"
+        },
+        "label": "Indexing…",
+        "ariaNow": null,
+        "hint": {
+          "text": "Progress is unknown.",
+          "visible": true
+        },
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(71, 71, 71)",
+          "outlineColor": "rgb(226, 226, 226)",
+          "outlineWidth": "3px",
+          "outlineStyle": "none",
+          "forcedAdjust": "auto"
+        },
+        "fill": null,
+        "mark": {
+          "width": "12px",
+          "height": "4px",
+          "bg": "color(srgb 0.871529 0.825647 0.937804)",
+          "content": "\"\"",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "description": "Progress is unknown.",
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 6.47
+      }
+    },
+    "dark-forced-reduce": {
+      "0": {
+        "theme": "dark",
+        "reduced": true,
+        "forced": true,
+        "roles": {
+          "Canvas": "rgb(0, 0, 0)",
+          "CanvasText": "rgb(255, 255, 255)",
+          "Highlight": "rgb(26, 235, 255)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "0",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(0, 0, 0)",
+          "outlineColor": "rgb(255, 255, 255)",
+          "outlineWidth": "1px",
+          "outlineStyle": "solid",
+          "forcedAdjust": "none"
+        },
+        "fill": {
+          "width": 0,
+          "inlineWidth": "0%",
+          "bg": "rgb(26, 235, 255)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 0,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 14.37
+      },
+      "42": {
+        "theme": "dark",
+        "reduced": true,
+        "forced": true,
+        "roles": {
+          "Canvas": "rgb(0, 0, 0)",
+          "CanvasText": "rgb(255, 255, 255)",
+          "Highlight": "rgb(26, 235, 255)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "42",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(0, 0, 0)",
+          "outlineColor": "rgb(255, 255, 255)",
+          "outlineWidth": "1px",
+          "outlineStyle": "solid",
+          "forcedAdjust": "none"
+        },
+        "fill": {
+          "width": 248.625,
+          "inlineWidth": "42%",
+          "bg": "rgb(26, 235, 255)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 42,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 14.37
+      },
+      "100": {
+        "theme": "dark",
+        "reduced": true,
+        "forced": true,
+        "roles": {
+          "Canvas": "rgb(0, 0, 0)",
+          "CanvasText": "rgb(255, 255, 255)",
+          "Highlight": "rgb(26, 235, 255)"
+        },
+        "label": "Indexing…",
+        "ariaNow": "100",
+        "hint": null,
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(0, 0, 0)",
+          "outlineColor": "rgb(255, 255, 255)",
+          "outlineWidth": "1px",
+          "outlineStyle": "solid",
+          "forcedAdjust": "none"
+        },
+        "fill": {
+          "width": 592,
+          "inlineWidth": "100%",
+          "bg": "rgb(26, 235, 255)",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "mark": {
+          "width": "auto",
+          "height": "auto",
+          "bg": "rgba(0, 0, 0, 0)",
+          "content": "none",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "value": 100,
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 14.37
+      },
+      "unknown": {
+        "theme": "dark",
+        "reduced": true,
+        "forced": true,
+        "roles": {
+          "Canvas": "rgb(0, 0, 0)",
+          "CanvasText": "rgb(255, 255, 255)",
+          "Highlight": "rgb(26, 235, 255)"
+        },
+        "label": "Indexing…",
+        "ariaNow": null,
+        "hint": {
+          "text": "Progress is unknown.",
+          "visible": true
+        },
+        "track": {
+          "width": 592,
+          "height": 4,
+          "bg": "rgb(0, 0, 0)",
+          "outlineColor": "rgb(255, 255, 255)",
+          "outlineWidth": "1px",
+          "outlineStyle": "solid",
+          "forcedAdjust": "none"
+        },
+        "fill": null,
+        "mark": {
+          "width": "12px",
+          "height": "4px",
+          "bg": "rgb(26, 235, 255)",
+          "content": "\"\"",
+          "transition": "0s",
+          "animation": "none"
+        },
+        "animations": [],
+        "ax": {
+          "name": "Indexing…",
+          "description": "Progress is unknown.",
+          "range": [
+            {
+              "name": "valuemin",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            },
+            {
+              "name": "valuemax",
+              "value": {
+                "type": "number",
+                "value": 100
+              }
+            },
+            {
+              "name": "valuetext",
+              "value": {
+                "type": "string",
+                "value": ""
+              }
+            }
+          ]
+        },
+        "contrast": 14.37
+      }
+    }
+  },
+  "requests": [
+    [
+      "dark",
+      "GET",
+      "/"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/index-CmzQNY3N.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/runtime-core.esm-bundler-DZo3dYLJ.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/preload-helper-BLdHbfdN.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/i18n-CddldciO.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/index-HkasPseN.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/DesktopShell-CdJBhUJ9.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/DesktopTitleBar-cuJp0v2-.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/copy-CSvVFZIK.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/createLucideIcon-Bgk0xl7Z.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/minus-RNRKA23q.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/square-B0y02GhR.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/x-0jex7ErP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/_plugin-vue_export-helper-BDNMzG2s.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/DesktopTitleBar-J06Ymh5j.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/arrow-up-right-CBZGcoHo.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/plus-DvneEn22.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/I18nT-BojBD1fa.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/shell-color-mode-DQdqPcHA.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/DesktopShell-CLwOZGMn.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/AlloVariable-DL4r9rBU.woff2"
+    ],
+    [
+      "dark",
+      "GET",
+      "/studio-logo.png"
+    ],
+    [
+      "light",
+      "GET",
+      "/plugins/graphify/settings"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/index-CmzQNY3N.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/runtime-core.esm-bundler-DZo3dYLJ.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/preload-helper-BLdHbfdN.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/i18n-CddldciO.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/index-HkasPseN.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/App-DY-RnyVZ.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/pinia-bGUvs3Gb.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/rolldown-runtime-XKyaHtl9.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/client-BATAuTsC.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/page-state-BFctA6_i.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/connection-A8Ze-XkS.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/arrow-left-HoSFMc8Z.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/createLucideIcon-Bgk0xl7Z.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/chevron-down-5_GcYENN.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/task-write-paths-DvYsx2QX.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/member-icons-BGO9SMMf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/wrench-ruKtZbQM.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/git-branch-BD1YDNnI.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/sliders-horizontal-CFSx7vrf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/links-TioS1p3G.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/lib-BYTx5dqz.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/RequiredContextEditor-BJCuv2Ai.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/check-BfhvYDxF.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/file-text-BKaFPwII.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/skills-BWk9ZPEa.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/skills-BmJCic1N.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/plus-DvneEn22.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/search-Cnr9Tsjv.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/x-0jex7ErP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/MemberMark-BygiI7H8.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ModalDialog-BxSeF-NP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/_plugin-vue_export-helper-BDNMzG2s.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/dist-Bo6f7lZw.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/floating-ui.dom--s4ycYRl.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/RequiredContextEditor-BQfGGg29.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/chevron-right-CiD7xQuP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/pencil-C8SpJYMR.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/plug-B_YGCq8v.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/refresh-cw-dJttaOxi.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/close-barrier-wHL4JwlD.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/transcript-CV6kr_dx.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/status-BlWonbZl.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/chat-mh235c5Y.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/session-BZjrajqE.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/docs-Dta_Sw-z.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/theme-r2L28pF-.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/appearance-CHRb0J6h.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/shell-color-mode-DQdqPcHA.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/teams-BeJfLlgQ.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/CodeCopyButton-XbZPaV7l.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/copy-CSvVFZIK.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ModelSelector-CBd5YfQf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ModelSelector-MK5rRhJ0.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/use-highlight-Cap-dsgo.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/extensions-jKcl5Ixy.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/task-write-paths-CT8xsTvg.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/square-B0y02GhR.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/trash-2-BL1Oe_Ro.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/task-composer-a9ZrZvQA.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/I18nT-BojBD1fa.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/producer-Dy9EVtaq.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/play-VvQ4Ptc5.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/SegmentedControl-Bl6imm5C.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ai-access-C2OwpKeY.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ai-access-CTT-QADF.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/notifications-BfUQngnv.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/loader-circle-BPIT4cUk.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/updates-BiWYcgWQ.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/blocks-CHsZlTSF.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/folder-tree-B6oDgx-B.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/info-C8ynFziP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/waypoints-D6r5OA_a.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/workflow-BmdzWKTI.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/zap-ByyBYu6B.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/triangle-alert-xsVNIf02.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/circle-check-B7sF2opM.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/loader-QZsTR947.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/grammars-vot6nNkf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/vue-flow-core-CxEMzOlP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/router-CLtzIxOV.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/vcs-B0KTA7zK.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/DesktopTitleBar-cuJp0v2-.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/minus-RNRKA23q.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/DesktopTitleBar-J06Ymh5j.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/App-0jtMklHb.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/project"
+    ],
+    [
+      "light",
+      "GET",
+      "/studio-logo.png"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/NotFoundView-CzQ26GSf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/EmptyState-BjYzkGnS.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/AlloVariable-DL4r9rBU.woff2"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ProjectSwitcher-DoA-xWlV.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/sync"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/project/task-counts"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/project"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/status"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/updates"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/search/providers"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/chats"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/settings/api-backends"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/plugins/pages"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/project/task-counts"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/plugins/graphify/assets/SettingsPage.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/plugins/graphify/settings"
+    ],
+    [
+      "light",
+      "POST",
+      "/api/plugins/graphify/actions/status"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/teams/member-options"
+    ],
+    [
+      "light",
+      "GET",
+      "/plugins/graphify/settings"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/index-CmzQNY3N.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/runtime-core.esm-bundler-DZo3dYLJ.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/preload-helper-BLdHbfdN.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/i18n-CddldciO.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/index-HkasPseN.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/App-DY-RnyVZ.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/pinia-bGUvs3Gb.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/rolldown-runtime-XKyaHtl9.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/client-BATAuTsC.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/page-state-BFctA6_i.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/connection-A8Ze-XkS.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/arrow-left-HoSFMc8Z.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/createLucideIcon-Bgk0xl7Z.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/chevron-down-5_GcYENN.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/task-write-paths-DvYsx2QX.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/member-icons-BGO9SMMf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/wrench-ruKtZbQM.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/git-branch-BD1YDNnI.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/sliders-horizontal-CFSx7vrf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/links-TioS1p3G.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/lib-BYTx5dqz.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/RequiredContextEditor-BJCuv2Ai.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/check-BfhvYDxF.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/file-text-BKaFPwII.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/skills-BWk9ZPEa.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/skills-BmJCic1N.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/plus-DvneEn22.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/search-Cnr9Tsjv.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/x-0jex7ErP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/MemberMark-BygiI7H8.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ModalDialog-BxSeF-NP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/_plugin-vue_export-helper-BDNMzG2s.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/dist-Bo6f7lZw.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/floating-ui.dom--s4ycYRl.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/RequiredContextEditor-BQfGGg29.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/chevron-right-CiD7xQuP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/pencil-C8SpJYMR.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/plug-B_YGCq8v.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/refresh-cw-dJttaOxi.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/close-barrier-wHL4JwlD.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/transcript-CV6kr_dx.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/status-BlWonbZl.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/chat-mh235c5Y.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/session-BZjrajqE.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/docs-Dta_Sw-z.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/theme-r2L28pF-.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/appearance-CHRb0J6h.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/shell-color-mode-DQdqPcHA.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/teams-BeJfLlgQ.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/CodeCopyButton-XbZPaV7l.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/copy-CSvVFZIK.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ModelSelector-CBd5YfQf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ModelSelector-MK5rRhJ0.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/use-highlight-Cap-dsgo.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/extensions-jKcl5Ixy.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/task-write-paths-CT8xsTvg.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/square-B0y02GhR.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/trash-2-BL1Oe_Ro.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/task-composer-a9ZrZvQA.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/I18nT-BojBD1fa.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/producer-Dy9EVtaq.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/play-VvQ4Ptc5.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/SegmentedControl-Bl6imm5C.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ai-access-C2OwpKeY.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ai-access-CTT-QADF.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/notifications-BfUQngnv.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/loader-circle-BPIT4cUk.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/updates-BiWYcgWQ.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/blocks-CHsZlTSF.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/folder-tree-B6oDgx-B.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/info-C8ynFziP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/waypoints-D6r5OA_a.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/workflow-BmdzWKTI.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/zap-ByyBYu6B.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/triangle-alert-xsVNIf02.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/circle-check-B7sF2opM.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/loader-QZsTR947.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/grammars-vot6nNkf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/vue-flow-core-CxEMzOlP.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/router-CLtzIxOV.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/vcs-B0KTA7zK.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/DesktopTitleBar-cuJp0v2-.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/minus-RNRKA23q.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/DesktopTitleBar-J06Ymh5j.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/App-0jtMklHb.css"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/project"
+    ],
+    [
+      "light",
+      "GET",
+      "/studio-logo.png"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/NotFoundView-CzQ26GSf.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/EmptyState-BjYzkGnS.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/AlloVariable-DL4r9rBU.woff2"
+    ],
+    [
+      "light",
+      "GET",
+      "/assets/ProjectSwitcher-DoA-xWlV.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/sync"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/project/task-counts"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/project"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/status"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/updates"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/search/providers"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/chats"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/settings/api-backends"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/plugins/pages"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/project/task-counts"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/plugins/graphify/assets/SettingsPage.js"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/plugins/graphify/settings"
+    ],
+    [
+      "light",
+      "POST",
+      "/api/plugins/graphify/actions/status"
+    ],
+    [
+      "light",
+      "GET",
+      "/api/teams/member-options"
+    ],
+    [
+      "dark",
+      "GET",
+      "/plugins/graphify/settings"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/index-CmzQNY3N.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/runtime-core.esm-bundler-DZo3dYLJ.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/preload-helper-BLdHbfdN.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/i18n-CddldciO.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/index-HkasPseN.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/App-DY-RnyVZ.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/pinia-bGUvs3Gb.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/rolldown-runtime-XKyaHtl9.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/client-BATAuTsC.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/page-state-BFctA6_i.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/connection-A8Ze-XkS.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/arrow-left-HoSFMc8Z.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/createLucideIcon-Bgk0xl7Z.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/chevron-down-5_GcYENN.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/task-write-paths-DvYsx2QX.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/member-icons-BGO9SMMf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/wrench-ruKtZbQM.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/git-branch-BD1YDNnI.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/sliders-horizontal-CFSx7vrf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/links-TioS1p3G.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/lib-BYTx5dqz.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/RequiredContextEditor-BJCuv2Ai.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/check-BfhvYDxF.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/file-text-BKaFPwII.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/skills-BWk9ZPEa.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/skills-BmJCic1N.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/plus-DvneEn22.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/search-Cnr9Tsjv.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/x-0jex7ErP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/MemberMark-BygiI7H8.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ModalDialog-BxSeF-NP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/_plugin-vue_export-helper-BDNMzG2s.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/dist-Bo6f7lZw.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/floating-ui.dom--s4ycYRl.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/RequiredContextEditor-BQfGGg29.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/chevron-right-CiD7xQuP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/pencil-C8SpJYMR.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/plug-B_YGCq8v.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/refresh-cw-dJttaOxi.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/close-barrier-wHL4JwlD.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/transcript-CV6kr_dx.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/status-BlWonbZl.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/chat-mh235c5Y.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/session-BZjrajqE.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/docs-Dta_Sw-z.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/theme-r2L28pF-.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/appearance-CHRb0J6h.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/shell-color-mode-DQdqPcHA.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/teams-BeJfLlgQ.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/CodeCopyButton-XbZPaV7l.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/copy-CSvVFZIK.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ModelSelector-CBd5YfQf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ModelSelector-MK5rRhJ0.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/use-highlight-Cap-dsgo.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/extensions-jKcl5Ixy.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/task-write-paths-CT8xsTvg.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/square-B0y02GhR.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/trash-2-BL1Oe_Ro.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/task-composer-a9ZrZvQA.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/I18nT-BojBD1fa.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/producer-Dy9EVtaq.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/play-VvQ4Ptc5.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/SegmentedControl-Bl6imm5C.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ai-access-C2OwpKeY.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ai-access-CTT-QADF.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/notifications-BfUQngnv.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/loader-circle-BPIT4cUk.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/updates-BiWYcgWQ.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/blocks-CHsZlTSF.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/folder-tree-B6oDgx-B.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/info-C8ynFziP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/waypoints-D6r5OA_a.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/workflow-BmdzWKTI.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/zap-ByyBYu6B.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/triangle-alert-xsVNIf02.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/circle-check-B7sF2opM.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/loader-QZsTR947.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/grammars-vot6nNkf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/vue-flow-core-CxEMzOlP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/router-CLtzIxOV.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/vcs-B0KTA7zK.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/DesktopTitleBar-cuJp0v2-.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/minus-RNRKA23q.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/DesktopTitleBar-J06Ymh5j.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/App-0jtMklHb.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/project"
+    ],
+    [
+      "dark",
+      "GET",
+      "/studio-logo.png"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/NotFoundView-CzQ26GSf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/EmptyState-BjYzkGnS.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/AlloVariable-DL4r9rBU.woff2"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ProjectSwitcher-DoA-xWlV.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/sync"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/project/task-counts"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/updates"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/search/providers"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/chats"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/settings/api-backends"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/plugins/pages"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/project"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/status"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/project/task-counts"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/plugins/graphify/assets/SettingsPage.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/plugins/graphify/settings"
+    ],
+    [
+      "dark",
+      "POST",
+      "/api/plugins/graphify/actions/status"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/teams/member-options"
+    ],
+    [
+      "dark",
+      "GET",
+      "/plugins/graphify/settings"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/index-CmzQNY3N.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/runtime-core.esm-bundler-DZo3dYLJ.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/preload-helper-BLdHbfdN.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/i18n-CddldciO.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/index-HkasPseN.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/App-DY-RnyVZ.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/pinia-bGUvs3Gb.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/rolldown-runtime-XKyaHtl9.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/client-BATAuTsC.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/page-state-BFctA6_i.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/connection-A8Ze-XkS.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/arrow-left-HoSFMc8Z.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/createLucideIcon-Bgk0xl7Z.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/chevron-down-5_GcYENN.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/task-write-paths-DvYsx2QX.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/member-icons-BGO9SMMf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/wrench-ruKtZbQM.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/git-branch-BD1YDNnI.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/sliders-horizontal-CFSx7vrf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/links-TioS1p3G.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/lib-BYTx5dqz.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/RequiredContextEditor-BJCuv2Ai.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/check-BfhvYDxF.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/file-text-BKaFPwII.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/skills-BWk9ZPEa.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/skills-BmJCic1N.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/plus-DvneEn22.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/search-Cnr9Tsjv.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/x-0jex7ErP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/MemberMark-BygiI7H8.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ModalDialog-BxSeF-NP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/_plugin-vue_export-helper-BDNMzG2s.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/dist-Bo6f7lZw.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/floating-ui.dom--s4ycYRl.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/RequiredContextEditor-BQfGGg29.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/chevron-right-CiD7xQuP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/pencil-C8SpJYMR.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/plug-B_YGCq8v.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/refresh-cw-dJttaOxi.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/close-barrier-wHL4JwlD.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/transcript-CV6kr_dx.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/status-BlWonbZl.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/chat-mh235c5Y.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/session-BZjrajqE.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/docs-Dta_Sw-z.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/theme-r2L28pF-.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/appearance-CHRb0J6h.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/shell-color-mode-DQdqPcHA.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/teams-BeJfLlgQ.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/CodeCopyButton-XbZPaV7l.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/copy-CSvVFZIK.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ModelSelector-CBd5YfQf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ModelSelector-MK5rRhJ0.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/use-highlight-Cap-dsgo.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/extensions-jKcl5Ixy.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/task-write-paths-CT8xsTvg.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/square-B0y02GhR.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/trash-2-BL1Oe_Ro.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/task-composer-a9ZrZvQA.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/I18nT-BojBD1fa.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/producer-Dy9EVtaq.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/play-VvQ4Ptc5.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/SegmentedControl-Bl6imm5C.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ai-access-C2OwpKeY.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ai-access-CTT-QADF.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/notifications-BfUQngnv.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/loader-circle-BPIT4cUk.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/updates-BiWYcgWQ.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/blocks-CHsZlTSF.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/folder-tree-B6oDgx-B.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/info-C8ynFziP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/waypoints-D6r5OA_a.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/workflow-BmdzWKTI.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/zap-ByyBYu6B.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/triangle-alert-xsVNIf02.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/circle-check-B7sF2opM.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/loader-QZsTR947.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/grammars-vot6nNkf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/vue-flow-core-CxEMzOlP.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/router-CLtzIxOV.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/vcs-B0KTA7zK.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/DesktopTitleBar-cuJp0v2-.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/minus-RNRKA23q.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/DesktopTitleBar-J06Ymh5j.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/App-0jtMklHb.css"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/project"
+    ],
+    [
+      "dark",
+      "GET",
+      "/studio-logo.png"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/NotFoundView-CzQ26GSf.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/EmptyState-BjYzkGnS.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/AlloVariable-DL4r9rBU.woff2"
+    ],
+    [
+      "dark",
+      "GET",
+      "/assets/ProjectSwitcher-DoA-xWlV.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/sync"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/project/task-counts"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/project"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/status"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/updates"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/search/providers"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/chats"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/settings/api-backends"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/plugins/pages"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/project/task-counts"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/plugins/graphify/assets/SettingsPage.js"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/plugins/graphify/settings"
+    ],
+    [
+      "dark",
+      "POST",
+      "/api/plugins/graphify/actions/status"
+    ],
+    [
+      "dark",
+      "GET",
+      "/api/teams/member-options"
+    ]
+  ],
+  "blocked": [
+    "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+    "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+    "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap",
+    "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+    "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap",
+    "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+    "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap",
+    "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+    "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+  ],
+  "unmapped": [],
+  "console": [],
+  "checks": [
+    {
+      "label": "E1 swipe started on inactive tab itself",
+      "passed": true
+    },
+    {
+      "label": "E1 swipe scrolls while preserving active tab / no beginDrag",
+      "passed": true
+    },
+    {
+      "label": "E1 scrolling recomputes clipped drag geometry",
+      "passed": true
+    },
+    {
+      "label": "E1 touch tap activates without mouse lease",
+      "passed": true
+    },
+    {
+      "label": "E1 mouse click arms, disarms then activates",
+      "passed": true
+    },
+    {
+      "label": "E1 >12px mouse drag captures and releases, never activates or commits in renderer",
+      "passed": true
+    },
+    {
+      "label": "E1 drag/no-drag regions preserved",
+      "passed": true
+    },
+    {
+      "label": "E1 keyboard reaches both edges with active tab in view and focus visible",
+      "passed": true
+    },
+    {
+      "label": "E1 keyboard reorder and detach requests retain correct target/revisions",
+      "passed": true
+    },
+    {
+      "label": "shell no project API or plugin boot",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 0 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 0 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 0 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 0 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 42 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 42 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 42 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 42 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 42 colored cue visibly distinct",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 100 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 100 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 100 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full 100 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full unknown theme/media state",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full unknown accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full unknown no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full unknown static marker, no width pretending to be a percent, visible and AX text",
+      "passed": true
+    },
+    {
+      "label": "light-normal-full unknown colored cue visibly distinct",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 0 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 0 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 0 track Canvas, 1px CanvasText boundary, mark/fill Highlight",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 0 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 0 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 42 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 42 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 42 track Canvas, 1px CanvasText boundary, mark/fill Highlight",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 42 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 42 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 42 colored cue visibly distinct",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 100 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 100 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 100 track Canvas, 1px CanvasText boundary, mark/fill Highlight",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 100 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce 100 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce unknown theme/media state",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce unknown accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce unknown track Canvas, 1px CanvasText boundary, mark/fill Highlight",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce unknown no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce unknown static marker, no width pretending to be a percent, visible and AX text",
+      "passed": true
+    },
+    {
+      "label": "light-forced-reduce unknown colored cue visibly distinct",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 0 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 0 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 0 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 0 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 42 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 42 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 42 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 42 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 42 colored cue visibly distinct",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 100 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 100 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 100 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full 100 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full unknown theme/media state",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full unknown accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full unknown no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full unknown static marker, no width pretending to be a percent, visible and AX text",
+      "passed": true
+    },
+    {
+      "label": "dark-normal-full unknown colored cue visibly distinct",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 0 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 0 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 0 track Canvas, 1px CanvasText boundary, mark/fill Highlight",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 0 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 0 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 42 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 42 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 42 track Canvas, 1px CanvasText boundary, mark/fill Highlight",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 42 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 42 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 42 colored cue visibly distinct",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 100 theme/media state",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 100 accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 100 track Canvas, 1px CanvasText boundary, mark/fill Highlight",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 100 no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce 100 width follows current value without tween",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce unknown theme/media state",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce unknown accessible name and determinate value (or no unknown value)",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce unknown track Canvas, 1px CanvasText boundary, mark/fill Highlight",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce unknown no transitions or animations on progress",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce unknown static marker, no width pretending to be a percent, visible and AX text",
+      "passed": true
+    },
+    {
+      "label": "dark-forced-reduce unknown colored cue visibly distinct",
+      "passed": true
+    },
+    {
+      "label": "real plugin module served in every Graphify run",
+      "passed": true
+    },
+    {
+      "label": "zero unmapped fixture routes; only known optional external font requests were blocked",
+      "passed": true
+    },
+    {
+      "label": "no runtime exceptions",
+      "passed": true
+    }
+  ]
+}

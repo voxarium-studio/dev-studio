@@ -26,7 +26,7 @@ const groups = computed(() => current.value && team.value
         <ul v-if="groups[key].length" class="mt-1 max-h-28 space-y-1 overflow-y-auto overscroll-contain">
           <li v-for="task in groups[key]" :key="task.id" class="text-small">
             <RouterLink :to="{ path: '/tasks', query: { task: task.id } }"
-              class="flex min-w-0 items-center gap-1.5 rounded py-0.5 hover:bg-hover" :title="`${task.display_id} · ${task.title} · ${statusLabel(task.status)}`">
+              class="vxs-list-action flex min-w-0 items-center gap-1.5" :data-vxs-tooltip="`${task.display_id} · ${task.title} · ${statusLabel(task.status)}`">
               <span class="size-1.5 shrink-0 rounded-full" :style="{ backgroundColor: statusColor(task.status) }" />
               <span class="shrink-0 font-mono text-faint">{{ task.display_id }}</span>
               <span class="truncate">{{ task.title }}</span>

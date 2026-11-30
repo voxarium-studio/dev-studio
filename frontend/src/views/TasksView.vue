@@ -11,24 +11,26 @@
  * work gets created. The entry point stays — "give this person something to do" is a
  * reasonable thing to land on, and nothing about it depended on the org chart.
  */
-import { Archive, Play, Plus, Users } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { Archive, Play, Plus, SlidersHorizontal, Users } from 'lucide-vue-next'
+import { useElementSize, useMediaQuery } from '@vueuse/core'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ModalDialog from '@/components/ui/ModalDialog.vue'
 import TokenUsageChip from '@/components/ui/TokenUsageChip.vue'
 import TaskBoard from '@/components/teams/TaskBoard.vue'
-import TaskComposerDialog from '@/components/teams/TaskComposerDialog.vue'
 import TaskDetail from '@/components/teams/TaskDetail.vue'
 import { setDesktopPageSelector, useDesktopPageTarget } from '@/desktop/page-state'
 import { t } from '@/i18n'
 import { statusLabel } from '@/lib/status'
 import { tokenDirections, type TokenDirections } from '@/lib/token-directions'
 import { rendererSession } from '@/session/project-session'
+import { useTaskComposerStore } from '@/stores/task-composer'
 import { useTeamsStore } from '@/stores/teams'
 
 const teams = useTeamsStore()
+const composer = useTaskComposerStore()
 const doneUsage = computed(() => {
   const sums: TokenDirections = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }
   for (const task of teams.tasks.filter(task => task.status === 'done')) {
@@ -42,9 +44,6 @@ const doneUsage = computed(() => {
 const route = useRoute()
 const router = useRouter()
 
-/** Who the composer opens pointed at; null while it is closed. The dialog owns the form
- *  itself, and is mounted only while open, so reopening always starts from a blank one. */
-const composerFor = ref<string | null>(null)
 let initialLoadComplete = false
 
 // §5.3: only entity selectors survive a renderer restart, not dialog drafts.
@@ -55,11 +54,6 @@ watch(
   (id) => setDesktopPageSelector('/tasks', 'task', id),
   { flush: 'sync' },
 )
-watch(
-  composerFor,
-  (id) => setDesktopPageSelector('/tasks', 'assign', id),
-  { flush: 'sync' },
-)
 
 /**
  * Whether the Archived column is drawn (§10.4). Off on every visit: the archive exists so
@@ -67,6 +61,24 @@ watch(
  * next reload for anyone who looked once.
  */
 const showArchived = ref(false)
+const boardPage = ref<HTMLElement | null>(null)
+const { width: boardWidth } = useElementSize(boardPage)
+const narrowWindow = useMediaQuery('(width < 600px)')
+const compact = computed(() => boardWidth.value ? boardWidth.value < 600 : narrowWindow.value)
+const optionsOpen = ref(false)
+const optionsId = useId()
+const optionsToggle = ref<HTMLButtonElement | null>(null)
+
+function closeOptions(): void {
+  if (!compact.value || !optionsOpen.value) return
+  optionsOpen.value = false
+  optionsToggle.value?.focus({ preventScroll: true })
+}
+
+function toggleArchived(): void {
+  showArchived.value = !showArchived.value
+  closeOptions()
+}
 
 // The switch is rendered only while something is archived, so an archive emptied from
 // its own column would otherwise leave a column on screen with no way to dismiss it.
@@ -100,9 +112,9 @@ useDesktopPageTarget('/tasks', async (page, current) => {
   if (teams.openTask?.id !== task) await teams.selectTask(task ?? null)
   current()
   if (task && (teams.openTask?.id !== task || teams.error)) return false
-  composerFor.value = assign ?? null
+  if (assign) composer.show(assign)
+  else setDesktopPageSelector('/tasks', 'assign', null)
   setDesktopPageSelector('/tasks', 'task', task ?? null)
-  setDesktopPageSelector('/tasks', 'assign', assign ?? null)
   return true
 })
 
@@ -111,8 +123,7 @@ function consumeAssign(): void {
   // a composer the user already dismissed.
   const requested = route.query.assign
   if (typeof requested === 'string' && teams.memberById.has(requested)) {
-    openComposer(requested)
-    setDesktopPageSelector('/tasks', 'assign', composerFor.value)
+    composer.show(requested)
     const { assign: _consumed, ...rest } = route.query
     void router.replace({ path: route.path, query: rest })
   }
@@ -145,90 +156,91 @@ function openRequestedTask(): void {
 
 watch(() => route.query.task, openRequestedTask)
 
-function openComposer(assigneeId: string) {
-  composerFor.value = assigneeId
-}
-
-async function setAutostartTasks(event: Event) {
-  const checkbox = event.target as HTMLInputElement
-  await teams.setAutostartTasks(checkbox.checked)
-  checkbox.checked = teams.team?.autostart_tasks ?? false
+async function toggleAutostartTasks() {
+  if (!teams.team || teams.busy || teams.loading) return
+  await teams.setAutostartTasks(!teams.team.autostart_tasks)
 }
 </script>
 
 <template>
-  <div class="flex h-full">
+  <div ref="boardPage" class="tasks-page flex h-full">
     <section class="flex min-w-0 flex-1 flex-col">
-      <header class="vxs-pane flex shrink-0 flex-wrap items-center gap-2 border-b border-pane px-pane py-2">
-        <span class="flex-1 truncate text-title font-medium">
-          {{ t('tasks.title') }}
-          <span v-if="teams.team" class="text-[length:var(--vxs-text-size)] text-faint">— {{ teams.team.name }}</span>
-        </span>
+      <header class="task-board-header vxs-pane relative flex shrink-0 flex-wrap items-center gap-2 border-b border-pane px-pane py-2"
+        @keydown.esc="closeOptions">
+        <div class="task-board-heading min-w-0 flex-[1_1_11rem] [overflow-wrap:anywhere]">
+          <h1 class="vxs-type-headline">{{ t('tasks.title') }}</h1>
+          <p v-if="teams.team" class="vxs-type-body truncate text-muted">{{ teams.team.name }}</p>
+        </div>
+        <button v-if="compact" ref="optionsToggle" type="button" class="vxs-icon-btn"
+          :aria-label="t('settings.title')" :data-vxs-tooltip="t('settings.title')"
+          :aria-expanded="optionsOpen" :aria-controls="optionsId" @click="optionsOpen = !optionsOpen"
+        >
+          <SlidersHorizontal class="size-4" aria-hidden="true" />
+        </button>
+        <div v-show="!compact || optionsOpen" :id="optionsId"
+          class="task-board-options flex flex-wrap items-center gap-2">
         <!-- What the board has cost, over the board. Only Done counts, so the figure is
              about results rather than about work in flight — and archived tasks are in it,
              because archiving takes a card off the board and nothing off the books (§10.4). -->
         <span
-          class="inline-flex shrink-0 items-center gap-1.5 text-small text-faint"
-          :title="t('tasks.header.doneCostHint')"
+          class="vxs-type-label inline-flex min-w-0 max-w-full flex-wrap items-center gap-1.5 text-muted"
+          :data-vxs-tooltip="t('tasks.header.doneCostHint')"
         >
           {{ statusLabel('done') }}
           <TokenUsageChip :input-tokens="doneUsage.inputTokens" :output-tokens="doneUsage.outputTokens"
-            :cached-tokens="doneUsage.cacheReadTokens" :cost-usd="teams.doneCost" />
+            :cached-tokens="doneUsage.cacheReadTokens" :cost-usd="teams.doneCost" class="task-board-usage" />
         </span>
         <!-- The archive is hidden on purpose; this is the one way to see it. Rendered only
              once something is in it, so a board nobody has tidied carries no control for a
              column that would be empty. -->
         <button
           v-if="teams.archivedTasks.length"
-          class="flex shrink-0 items-center gap-1 rounded-pill border px-2.5 py-0.5 text-small"
-          :class="
-            showArchived
-              ? 'border-accent-border bg-accent-soft text-accent'
-              : 'border-card text-faint hover:bg-hover hover:text-primary'
-          "
-          :title="showArchived ? t('tasks.header.hideArchived') : t('tasks.header.showArchived')"
-          @click="showArchived = !showArchived"
+          class="vxs-chip shrink-0 text-small"
+          :aria-pressed="showArchived"
+          :data-vxs-tooltip="showArchived ? t('tasks.header.hideArchived') : t('tasks.header.showArchived')"
+          @click="toggleArchived"
         >
           <Archive class="size-3" />
           {{ t('tasks.archived') }}
           <span class="font-medium tabular-nums">{{ teams.archivedTasks.length }}</span>
         </button>
-        <label
-          class="flex shrink-0 cursor-pointer items-center gap-1.5 text-small text-secondary"
-          :title="t('tasks.header.autostartHint')"
-        >
-          <input
-            type="checkbox"
-            class="accent-[var(--vxs-accent)] disabled:cursor-not-allowed"
-            :checked="teams.team?.autostart_tasks ?? false"
-            :disabled="!teams.team || teams.busy || teams.loading"
-            @change="setAutostartTasks"
-          />
-          {{ t('tasks.header.autostart') }}
-        </label>
         <button
-          class="flex shrink-0 items-center gap-1.5 rounded border border-card px-3 py-1 hover:bg-hover disabled:opacity-50"
+          type="button"
+          role="switch"
+          class="vxs-list-action vxs-switch-row flex shrink-0 items-center gap-1.5 px-1 text-small"
+          :aria-checked="teams.team?.autostart_tasks ?? false"
+          :disabled="!teams.team || teams.loading"
+          :aria-disabled="teams.busy || undefined"
+          :aria-busy="teams.busy || undefined"
+          :data-vxs-tooltip="t('tasks.header.autostartHint')"
+          @click="toggleAutostartTasks"
+        >
+          <span class="vxs-switch-track" aria-hidden="true">
+            <span class="vxs-switch-thumb" />
+          </span>
+          {{ t('tasks.header.autostart') }}
+        </button>
+        <button
+          class="vxs-btn vxs-btn--outlined shrink-0"
           :disabled="teams.busy || teams.loading || !teams.startableTasks.length"
-          :title="t('tasks.header.startAllHint')"
+          :data-vxs-tooltip="t('tasks.header.startAllHint')"
           @click="teams.startAllTasks()"
         >
           <Play class="size-3.5" />
           {{ t('tasks.header.startAll') }}
         </button>
+        </div>
         <button
-          class="flex shrink-0 items-center gap-1.5 vxs-btn-primary px-3 py-1 font-medium text-on-accent disabled:opacity-50"
-          :disabled="!teams.members.length"
-          :title="
-            teams.members.length ? t('tasks.header.newTaskHint') : t('tasks.header.needsMembers')
-          "
-          @click="openComposer(teams.members[0]?.id ?? '')"
+          class="vxs-btn vxs-btn--filled shrink-0"
+          :data-vxs-tooltip="t('tasks.header.newTaskHint')"
+          @click="composer.show()"
         >
           <Plus class="size-3.5" />
           {{ t('tasks.newTask') }}
         </button>
       </header>
 
-      <p v-if="teams.error" class="shrink-0 bg-danger-soft px-pane py-1 text-danger">
+      <p v-if="teams.error" class="shrink-0 bg-danger-soft px-pane py-1 text-danger [overflow-wrap:anywhere]" role="alert">
         {{ teams.error }}
       </p>
 
@@ -252,12 +264,6 @@ async function setAutostartTasks(event: Event) {
       </div>
     </section>
 
-    <TaskComposerDialog
-      v-if="composerFor !== null"
-      :assignee-id="composerFor"
-      @close="composerFor = null"
-    />
-
     <!-- A set height, not one that hugs the content: a transcript is what this dialog is
          mostly made of, and a panel that grew with the number of messages would move its own
          footer buttons out from under the cursor. 95vh, because a transcript is also what
@@ -268,8 +274,8 @@ async function setAutostartTasks(event: Event) {
          two would fight and whichever Tailwind emitted last would win.
 
          74rem + 10px, not 56rem: the changed-files column takes 298px of it, and the
-         transcript keeps the 896px it reads at. `max-w-full` gives that back on a narrow
-         window, where the column is what gives way. -->
+         transcript keeps the 896px it reads at. On a narrow panel TaskDetail switches
+         between the transcript and status in a single pane. -->
     <ModalDialog
       v-if="teams.openTask"
       :label="t('tasks.dialogLabel', { id: teams.openTask.display_id })"
@@ -280,3 +286,25 @@ async function setAutostartTasks(event: Event) {
     </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+.task-board-usage { max-inline-size: 100%; flex-wrap: wrap; }
+
+.tasks-page { container: task-workspace / inline-size; }
+@container task-workspace (width < 600px) {
+  .task-board-header { padding-inline: var(--vxs-space-4); }
+  .task-board-heading { flex-basis: 100%; }
+  .task-board-options {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    z-index: 12;
+    max-block-size: 45vh;
+    padding: var(--vxs-space-2) var(--vxs-space-4);
+    overflow: auto;
+    border: 1px solid var(--vxs-border);
+    border-radius: var(--vxs-radius-md);
+    background: var(--vxs-bg-surface);
+  }
+}
+</style>

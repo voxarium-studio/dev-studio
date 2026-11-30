@@ -25,6 +25,8 @@ const currentSection = ref(props.sections[0]?.id ?? '')
  */
 let sectionSpy: IntersectionObserver | null = null
 let endSpy: IntersectionObserver | null = null
+let sizeSpy: ResizeObserver | null = null
+let observedHeight = 0
 const inBand = new Set<string>()
 let atEnd = false
 
@@ -49,6 +51,9 @@ function spyOnSections() {
   stopSpying()
   const root = scroller.value
   if (!root) return
+  // IntersectionObserver resolves percentage margins against width, even on the
+  // vertical axis. A wide, short desktop pane otherwise loses its reading band.
+  observedHeight = root.clientHeight
   sectionSpy = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -57,10 +62,13 @@ function spyOnSections() {
       }
       resolveSection()
     },
-    { root, rootMargin: '-8% 0px -62% 0px' },
+    {
+      root,
+      rootMargin: `-${Math.floor(observedHeight * 0.08)}px 0px -${Math.floor(observedHeight * 0.62)}px 0px`,
+    },
   )
   for (const section of props.sections) {
-    const element = document.getElementById(section.id)
+    const element = findSection(section.id)
     if (element) sectionSpy.observe(element)
   }
   if (!pageEnd.value) return
@@ -79,19 +87,39 @@ function spyOnSections() {
 // hence both: an `immediate` watcher would run during setup, before there is a DOM to observe.
 onMounted(() => {
   if (props.available) spyOnSections()
+  if (typeof ResizeObserver !== 'undefined' && scroller.value) {
+    sizeSpy = new ResizeObserver(() => {
+      if (props.available && observedHeight !== scroller.value?.clientHeight) spyOnSections()
+    })
+    sizeSpy.observe(scroller.value)
+  }
 })
 watch(
   () => props.available,
   (ready) => (ready ? spyOnSections() : stopSpying()),
   { flush: 'post' },
 )
-onBeforeUnmount(stopSpying)
+onBeforeUnmount(() => {
+  stopSpying()
+  sizeSpy?.disconnect()
+})
+
+function findSection(id: string) {
+  const element = document.getElementById(id)
+  return element && scroller.value?.contains(element) ? element : null
+}
 
 function goToSection(id: string) {
+  const section = findSection(id)
+  if (!section) return
+  // The contents precedes the settings in keyboard order. After a jump,
+  // Tab should continue at the target rather than in the contents list.
+  const heading = section.querySelector<HTMLElement>('h2')
+  const target = heading ?? section
+  target.tabIndex = -1
+  target.focus({ preventScroll: true })
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  document
-    .getElementById(id)
-    ?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
 }
 
 </script>
@@ -99,35 +127,25 @@ function goToSection(id: string) {
 <template>
   <div ref="scroller" class="h-full overflow-auto">
     <header class="vxs-pane border-b border-pane bg-surface px-pane py-2">
-      <h1 class="text-title font-medium">{{ t(titleKey) }}</h1>
-      <p class="truncate text-small text-faint" :title="subtitle">{{ subtitle }}</p>
+      <h1 class="vxs-type-headline">{{ t(titleKey) }}</h1>
+      <p class="wrap-anywhere text-small text-faint">{{ subtitle }}</p>
     </header>
     <EmptyState v-if="!available" :title="t('settings.unavailable')" />
-    <div v-else class="@container p-pane">
-      <div class="flex items-start gap-10">
-        <div class="max-w-2xl min-w-0 flex-1 space-y-6">
-          <p v-if="message" role="status" class="rounded-md bg-inset p-2 text-muted">{{ message }}</p>
-          <slot />
-        </div>
+    <div v-else class="@container/settings p-pane">
+      <div class="settings-layout">
         <nav
-          class="sticky top-pane hidden w-44 shrink-0 @4xl:block"
+          v-if="sections.length"
+          class="settings-contents"
           :aria-label="t('settings.onThisPage')"
         >
-          <p class="mb-2 text-small tracking-wide text-faint uppercase">
+          <p class="vxs-type-label mb-2 text-faint">
             {{ t('settings.onThisPage') }}
           </p>
-          <!-- One line down the list's edge, and the current section's stretch of it in the
-               accent: the rail's mark, at the size of a page. -->
-          <ul class="border-l border-line">
+          <ul class="settings-contents-list">
             <li v-for="section in sections" :key="section.id">
               <button
                 type="button"
-                class="-ml-px block w-full border-l py-1 pl-3 text-left"
-                :class="
-                  currentSection === section.id
-                    ? 'border-accent text-primary'
-                    : 'border-transparent text-muted hover:text-primary'
-                "
+                class="vxs-list-action block w-full px-2 text-start wrap-anywhere"
                 :aria-current="currentSection === section.id ? 'location' : undefined"
                 @click="goToSection(section.id)"
               >
@@ -136,8 +154,60 @@ function goToSection(id: string) {
             </li>
           </ul>
         </nav>
+        <div class="@container/settings-form settings-form space-y-6">
+          <p v-if="message" role="status" class="rounded-md bg-inset p-2 wrap-anywhere text-muted">{{ message }}</p>
+          <slot />
+        </div>
       </div>
       <div ref="pageEnd" class="h-px" aria-hidden="true" />
     </div>
   </div>
 </template>
+
+<style scoped>
+.settings-layout {
+  display: grid;
+  align-items: start;
+  gap: var(--vxs-space-5);
+  grid-template-columns: minmax(0, 1fr);
+  max-inline-size: 42rem;
+  margin-inline: auto;
+}
+
+.settings-contents-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vxs-space-1);
+}
+
+.settings-contents-list > li {
+  max-inline-size: 100%;
+}
+
+/* §7: a supporting pane when the allocated page, not the window, can fit it.
+   At narrower widths the same navigation precedes the single form column. */
+@container settings (inline-size >= 52.5rem) {
+  .settings-layout:has(.settings-contents) {
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    max-inline-size: 55.5rem;
+  }
+
+  .settings-contents {
+    grid-area: 1 / 2;
+    position: sticky;
+    inset-block-start: var(--vxs-space-4);
+    max-block-size: 60vh;
+    overflow: auto;
+  }
+
+  .settings-form {
+    grid-area: 1 / 1;
+  }
+
+  .settings-contents-list {
+    display: grid;
+    padding: var(--vxs-space-1);
+    border-inline-start: 1px solid var(--vxs-border);
+  }
+}
+</style>

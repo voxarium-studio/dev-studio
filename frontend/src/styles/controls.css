@@ -1,0 +1,536 @@
+/**
+ * Material 3 control roles (§7). Global so Vue Teleport and dynamic render functions use
+ * the same contract. Utilities can still size/place a control; paint belongs to its role.
+ */
+
+@layer components {
+  :where(.vxs-btn, .vxs-icon-btn, .vxs-chip, .vxs-switch, .vxs-fab, .vxs-menu-item,
+      .vxs-list-action, .vxs-disclosure, .vxs-tab, .vxs-swatch, .vxs-segmented > [role='radio']) {
+    --_control-bg: transparent;
+    --_control-fg: var(--vxs-text-secondary);
+    --_control-stroke: transparent;
+    --_control-layer: transparent;
+    border: 1px solid var(--_control-stroke);
+    color: var(--_control-fg);
+    background-color: var(--_control-bg);
+    background-image: linear-gradient(var(--_control-layer), var(--_control-layer));
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color var(--vxs-motion-quick) linear, color var(--vxs-motion-quick) linear,
+      border-color var(--vxs-motion-quick) linear;
+  }
+
+  :where(.vxs-btn, .vxs-icon-btn, .vxs-chip, .vxs-fab, .vxs-switch, .vxs-segmented > [role='radio']) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    gap: var(--vxs-space-2);
+    border-radius: var(--vxs-radius-pill);
+    line-height: 1.25;
+  }
+
+  .vxs-btn {
+    --_control-fg: var(--vxs-control-primary);
+    min-block-size: var(--vxs-control-height);
+    padding: 6px 16px;
+    font: var(--md-sys-typescale-label-large-weight) var(--md-sys-typescale-label-large-size) /
+      var(--md-sys-typescale-label-large-line-height) var(--md-sys-typescale-label-large-font);
+    letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  }
+
+  .vxs-btn--filled {
+    --_control-bg: var(--vxs-control-primary);
+    --_control-fg: var(--vxs-control-on-primary);
+  }
+
+  /* §7: morph only the painted face. The button keeps its own focus and hit geometry. */
+  .vxs-btn--filled.vxs-btn--shape-press {
+    --_shape-rest: calc(var(--vxs-control-height) / 2);
+    position: relative;
+    isolation: isolate;
+    border-radius: var(--_shape-rest);
+    background: none;
+  }
+
+  .vxs-btn--filled.vxs-btn--shape-press::before {
+    content: '';
+    position: absolute;
+    inset: -1px; /* include the transparent 1px button border */
+    z-index: -1;
+    pointer-events: none;
+    border-radius: var(--_shape-rest);
+    background-color: var(--_control-bg);
+    background-image: linear-gradient(var(--_control-layer), var(--_control-layer));
+    transition: border-radius var(--vxs-motion-fast) var(--vxs-ease-out),
+      background-color var(--vxs-motion-quick) linear;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .vxs-btn--filled.vxs-btn--shape-press:is(:active, [data-vxs-touch-pressed]):not(:disabled, [aria-disabled='true'], [aria-busy='true'])::before {
+      border-radius: var(--vxs-radius-md);
+      transition-duration: var(--vxs-motion-quick);
+    }
+  }
+
+  .vxs-btn--filled.vxs-btn--shape-press:is(:disabled, [aria-disabled='true'], [aria-busy='true'])::before {
+    transition-property: background-color;
+  }
+
+  :is(.vxs-btn--tonal, .vxs-icon-btn--tonal) {
+    --_control-bg: var(--vxs-accent-container);
+    --_control-fg: var(--vxs-text-on-accent-container);
+  }
+
+  .vxs-btn--outlined {
+    --_control-stroke: var(--vxs-control-outline);
+  }
+
+  .vxs-btn--text { padding-inline: 12px; }
+
+  .vxs-btn--elevated {
+    --_control-bg: var(--vxs-bg-elevated);
+    box-shadow: var(--vxs-shadow-sm);
+  }
+
+  .vxs-btn--danger { --_control-fg: var(--vxs-control-error); }
+  .vxs-btn--danger.vxs-btn--outlined { --_control-stroke: var(--vxs-control-error); }
+  .vxs-btn--danger.vxs-btn--filled {
+    --_control-bg: var(--vxs-control-error);
+    --_control-fg: var(--vxs-control-on-error);
+  }
+
+  .vxs-icon-btn {
+    flex: none;
+    inline-size: var(--vxs-control-height);
+    block-size: var(--vxs-control-height);
+    min-block-size: var(--vxs-control-height);
+    padding: 0;
+  }
+
+  .vxs-icon-btn--compact {
+    inline-size: var(--vxs-control-compact);
+    block-size: var(--vxs-control-compact);
+    min-block-size: var(--vxs-control-compact);
+  }
+
+  :is(.vxs-btn, .vxs-field).vxs-compact {
+    min-block-size: var(--vxs-control-compact);
+    padding-block: 3px;
+  }
+
+  .vxs-chip {
+    --_control-stroke: var(--vxs-control-outline);
+    min-block-size: 32px;
+    padding: 3px 11px;
+    border-radius: var(--vxs-radius-md);
+    font-weight: 500;
+  }
+
+  :is(.vxs-chip, .vxs-icon-btn, .vxs-menu-item, .vxs-list-action, .vxs-tab):is(
+      [aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [aria-current]:not([aria-current='false'])
+    ) {
+    --_control-bg: var(--vxs-accent-container);
+    --_control-fg: var(--vxs-text-on-accent-container);
+    --_control-stroke: transparent;
+  }
+
+  .vxs-fab {
+    --_control-bg: var(--vxs-control-primary-container);
+    --_control-fg: var(--vxs-control-on-primary-container);
+    inline-size: 48px;
+    block-size: 48px;
+    padding: 0;
+    border-radius: var(--vxs-radius-xl);
+    box-shadow: var(--vxs-shadow-md);
+  }
+
+  .vxs-fab--tonal {
+    --_control-bg: var(--vxs-accent-container);
+    --_control-fg: var(--vxs-text-on-accent-container);
+  }
+
+  .vxs-field {
+    min-block-size: var(--vxs-control-height);
+    max-inline-size: 100%;
+    padding: 6px 10px;
+    color: var(--vxs-text-primary);
+    background: transparent;
+    border: 1px solid var(--vxs-control-outline);
+    border-radius: var(--vxs-radius-sm);
+  }
+
+  .vxs-field--filled {
+    background: var(--vxs-bg-inset);
+    border-color: transparent transparent var(--vxs-control-outline);
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .vxs-field--search {
+    background: var(--vxs-bg-inset);
+    border-radius: var(--vxs-radius-pill);
+    padding-inline: 14px;
+  }
+
+  textarea.vxs-field { min-block-size: max(3lh, var(--vxs-control-height)); }
+  select.vxs-field { padding-inline-end: 1.4em; }
+
+  .vxs-field::placeholder { color: var(--vxs-text-faint); }
+  .vxs-field[aria-invalid='true'] { border-color: var(--vxs-control-error); }
+  .vxs-field:read-only:not(select, button) { cursor: default; }
+
+  .vxs-switch {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .vxs-switch-track {
+    --_control-bg: var(--vxs-bg-inset);
+    --_control-stroke: var(--vxs-control-outline);
+    --_thumb-direction: 1;
+    position: relative;
+    display: block;
+    flex: none;
+    inline-size: 52px;
+    block-size: 32px;
+    border: 2px solid var(--_control-stroke);
+    border-radius: var(--vxs-radius-pill);
+    color: var(--vxs-text-secondary);
+    background-color: var(--_control-bg);
+    background-image: linear-gradient(var(--_switch-layer, transparent), var(--_switch-layer, transparent));
+    pointer-events: none;
+    transition: background-color var(--vxs-motion-quick) linear, border-color var(--vxs-motion-quick) linear,
+      color var(--vxs-motion-quick) linear;
+  }
+
+  .vxs-switch > .vxs-switch-track { --_switch-layer: var(--_control-layer); }
+  .vxs-switch-track:dir(rtl) { --_thumb-direction: -1; }
+
+  [role='switch'][aria-checked='true'] .vxs-switch-track {
+    --_control-bg: var(--vxs-control-primary);
+    --_control-stroke: var(--vxs-control-primary);
+    color: var(--vxs-control-on-primary);
+  }
+
+  /* One 28px paint layer, kept circular: scaled to 16/24 at rest, with centers
+     17/36px from the logical start of the track (including its 2px border). */
+  .vxs-switch-thumb {
+    position: absolute;
+    inset-inline-start: 1px;
+    inset-block-start: 50%;
+    inline-size: 28px;
+    block-size: 28px;
+    border-radius: 50%;
+    background: currentColor;
+    translate: 0 -50%;
+    scale: calc(16 / 28);
+    transition: translate var(--vxs-motion-fast) var(--vxs-ease-out),
+      scale var(--vxs-motion-fast) var(--vxs-ease-out);
+  }
+
+  [role='switch'][aria-checked='true'] .vxs-switch-thumb {
+    translate: calc(19px * var(--_thumb-direction)) -50%;
+    scale: calc(24 / 28);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.vxs-switch, .vxs-switch-row):is(:active, [data-vxs-touch-pressed]):not(:disabled, [aria-disabled='true'], [aria-busy='true']) .vxs-switch-thumb {
+      scale: 1;
+    }
+  }
+
+  .vxs-menu {
+    color: var(--vxs-text-primary);
+    background: var(--vxs-bg-elevated);
+    border: 1px solid var(--vxs-border);
+    border-radius: var(--vxs-radius-md);
+    padding-block: var(--vxs-space-1);
+    box-shadow: var(--vxs-shadow-md);
+  }
+
+  :is(.vxs-menu-item, .vxs-list-action, .vxs-disclosure, .vxs-tab) {
+    min-block-size: var(--vxs-control-compact);
+    border-radius: var(--vxs-radius-sm);
+  }
+
+  .vxs-list-action[data-selected='true'] {
+    --_control-bg: var(--vxs-accent-container);
+    --_control-fg: var(--vxs-text-on-accent-container);
+  }
+
+  .vxs-menu-item { padding: 4px 10px; text-align: start; }
+  .vxs-menu-item--danger { --_control-fg: var(--vxs-control-error); }
+  .vxs-menu-item:is([data-highlighted], .is-active) {
+    --_control-layer: color-mix(in srgb, currentColor var(--vxs-state-hover), transparent);
+  }
+
+  .vxs-dialog {
+    color: var(--vxs-text-primary);
+    background: var(--vxs-sheet-fill);
+    border: 1px solid var(--vxs-border);
+    border-radius: var(--vxs-radius-dialog);
+    box-shadow: var(--vxs-shadow-md);
+  }
+
+  .vxs-progress {
+    display: block;
+    overflow: hidden;
+    border-radius: var(--vxs-radius-pill);
+    block-size: 4px;
+    background: var(--vxs-accent-container);
+  }
+
+  .vxs-progress-fill {
+    display: block;
+    block-size: 100%;
+    border-radius: inherit;
+    background: var(--vxs-control-primary);
+  }
+
+  /* An isolated stationary mark, not a partial-length fill or a looping sweep. */
+  .vxs-progress--unknown::before {
+    content: '';
+    display: block;
+    margin-inline: auto;
+    inline-size: 12px;
+    max-inline-size: 100%;
+    block-size: 100%;
+    border-radius: inherit;
+    background: var(--vxs-control-primary);
+  }
+
+  .vxs-swatch {
+    display: inline-grid;
+    place-items: center;
+    padding: 2px;
+    inline-size: var(--vxs-control-compact);
+    min-block-size: var(--vxs-control-compact);
+    border-radius: var(--vxs-radius-md);
+    --_control-stroke: var(--vxs-control-outline);
+  }
+
+  .vxs-swatch-mark {
+    display: grid;
+    place-items: center;
+    inline-size: 18px;
+    block-size: 18px;
+    border-radius: 50%;
+    background: var(--vxs-bg-surface);
+    color: var(--vxs-text-primary);
+  }
+
+  .vxs-choice { min-block-size: var(--vxs-control-compact); }
+  .vxs-choice--target { min-inline-size: var(--vxs-control-compact); }
+  .vxs-slider { min-block-size: 24px; }
+
+  .vxs-swatch:is([aria-pressed='true'], [aria-checked='true']) {
+    box-shadow: inset 0 0 0 2px var(--vxs-control-primary);
+  }
+
+  .vxs-segmented {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: wrap;
+    border: 1px solid var(--vxs-control-outline);
+    border-radius: var(--vxs-radius-pill);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .vxs-segmented > [role='radio'] {
+    min-block-size: var(--vxs-control-compact);
+    padding: 3px 10px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .vxs-field:hover:not(:disabled, :focus, [aria-invalid='true']) {
+      border-color: var(--vxs-text-secondary);
+    }
+
+    .vxs-field--filled:hover:not(:disabled, :focus, [aria-invalid='true']) {
+      border-color: transparent transparent var(--vxs-text-secondary);
+      background: var(--vxs-bg-hover);
+    }
+
+    :is(.vxs-btn, .vxs-icon-btn, .vxs-chip, .vxs-switch, .vxs-fab, .vxs-menu-item, .vxs-list-action,
+        .vxs-disclosure, .vxs-tab, .vxs-swatch, .vxs-segmented > [role='radio']):hover:not(:disabled, [aria-disabled='true']) {
+      --_control-layer: color-mix(in srgb, currentColor var(--vxs-state-hover), transparent);
+    }
+  }
+
+  :is(.vxs-btn, .vxs-icon-btn, .vxs-chip, .vxs-switch, .vxs-fab, .vxs-menu-item, .vxs-list-action,
+      .vxs-disclosure, .vxs-tab, .vxs-swatch, .vxs-segmented > [role='radio']):is(:active, [data-vxs-touch-pressed]):not(:disabled, [aria-disabled='true']) {
+    --_control-layer: color-mix(in srgb, currentColor var(--vxs-state-pressed), transparent);
+  }
+
+  :is(.vxs-btn, .vxs-icon-btn, .vxs-chip, .vxs-field, .vxs-switch, .vxs-fab, .vxs-menu-item,
+      .vxs-list-action, .vxs-disclosure, .vxs-tab, .vxs-swatch, .vxs-segmented > [role='radio']):is(:disabled, [aria-disabled='true']) {
+    opacity: .48;
+    cursor: default;
+    box-shadow: none;
+  }
+
+  @media (pointer: coarse) {
+    :is(.vxs-btn, .vxs-icon-btn, .vxs-chip, .vxs-field, .vxs-menu-item, .vxs-list-action,
+        .vxs-disclosure, .vxs-swatch, .vxs-segmented > [role='radio']) {
+      min-block-size: var(--vxs-control-touch);
+    }
+    :is(.vxs-icon-btn, .vxs-swatch, .vxs-choice--target) { min-inline-size: var(--vxs-control-touch); }
+    :is(.vxs-choice, .vxs-slider) { min-block-size: var(--vxs-control-touch); }
+    .vxs-switch { min-block-size: var(--vxs-control-touch); }
+    .vxs-btn--filled.vxs-btn--shape-press { --_shape-rest: calc(var(--vxs-control-touch) / 2); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.vxs-btn, .vxs-icon-btn, .vxs-chip, .vxs-switch, .vxs-fab, .vxs-menu-item, .vxs-list-action,
+        .vxs-disclosure, .vxs-tab, .vxs-swatch, .vxs-segmented > [role='radio']) {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :is(.vxs-btn, .vxs-icon-btn, .vxs-chip, .vxs-fab) { border-color: ButtonText; }
+    :is(.vxs-chip, .vxs-icon-btn, .vxs-tab, .vxs-menu-item, .vxs-segmented > [role='radio']):is(
+        [aria-pressed='true'], [aria-selected='true'], [aria-checked='true']
+      ) {
+      border-color: Highlight;
+      outline: 1px solid Highlight;
+      outline-offset: -3px;
+    }
+
+    .vxs-btn--filled.vxs-btn--shape-press {
+      forced-color-adjust: none;
+      --vxs-control-primary: Highlight; /* The host focus outline also uses this token. */
+      color: ButtonText;
+      border-color: transparent;
+    }
+    .vxs-btn--filled.vxs-btn--shape-press::before {
+      border: 1px solid ButtonText;
+      background: ButtonFace;
+    }
+    .vxs-btn--filled.vxs-btn--shape-press:is(:active, [data-vxs-touch-pressed]):not(:disabled, [aria-disabled='true'], [aria-busy='true']) {
+      color: HighlightText;
+    }
+    .vxs-btn--filled.vxs-btn--shape-press:is(:active, [data-vxs-touch-pressed]):not(:disabled, [aria-disabled='true'], [aria-busy='true'])::before {
+      border-color: Highlight;
+      background: Highlight;
+    }
+
+    .vxs-switch-track,
+    .vxs-progress:not(.vxs-node-progress-track) {
+      forced-color-adjust: none;
+      background: Canvas;
+    }
+    .vxs-switch-track {
+      border-color: ButtonText;
+      color: ButtonText;
+    }
+    [role='switch'][aria-checked='true'] .vxs-switch-track {
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
+    .vxs-progress:not(.vxs-node-progress-track) { outline: 1px solid CanvasText; }
+    .vxs-progress:not(.vxs-node-progress-track) > .vxs-progress-fill,
+    .vxs-progress--unknown::before { background: Highlight; }
+  }
+}
+
+/* Native inputs keep their browser interaction. These are also fallbacks for old plugin JS. */
+:where(input:is(.vxs-check, .vxs-radio, [type='checkbox'], [type='radio'])) {
+  appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  border: 2px solid var(--vxs-control-outline);
+  border-radius: 3px;
+  color: var(--vxs-control-on-primary);
+  background: transparent;
+  cursor: pointer;
+}
+
+:where(input[type='radio']) { border-radius: 50%; }
+
+:where(input[type='checkbox']:is(:checked, :indeterminate), input[type='radio']:checked) {
+  border-color: var(--vxs-control-primary);
+}
+
+:where(input[type='checkbox']:is(:checked, :indeterminate)) { background: var(--vxs-control-primary); }
+
+:where(input[type='checkbox']:is(:checked, :indeterminate), input[type='radio']:checked)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  pointer-events: none;
+}
+
+:where(input[type='checkbox']:checked)::after {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 14px 14px no-repeat;
+}
+
+:where(input[type='checkbox']:indeterminate)::after {
+  inset: 6px 2px;
+  border-radius: 1px;
+  mask: none;
+}
+
+:where(input[type='radio']:checked)::after {
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--vxs-control-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(input:is([type='checkbox'], [type='radio']):hover:not(:disabled),
+    label:hover input:is([type='checkbox'], [type='radio']):not(:disabled)) {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--vxs-control-primary) var(--vxs-state-hover), transparent);
+  }
+}
+
+:where(input:is([type='checkbox'], [type='radio']):active:not(:disabled)) {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--vxs-control-primary) var(--vxs-state-pressed), transparent);
+}
+
+:where(input:is([type='checkbox'], [type='radio']):disabled) { opacity: .48; cursor: default; }
+
+@media (forced-colors: active) {
+  :where(input:is([type='checkbox'], [type='radio'])) { appearance: auto; }
+  :where(input:is([type='checkbox'], [type='radio']))::after { content: none; }
+}
+
+/* Plain tooltip (§7). The manual popover escapes clipping; fixed + z-index is the fallback.
+   The entire surface, including its backdrop, is transparent to hit-testing. */
+.vxs-tooltip {
+  position: fixed;
+  inset: auto;
+  z-index: 1000;
+  box-sizing: border-box;
+  margin: 0;
+  width: max-content;
+  max-width: min(320px, var(--vxs-tooltip-max-width));
+  max-height: var(--vxs-tooltip-max-height);
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--vxs-radius-sm);
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+  font: 500 var(--vxs-text-small) / 1.33333 var(--vxs-font-sans);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+}
+
+.vxs-tooltip::backdrop { pointer-events: none; }
+.vxs-tooltip--titlebar { white-space: nowrap; text-overflow: ellipsis; }
+
+@media (forced-colors: active) {
+  .vxs-tooltip { border: 1px solid CanvasText; }
+}

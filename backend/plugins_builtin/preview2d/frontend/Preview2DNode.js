@@ -40,6 +40,7 @@ const MESSAGES = {
       cached: 'Cached',
     },
     smoothing: {
+      pixelated: 'Pixelated preview',
       on: 'Interpolation on — click to draw pixels sharp, for pixel art',
       off: 'Interpolation off — pixels are drawn sharp. Click to smooth the image',
     },
@@ -67,6 +68,7 @@ const MESSAGES = {
       cached: 'Из кэша',
     },
     smoothing: {
+      pixelated: 'Чёткие пиксели',
       on: 'Интерполяция включена — нажмите, чтобы рисовать пиксели чётко, для пиксель-арта',
       off: 'Интерполяция выключена — пиксели рисуются чётко. Нажмите, чтобы сгладить изображение',
     },
@@ -145,7 +147,7 @@ export default function ({ vue, vueFlow, filePreviewer, rawFileBytes, i18n }) {
   function pixels() {
     return h(
       'svg',
-      { width: '11', height: '11', viewBox: '0 0 24 24', fill: 'currentColor' },
+      { width: '16', height: '16', viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' },
       [
         h('rect', { x: '3', y: '3', width: '8', height: '8', rx: '1' }),
         h('rect', { x: '13', y: '3', width: '8', height: '8', rx: '1' }),
@@ -161,28 +163,17 @@ export default function ({ vue, vueFlow, filePreviewer, rawFileBytes, i18n }) {
       'button',
       {
         type: 'button',
-        class: 'nodrag',
+        // The elevated surface keeps the control readable over the image (§7).
+        class: 'nodrag vxs-icon-btn vxs-icon-btn--compact vxs-btn--elevated',
         style: {
           position: 'absolute',
           top: '4px',
           left: '4px',
           zIndex: '1',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: '18px',
-          height: '18px',
-          padding: '0',
-          borderRadius: 'var(--vxs-radius-sm, 4px)',
-          border: '1px solid rgba(255,255,255,0.25)',
-          background: smooth ? 'rgba(0,0,0,0.55)' : 'var(--node-accent)',
-          color: '#fff',
-          opacity: smooth ? 0.65 : 1,
-          cursor: 'pointer',
-          font: 'inherit',
-          lineHeight: '0',
         },
-        title: smooth ? t('smoothing.on') : t('smoothing.off'),
+        'aria-label': t('smoothing.pixelated'),
+        'aria-pressed': !smooth,
+        'data-vxs-tooltip': smooth ? t('smoothing.on') : t('smoothing.off'),
         onClick: (event) => {
           // A mounted previewer takes its own gestures in this viewport, so the toggle must
           // not hand it one of ours.
@@ -467,15 +458,11 @@ export default function ({ vue, vueFlow, filePreviewer, rawFileBytes, i18n }) {
               status.value
                 ? h(
                     'span',
-                    {
-                      class: 'vxs-node-chip',
-                      // The chip is the only place a failure can surface on this node: a
-                      // custom component has no schema-driven body to print `data.error`
-                      // into, so it spends the tooltip on it exactly as `GenericNode` does.
-                      // Without it a refused path is a red "Error" and no reason.
-                      title: props.data.error ?? undefined,
-                    },
-                    statusText.value,
+                    { class: 'vxs-node-chip', 'data-vxs-tooltip': props.data.error ?? undefined },
+                    [
+                      statusText.value,
+                      props.data.error ? h('span', { class: 'sr-only' }, `: ${props.data.error}`) : null,
+                    ],
                   )
                 : null,
             ]),

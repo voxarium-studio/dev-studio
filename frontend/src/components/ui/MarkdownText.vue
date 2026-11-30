@@ -1,3 +1,22 @@
+<script lang="ts">
+import type { Root } from 'mdast'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
+
+import { applyColorSpans, maskColors, GFM_OPTIONS } from '@/lib/md'
+
+/** The same parser for ordinary prose and the cross-fence Markdown context in §10.4. */
+const parser = unified().use(remarkParse).use(remarkGfm, GFM_OPTIONS)
+
+export function parseMarkdownText(text: string): Root {
+  const masked = maskColors(text)
+  const root = parser.parse(masked.text)
+  applyColorSpans(root, masked, (markdown) => parser.parse(markdown))
+  return root
+}
+</script>
+
 <script setup lang="ts">
 /**
  * One message of prose, drawn as the Markdown it was written in.
@@ -17,19 +36,18 @@
  * with one (block-editor spec §3.4). The parser is the same `remark` + GFM pair as the
  * document layer, on the same options, so a table that round-trips there reads the same here.
  */
-import type { Image, Link, List, ListItem, Root, RootContent, Table, TableRow } from 'mdast'
-import remarkGfm from 'remark-gfm'
-import remarkParse from 'remark-parse'
-import { unified } from 'unified'
+import type { Image, Link, List, ListItem, RootContent, Table, TableRow } from 'mdast'
 import { computed, h, type VNodeChild } from 'vue'
 
-import { applyColorSpans, isTextColor, maskColors, GFM_OPTIONS } from '@/lib/md'
+import { isTextColor } from '@/lib/md'
 import { safeLinkHref } from '@/lib/links'
 import CodeCopyButton from '@/components/ui/CodeCopyButton.vue'
 
 const props = withDefaults(
   defineProps<{
     text: string
+    /** Host-parsed Markdown only. It still passes through the same closed vnode renderer. */
+    tree?: Root
     /**
      * How it is set, not what may render — the safety rules above are the same either way.
      *
@@ -43,9 +61,6 @@ const props = withDefaults(
   { variant: 'chat' },
 )
 
-/** `parse()`, never `process()`: there is no transform to run and nothing to serialize. */
-const parser = unified().use(remarkParse).use(remarkGfm, GFM_OPTIONS)
-
 /**
  * `[shipped]{.green}` reads the same here as in a document (block-editor spec §3.2).
  *
@@ -54,12 +69,7 @@ const parser = unified().use(remarkParse).use(remarkGfm, GFM_OPTIONS)
  * so nothing has to be written back — only recognised, and rendered as the closed list of
  * colour words the stylesheet knows.
  */
-const tree = computed<Root>(() => {
-  const masked = maskColors(props.text)
-  const root = parser.parse(masked.text)
-  applyColorSpans(root, masked, (markdown) => parser.parse(markdown))
-  return root
-})
+const tree = computed<Root>(() => props.tree ?? parseMarkdownText(props.text))
 
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
 
@@ -87,9 +97,15 @@ function renderListItem(node: ListItem): VNodeChild {
 function renderLink(node: Link): VNodeChild {
   const href = safeLinkHref(node.url)
   if (!href) return h('span', kids(node))
+  const hint = node.title ?? node.url
+  const hasLabel = node.children.some((child) => child.type !== 'text' || child.value.trim())
   return h(
     'a',
-    { href, target: '_blank', rel: 'noopener noreferrer', title: node.title ?? node.url },
+    {
+      href, target: '_blank', rel: 'noopener noreferrer',
+      'aria-label': hasLabel ? undefined : node.title?.trim() || node.url,
+      'data-vxs-tooltip': hint,
+    },
     kids(node),
   )
 }
@@ -102,7 +118,7 @@ function renderImage(node: Image): VNodeChild {
   const label = node.alt?.trim() || node.title?.trim() || node.url
   const href = safeLinkHref(node.url)
   if (!href) return h('span', label)
-  return h('a', { href, target: '_blank', rel: 'noopener noreferrer', title: node.url }, label)
+  return h('a', { href, target: '_blank', rel: 'noopener noreferrer', 'data-vxs-tooltip': node.url }, label)
 }
 
 function renderTable(node: Table): VNodeChild {

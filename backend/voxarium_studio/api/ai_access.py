@@ -12,6 +12,7 @@ from ..core.security import LOOPBACK_HOSTS, _origin
 from ..ai_access import protocol as p
 from ..ai_access.identity import AiAccessError
 from ..ai_access.transport import RegistrationExists
+from ..ws.events import EventType, publish_application_change
 from .deps import Ctx
 
 
@@ -228,19 +229,24 @@ async def registrations(service=Depends(_service)):
 @router.post('/registrations', status_code=201)
 async def register(request: Request, service=Depends(_service)):
     body = await _body(request, _Register)
-    return await _call(service.register, body.profile_id, body.display_name, server_instance_id=body.server_instance_id)
+    result = await _call(service.register, body.profile_id, body.display_name, server_instance_id=body.server_instance_id)
+    await publish_application_change(request.app.state, EventType.APPLICATION_AI_ACCESS_CHANGED)
+    return result
 
 
 @router.delete('/registrations/{registration_id}', status_code=204)
 async def unregister(registration_id: str, request: Request, service=Depends(_service)):
     body = await _body(request, _Revision)
     await _call(service.unregister, _id(registration_id), body.expected_revision)
+    await publish_application_change(request.app.state, EventType.APPLICATION_AI_ACCESS_CHANGED)
 
 
 @router.put('/registrations/{registration_id}/publication')
 async def publication(registration_id: str, request: Request, service=Depends(_service)):
     body = await _body(request, _Switch)
-    return await _call(service.set_publication, _id(registration_id), body.enabled, body.expected_revision)
+    result = await _call(service.set_publication, _id(registration_id), body.enabled, body.expected_revision)
+    await publish_application_change(request.app.state, EventType.APPLICATION_AI_ACCESS_CHANGED)
+    return result
 
 
 @router.get('/registrations/{registration_id}/directory')

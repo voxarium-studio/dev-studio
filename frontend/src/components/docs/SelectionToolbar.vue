@@ -2,8 +2,8 @@
 /**
  * Formatting for the selected text (block-editor spec §4.4).
  *
- * `mousedown.prevent` on every control is what keeps the selection alive: without it the
- * press moves focus, the selection collapses, and the button applies its mark to nothing.
+ * Cancel the mouse's focus transfer, not the action. The native click then serves both
+ * pointer release and keyboard activation, preserving the ProseMirror selection.
  */
 import type { Editor } from '@tiptap/core'
 import { Ban, Bold, ChevronDown, Code, Italic, Link2, Palette, Strikethrough } from 'lucide-vue-next'
@@ -30,9 +30,31 @@ const emit = defineEmits<{
   startColor: []
   applyColor: [color: TextColor | null]
   cancelColor: []
+  dismiss: []
+  leave: []
   /** §4.4 lists "Turn into" for the whole block; the block's own menu is where it lives. */
   turnInto: [at: { x: number; y: number }]
 }>()
+
+const root = ref<HTMLElement | null>(null)
+defineExpose({
+  focus: () => root.value?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true }),
+})
+
+function onFocusout(event: FocusEvent): void {
+  const target = event.relatedTarget
+  if (target instanceof Node && root.value?.contains(target)) return
+  // Vue can replace the focused control with another mode (link or colour). Those
+  // transitions arrange their own focus instead of closing the whole toolbar.
+  if (!target) return
+  emit('leave')
+}
+
+function escape(): void {
+  if (props.editingLink) emit('cancelLink')
+  else if (props.pickingColor) emit('cancelColor')
+  else emit('dismiss')
+}
 
 const input = ref<HTMLInputElement | null>(null)
 
@@ -45,6 +67,12 @@ watch(
     input.value?.select()
   },
 )
+
+watch(() => props.pickingColor, async (picking) => {
+  if (!picking) return
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('.selection-toolbar-swatch')?.focus({ preventScroll: true })
+})
 
 /** The word the file would carry, or `null` where the selection has no colour. */
 function activeColor(): string | null {
@@ -76,7 +104,12 @@ const MARKS: { name: string; icon: typeof Bold; title: MessageKey; run: () => vo
 <template>
   <Teleport to="body">
     <div
-      class="selection-toolbar"
+      ref="root"
+      class="selection-toolbar vxs-menu"
+      data-selection-toolbar
+      aria-keyshortcuts="Alt+F10"
+      @keydown.esc.stop.prevent="escape"
+      @focusout="onFocusout"
       :style="{ top: `${position.top}px`, left: `${position.left}px` }"
       role="toolbar"
       :aria-label="t('editor.toolbar.label')"
@@ -86,11 +119,11 @@ const MARKS: { name: string; icon: typeof Bold; title: MessageKey; run: () => vo
           ref="input"
           :value="linkDraft"
           placeholder="https://"
-          class="selection-toolbar-input"
+          class="vxs-field vxs-compact selection-toolbar-input"
           @input="emit('update:linkDraft', ($event.target as HTMLInputElement).value)"
-          @keydown.esc.prevent="emit('cancelLink')"
+          :aria-label="t('editor.toolbar.link')"
         />
-        <button type="submit" class="selection-toolbar-apply">{{ t('common.apply') }}</button>
+        <button type="submit" class="selection-toolbar-apply vxs-btn vxs-btn--filled vxs-compact">{{ t('common.apply') }}</button>
       </form>
 
       <!-- The swatches take the toolbar over, as the link field above does: the strip is
@@ -100,14 +133,15 @@ const MARKS: { name: string; icon: typeof Bold; title: MessageKey; run: () => vo
         class="selection-toolbar-colors"
         role="group"
         :aria-label="t('editor.toolbar.textColor')"
-        @keydown.esc.prevent="emit('cancelColor')"
       >
         <button
           type="button"
-          class="selection-toolbar-swatch selection-toolbar-swatch-none"
-          :class="!activeColor() && 'is-active'"
-          :title="t('editor.toolbar.noColor')"
-          @mousedown.prevent="emit('applyColor', null)"
+          class="selection-toolbar-swatch vxs-swatch selection-toolbar-swatch-none"
+          :aria-pressed="!activeColor()"
+          :data-vxs-tooltip="t('editor.toolbar.noColor')"
+          :aria-label="t('editor.toolbar.noColor')"
+          @mousedown.prevent
+          @click="emit('applyColor', null)"
         >
           <Ban class="size-3" />
         </button>
@@ -115,11 +149,13 @@ const MARKS: { name: string; icon: typeof Bold; title: MessageKey; run: () => vo
           v-for="color in TEXT_COLOR_CHOICES"
           :key="color"
           type="button"
-          class="selection-toolbar-swatch"
-          :class="sameColor(activeColor(), color) && 'is-active'"
-          :style="swatch(color)"
-          :title="textColorLabel(color)"
-          @mousedown.prevent="emit('applyColor', color)"
+          class="selection-toolbar-swatch vxs-swatch"
+          :aria-pressed="sameColor(activeColor(), color)"
+          :style="{ ...swatch(color), backgroundColor: 'var(--vxs-md-color)' }"
+          :data-vxs-tooltip="textColorLabel(color)"
+          :aria-label="textColorLabel(color)"
+          @mousedown.prevent
+          @click="emit('applyColor', color)"
         />
       </div>
 
@@ -128,29 +164,36 @@ const MARKS: { name: string; icon: typeof Bold; title: MessageKey; run: () => vo
           v-for="mark in MARKS"
           :key="mark.name"
           type="button"
-          class="selection-toolbar-button"
-          :class="editor.isActive(mark.name) && 'is-active'"
-          :title="t(mark.title)"
-          @mousedown.prevent="mark.run()"
+          class="selection-toolbar-button vxs-icon-btn vxs-icon-btn--compact"
+          :aria-pressed="editor.isActive(mark.name)"
+          :data-vxs-tooltip="t(mark.title)"
+          :aria-label="t(mark.title)"
+          @mousedown.prevent
+          @click="mark.run()"
         >
           <component :is="mark.icon" class="size-3.5" />
         </button>
         <button
           type="button"
-          class="selection-toolbar-button"
-          :class="editor.isActive('link') && 'is-active'"
-          :title="t('editor.toolbar.link')"
-          @mousedown.prevent="emit('startLink')"
+          class="selection-toolbar-button vxs-icon-btn vxs-icon-btn--compact"
+          :aria-pressed="editor.isActive('link')"
+          :data-vxs-tooltip="t('editor.toolbar.link')"
+          :aria-label="t('editor.toolbar.link')"
+          @mousedown.prevent
+          @click="emit('startLink')"
         >
           <Link2 class="size-3.5" />
         </button>
         <button
           type="button"
-          class="selection-toolbar-button selection-toolbar-color"
+          class="selection-toolbar-button selection-toolbar-color vxs-icon-btn vxs-icon-btn--compact"
           :class="activeColor() && 'is-active'"
+          :aria-pressed="!!activeColor()"
           :style="activeColor() ? swatch(activeColor()!) : undefined"
-          :title="t('editor.toolbar.textColor')"
-          @mousedown.prevent="emit('startColor')"
+          :data-vxs-tooltip="t('editor.toolbar.textColor')"
+          :aria-label="t('editor.toolbar.textColor')"
+          @mousedown.prevent
+          @click="emit('startColor')"
         >
           <Palette class="size-3.5" />
         </button>
@@ -159,9 +202,11 @@ const MARKS: { name: string; icon: typeof Bold; title: MessageKey; run: () => vo
 
         <button
           type="button"
-          class="selection-toolbar-turn"
-          :title="t('editor.toolbar.turnIntoHint')"
-          @mousedown.prevent="
+          class="selection-toolbar-turn vxs-btn vxs-btn--text vxs-compact"
+          :data-vxs-tooltip="t('editor.toolbar.turnIntoHint')"
+          :aria-label="t('editor.toolbar.turnIntoHint')"
+          @mousedown.prevent
+          @click="
             emit('turnInto', {
               x: ($event.currentTarget as HTMLElement).getBoundingClientRect().left,
               y: ($event.currentTarget as HTMLElement).getBoundingClientRect().bottom + 6,

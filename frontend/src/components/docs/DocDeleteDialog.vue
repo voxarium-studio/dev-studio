@@ -85,15 +85,16 @@ async function confirm(): Promise<void> {
         <h2 class="truncate font-medium">
           {{ folder ? t('docs.delete.folderTitle') : t('docs.delete.documentTitle') }}
         </h2>
-        <p class="truncate text-small text-muted" :title="`.voxarium_studio/docs/${path}`">
+        <p class="truncate text-small text-muted" :data-vxs-tooltip="`.voxarium_studio/docs/${path}`">
           .voxarium_studio/docs/{{ path }}
         </p>
       </div>
       <button
         type="button"
-        class="rounded-md p-1 text-muted hover:bg-hover hover:text-primary disabled:opacity-40"
+        class="vxs-icon-btn vxs-icon-btn--compact"
         :disabled="busy"
-        :title="t('common.close')"
+        :data-vxs-tooltip="t('common.close')"
+        :aria-label="t('common.close')"
         @click="close"
       >
         <X class="size-4" />
@@ -122,7 +123,7 @@ async function confirm(): Promise<void> {
           class="border-b border-line-subtle px-3 py-1.5 last:border-b-0"
         >
           <p class="truncate">{{ document.title }}</p>
-          <p class="truncate font-mono text-small text-faint" :title="document.path">
+          <p class="truncate font-mono text-small text-faint" :data-vxs-tooltip="document.path">
             {{ document.path.slice(path.length + 1) }}
           </p>
         </li>
@@ -137,7 +138,7 @@ async function confirm(): Promise<void> {
     <footer class="flex justify-end gap-2 border-t border-line px-4 py-3">
       <button
         type="button"
-        class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+        class="vxs-btn vxs-btn--text vxs-compact"
         :disabled="busy"
         @click="close"
       >
@@ -145,13 +146,11 @@ async function confirm(): Promise<void> {
       </button>
       <button
         type="button"
-        class="rounded-md bg-danger px-3 py-1.5 font-medium disabled:opacity-50"
+        class="vxs-btn vxs-btn--danger vxs-compact"
         :disabled="busy"
         @click="confirm"
       >
-        <!-- On the label, not the button: `base.css` gives a `<button>` an unlayered
-             `color: inherit`, which outranks a colour utility on it. -->
-        <span class="text-on-accent">{{ busy ? t('common.deleting') : t('common.delete') }}</span>
+        {{ busy ? t('common.deleting') : t('common.delete') }}
       </button>
     </footer>
   </ModalDialog>

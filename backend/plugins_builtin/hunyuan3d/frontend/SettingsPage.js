@@ -362,6 +362,7 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
       })
 
       async function save() {
+        if (saving.value) return
         saving.value = true
         error.value = null
         try {
@@ -402,6 +403,7 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
       }
 
       async function checkServer() {
+        if (checking.value) return
         checking.value = true
         health.value = null
         healthError.value = null
@@ -471,19 +473,36 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
         return lines
       })
 
-      // The app's own utility classes, so the page rethemes with everything else (§7).
-      const field = (label, hint, control) =>
-        h('label', { class: 'flex items-start gap-4 py-2' }, [
-          h('div', { class: 'w-56 shrink-0' }, [
-            h('div', { class: 'font-medium' }, label),
-            h('div', { class: 'text-[11px] text-faint' }, hint),
-          ]),
-          control,
-        ])
+      // §7: stack the field below its help when the plugin column, not the viewport, is narrow.
+      const fieldRow = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-center gap-x-4 gap-y-2 py-2'
 
-      const controlClass =
-        'rounded-md border border-line bg-inset px-2 py-1 font-mono ' +
-        'focus:border-accent focus:outline-none'
+      const field = (key, control) => {
+        const id = `hunyuan3d-setting-${key}`
+        const choice = control.props.type === 'checkbox'
+        const label = t(`${key}.label`)
+        const hint = h('span', { id: `${id}-hint`, class: 'vxs-type-body block text-muted' }, t(`${key}.hint`))
+        const namedControl = vue.cloneVNode(control, {
+          id,
+          'aria-labelledby': choice ? `${id}-label` : undefined,
+          'aria-describedby': `${id}-hint`,
+        })
+        if (choice) {
+          return h('label', { for: id, class: 'vxs-choice flex cursor-pointer items-start gap-4 py-2' }, [
+            namedControl,
+            h('span', [
+              h('span', { id: `${id}-label`, class: 'vxs-type-label' }, label),
+              hint,
+            ]),
+          ])
+        }
+        return h('div', { class: fieldRow }, [
+          h('div', [
+            h('label', { for: id, class: 'vxs-type-label' }, label),
+            hint,
+          ]),
+          namedControl,
+        ])
+      }
 
       const number = (model, min, max, step) =>
         h('input', {
@@ -493,7 +512,7 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
           step,
           value: model.value,
           onInput: (event) => (model.value = event.target.value),
-          class: `w-24 ${controlClass}`,
+          class: 'vxs-field w-full min-w-0 font-mono',
         })
 
       const text = (model, placeholder) =>
@@ -502,7 +521,7 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
           placeholder,
           value: model.value,
           onInput: (event) => (model.value = event.target.value),
-          class: `w-full max-w-md ${controlClass}`,
+          class: 'vxs-field w-full min-w-0 font-mono',
         })
 
       const select = (model, options) =>
@@ -511,7 +530,7 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
           {
             value: model.value,
             onChange: (event) => (model.value = event.target.value),
-            class: `w-40 ${controlClass}`,
+            class: 'vxs-field w-full min-w-0 font-mono',
           },
           options.map((option) => h('option', { value: option }, option)),
         )
@@ -521,108 +540,75 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
           type: 'checkbox',
           checked: model.value,
           onChange: (event) => (model.value = event.target.checked),
-          class: 'mt-1 size-4 accent-[var(--vxs-accent)]',
+          class: 'vxs-check mt-0.5',
         })
 
       const section = (title, blurb, children) =>
-        h('section', { class: 'mb-6 max-w-2xl rounded-lg border border-line bg-surface p-4' }, [
-          h('h2', { class: 'mb-2 font-medium' }, title),
-          h('p', { class: 'mb-3 text-[11px] text-faint' }, blurb),
+        h('section', { class: 'vxs-card rounded-lg p-4' }, [
+          h('h2', { class: 'vxs-type-title mb-2' }, title),
+          h('p', { class: 'vxs-type-body mb-3 text-muted' }, blurb),
           ...children,
         ])
 
-      const saveRow = () =>
-        h('div', { class: 'mt-3 flex items-center gap-3' }, [
+      const saveRow = (announce = false) =>
+        h('div', { class: 'mt-3 flex flex-wrap items-center gap-3' }, [
           h(
             'button',
             {
-              class: 'vxs-btn-primary px-3 py-1.5 disabled:opacity-50',
+              type: 'button',
+              class: 'vxs-btn vxs-btn--filled max-w-full',
               disabled: saving.value,
+              'aria-busy': saving.value || undefined,
               onClick: save,
+              style: { minWidth: 'min(100%, 11rem)' },
             },
             saving.value ? t('saving') : t('save'),
           ),
-          savedAt.value
-            ? h(
-                'span',
-                { class: 'text-[11px] text-faint' },
-                t('savedAt', { time: savedAt.value.toLocaleTimeString(i18n.locale.value) }),
-              )
-            : null,
+          h(
+            'span',
+            { class: 'vxs-type-body min-w-0 text-muted', role: announce ? 'status' : undefined },
+            savedAt.value ? t('savedAt', { time: savedAt.value.toLocaleTimeString(i18n.locale.value) }) : '',
+          ),
+        ])
+
+      // §7: keep the page scrollable while the form and its introduction share one readable column.
+      const page = (children) =>
+        h('div', { class: 'h-full min-w-0 overflow-auto' }, [
+          h('div', { class: 'vxs-type-body mx-auto max-w-2xl space-y-5 p-pane wrap-anywhere' }, children),
         ])
 
       return () =>
-        h('div', { class: 'h-full overflow-auto p-pane' }, [
-          h('header', { class: 'mb-5' }, [
-            h('h1', { class: 'text-base font-semibold' }, t('title')),
-            h('p', { class: 'text-muted' }, t('intro')),
+        page([
+          h('header', { class: 'space-y-2' }, [
+            h('h1', { class: 'vxs-type-headline' }, t('title')),
+            h('p', { class: 'vxs-type-body text-muted' }, t('intro')),
           ]),
 
           error.value
-            ? h('p', { class: 'mb-4 rounded-md border border-line px-3 py-2 text-danger' }, error.value)
+            ? h('p', { class: 'rounded-md border border-line px-3 py-2 text-danger', role: 'alert' }, error.value)
             : null,
 
           loading.value
-            ? h('p', { class: 'text-muted' }, t('loading'))
-            : h('div', {}, [
+            ? h('p', { class: 'vxs-type-body text-muted', role: 'status' }, t('loading'))
+            : h('div', { class: 'space-y-5' }, [
                 section(
                   t('defaults.title'),
                   t('defaults.blurb'),
                   [
-                    field(
-                      t('defaults.outputFormat.label'),
-                      t('defaults.outputFormat.hint'),
-                      select(outputFormat, FORMATS),
-                    ),
-                    field(
-                      t('defaults.resolution.label'),
-                      t('defaults.resolution.hint'),
-                      number(resolution, 8, 200, 8),
-                    ),
-                    field(
-                      t('defaults.checkpoint.label'),
-                      t('defaults.checkpoint.hint'),
-                      text(modelPath, 'tencent/Hunyuan3D-2.1'),
-                    ),
-                    field(
-                      t('defaults.mvCheckpoint.label'),
-                      t('defaults.mvCheckpoint.hint'),
-                      text(mvModelPath, 'tencent/Hunyuan3D-2mv'),
-                    ),
-                    field(t('defaults.steps.label'), t('defaults.steps.hint'), number(steps, 1, 100, 1)),
-                    field(t('defaults.guidance.label'), t('defaults.guidance.hint'), number(guidance, 0, 20, 0.5)),
-                    field(
-                      t('defaults.octree.label'),
-                      t('defaults.octree.hint'),
-                      number(octree, 64, 512, 64),
-                    ),
-                    field(
-                      t('defaults.numChunks.label'),
-                      t('defaults.numChunks.hint'),
-                      number(numChunks, 1000, 200000, 1000),
-                    ),
-                    field(
-                      t('defaults.faceCount.label'),
-                      t('defaults.faceCount.hint'),
-                      number(faceCount, 1000, 500000, 1000),
-                    ),
-                    field(
-                      t('defaults.removeBackground.label'),
-                      t('defaults.removeBackground.hint'),
-                      checkbox(removeBackground),
-                    ),
-                    field(t('defaults.texture.label'), t('defaults.texture.hint'), checkbox(texture)),
-                    field(
-                      t('defaults.textureResolution.label'),
-                      t('defaults.textureResolution.hint'),
-                      select(textureResolution, TEXTURE_RESOLUTIONS),
-                    ),
-                    field(
-                      t('defaults.bakeViews.label'),
-                      t('defaults.bakeViews.hint'),
-                      number(maxNumView, 0, 9, 1),
-                    ),
-                    saveRow(),
+                    field('defaults.outputFormat', select(outputFormat, FORMATS)),
+                    field('defaults.resolution', number(resolution, 8, 200, 8)),
+                    field('defaults.checkpoint', text(modelPath, 'tencent/Hunyuan3D-2.1')),
+                    field('defaults.mvCheckpoint', text(mvModelPath, 'tencent/Hunyuan3D-2mv')),
+                    field('defaults.steps', number(steps, 1, 100, 1)),
+                    field('defaults.guidance', number(guidance, 0, 20, 0.5)),
+                    field('defaults.octree', number(octree, 64, 512, 64)),
+                    field('defaults.numChunks', number(numChunks, 1000, 200000, 1000)),
+                    field('defaults.faceCount', number(faceCount, 1000, 500000, 1000)),
+                    field('defaults.removeBackground', checkbox(removeBackground)),
+                    field('defaults.texture', checkbox(texture)),
+                    field('defaults.textureResolution', select(textureResolution, TEXTURE_RESOLUTIONS)),
+                    field('defaults.bakeViews', number(maxNumView, 0, 9, 1)),
+                    saveRow(true),
                   ],
                 ),
 
@@ -630,86 +616,49 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
                   'Hunyuan3D',
                   t('connection.blurb'),
                   [
-                    field(t('connection.mode.label'), t('connection.mode.hint'), select(mode, MODES)),
+                    field('connection.mode', select(mode, MODES)),
 
                     mode.value === 'server'
                       ? h('div', {}, [
-                          field(
-                            t('connection.serverUrl.label'),
-                            t('connection.serverUrl.hint'),
-                            text(serverUrl, DEFAULT_SERVER_URL),
-                          ),
-                          field(
-                            t('connection.transport.label'),
-                            t('connection.transport.hint'),
-                            select(transport, TRANSPORTS),
-                          ),
-                          field(
-                            t('connection.pollInterval.label'),
-                            t('connection.pollInterval.hint'),
-                            number(pollInterval, 0.5, 60, 0.5),
-                          ),
-                          field(
-                            t('connection.imagePath.label'),
-                            t('connection.imagePath.hint'),
-                            select(imagePathMode, IMAGE_PATH_MODES),
-                          ),
-                          field(
-                            t('connection.apiKeyEnv.label'),
-                            t('connection.apiKeyEnv.hint'),
-                            text(apiKeyEnv, 'HUNYUAN3D_API_KEY'),
-                          ),
-                          field(
-                            t('connection.timeout.label'),
-                            t('connection.timeout.hint'),
-                            number(timeout, 30, 7200, 30),
-                          ),
+                          field('connection.serverUrl', text(serverUrl, DEFAULT_SERVER_URL)),
+                          field('connection.transport', select(transport, TRANSPORTS)),
+                          field('connection.pollInterval', number(pollInterval, 0.5, 60, 0.5)),
+                          field('connection.imagePath', select(imagePathMode, IMAGE_PATH_MODES)),
+                          field('connection.apiKeyEnv', text(apiKeyEnv, 'HUNYUAN3D_API_KEY')),
+                          field('connection.timeout', number(timeout, 30, 7200, 30)),
 
-                          h('div', { class: 'mt-3 flex items-center gap-3' }, [
+                          h('div', { class: 'mt-3 flex flex-wrap items-center gap-3' }, [
                             h(
                               'button',
                               {
-                                class:
-                                  'rounded-md border border-line px-3 py-1.5 hover:bg-hover ' +
-                                  'disabled:opacity-50',
+                                type: 'button',
+                                class: 'vxs-btn vxs-btn--outlined max-w-full',
                                 disabled: checking.value,
+                                'aria-busy': checking.value || undefined,
                                 onClick: checkServer,
+                                style: { minWidth: 'min(100%, 11rem)' },
                               },
                               checking.value ? t('connection.checking') : t('connection.check'),
                             ),
                             healthError.value
-                              ? h('span', { class: 'text-[11px] text-danger' }, healthError.value)
+                              ? h('span', { class: 'vxs-type-body min-w-0 text-danger', role: 'alert' }, healthError.value)
                               : null,
                           ]),
-                          healthLines.value.length
+                          h('div', { role: 'status' }, healthLines.value.length
                             ? h(
                                 'pre',
                                 {
-                                  class:
-                                    'mt-2 overflow-auto rounded-md bg-inset p-3 font-mono ' +
-                                    'text-[11px] whitespace-pre-wrap',
+                                  class: 'mt-2 rounded-md bg-inset p-3 font-mono whitespace-pre-wrap',
                                 },
                                 healthLines.value.join('\n'),
                               )
-                            : null,
+                            : null),
                         ])
                       : h('div', {}, [
-                          field(t('connection.device.label'), t('connection.device.hint'), select(device, DEVICES)),
-                          field(
-                            t('connection.subfolder.label'),
-                            t('connection.subfolder.hint'),
-                            text(subfolder, ''),
-                          ),
-                          field(
-                            t('connection.mvSubfolder.label'),
-                            t('connection.mvSubfolder.hint'),
-                            text(mvSubfolder, ''),
-                          ),
-                          field(
-                            t('connection.texgenPath.label'),
-                            t('connection.texgenPath.hint'),
-                            text(texgenPath, ''),
-                          ),
+                          field('connection.device', select(device, DEVICES)),
+                          field('connection.subfolder', text(subfolder, '')),
+                          field('connection.mvSubfolder', text(mvSubfolder, '')),
+                          field('connection.texgenPath', text(texgenPath, '')),
                         ]),
 
                     saveRow(),
@@ -717,13 +666,11 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
                 ),
               ]),
 
-          h('section', { class: 'max-w-2xl rounded-lg border border-line bg-surface p-4' }, [
-            h('h2', { class: 'mb-2 font-medium' }, t('environment.title')),
-            h('p', { class: 'mb-3 text-[11px] text-faint' }, t('environment.blurb')),
+          section(t('environment.title'), t('environment.blurb'), [
             h(
               'p',
               { class: envState.value === 'failed' ? 'text-danger' : '' },
-              rich(t('environment.status'), { state: h('span', { class: 'font-mono' }, envLabel.value) }),
+              rich(t('environment.status'), { state: h('span', { class: 'vxs-badge vxs-type-label inline-block rounded-full px-2' }, envLabel.value) }),
             ),
             envState.value === 'failed'
               ? [
@@ -733,12 +680,12 @@ export default function ({ vue, api, settings, i18n, onEvent }) {
                         {
                           class:
                             'mt-3 max-h-64 overflow-auto rounded-md bg-inset p-3 font-mono ' +
-                            'text-[11px] whitespace-pre-wrap text-danger',
+                            'whitespace-pre-wrap text-danger',
                         },
                         plugin.value.env.error,
                       )
                     : null,
-                  h('p', { class: 'mt-2 text-[11px] text-faint' }, t('environment.retry')),
+                  h('p', { class: 'vxs-type-body mt-2 text-muted' }, t('environment.retry')),
                 ]
               : null,
           ]),

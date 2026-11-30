@@ -65,7 +65,7 @@ describe('status bar account limits', () => {
       { window: 'seven_day', used_percent: 40, resets_at: now + 2 * 3600 + 34 * 60 },
     ]
     const host = mount()
-    const lines = host.querySelector('.backend-usage')!.parentElement!.title.split('\n')
+    const lines = host.querySelector('.backend-usage')!.parentElement!.getAttribute('data-vxs-tooltip')!.split('\n')
     const firstWindow = lines.findIndex(line => line.includes('five_hour'))
     const secondWindow = lines.findIndex(line => line.includes('seven_day'))
     expect(firstWindow).toBeGreaterThanOrEqual(0)
@@ -73,7 +73,7 @@ describe('status bar account limits', () => {
     expect(lines[firstWindow + 1]).toBe('Resets in: 1d 3h')
     expect(lines[secondWindow + 1]).toBe('Resets in: 2h 34m')
     expect(host.querySelector('.backend-usage')!.textContent).toBe('80% / 60%')
-    expect(host.querySelectorAll('.backend-usage')[1]!.parentElement!.title).not.toContain('Resets in:')
+    expect(host.querySelectorAll('.backend-usage')[1]!.parentElement!.getAttribute('data-vxs-tooltip')!).not.toContain('Resets in:')
   })
 
   it.each([
@@ -84,7 +84,7 @@ describe('status bar account limits', () => {
   ])('formats %s remaining seconds as %s', (seconds, label) => {
     mocks.session.status.agent_backends.codex.usage_limits[0].resets_at = Date.now() / 1000 + seconds
     const host = mount()
-    expect(host.querySelectorAll('.backend-usage')[1]!.parentElement!.title.split('\n'))
+    expect(host.querySelectorAll('.backend-usage')[1]!.parentElement!.getAttribute('data-vxs-tooltip')!.split('\n'))
       .toContain(`Resets in: ${label}`)
   })
 
@@ -92,25 +92,25 @@ describe('status bar account limits', () => {
     ('omits reset countdown for invalid timestamp %s', (resets_at) => {
       mocks.session.status.agent_backends.codex.usage_limits[0].resets_at = resets_at
       const host = mount()
-      expect(host.querySelectorAll('.backend-usage')[1]!.parentElement!.title).not.toContain('Resets in:')
+      expect(host.querySelectorAll('.backend-usage')[1]!.parentElement!.getAttribute('data-vxs-tooltip')!).not.toContain('Resets in:')
     })
 
   it('updates the countdown on the existing 15-second timer without new telemetry and hides expired windows', async () => {
     mocks.session.status.agent_backends.codex.usage_limits[0].resets_at = Date.now() / 1000 + 70
     const host = mount()
     const usage = host.querySelectorAll('.backend-usage')[1]!
-    expect(usage.parentElement!.title).toContain('Resets in: 1m')
+    expect(usage.parentElement!.getAttribute('data-vxs-tooltip')!).toContain('Resets in: 1m')
     mocks.session.refreshStatus.mockClear()
 
     vi.advanceTimersByTime(15_000)
     await nextTick()
     expect(mocks.session.refreshStatus).toHaveBeenCalledTimes(1)
-    expect(usage.parentElement!.title).toContain('Resets in: <1m')
+    expect(usage.parentElement!.getAttribute('data-vxs-tooltip')!).toContain('Resets in: <1m')
 
     vi.advanceTimersByTime(60_000)
     await nextTick()
-    expect(usage.parentElement!.title).not.toContain('Resets in:')
-    expect(usage.parentElement!.title).not.toContain('windows.primary')
+    expect(usage.parentElement!.getAttribute('data-vxs-tooltip')!).not.toContain('Resets in:')
+    expect(usage.parentElement!.getAttribute('data-vxs-tooltip')!).not.toContain('windows.primary')
     expect(usage.textContent).toBe('—')
   })
 
@@ -122,7 +122,7 @@ describe('status bar account limits', () => {
     expect(usage[0]!.parentElement!.textContent).toContain('nav.agentBackends.claude_code100% / 35%')
     expect(usage[0]!.getAttribute('aria-label')).toContain('limitRemaining')
     expect(usage[0]!.getAttribute('aria-label')).toContain('35%')
-    expect(usage[0]!.parentElement!.title).toContain('seven_day')
+    expect(usage[0]!.parentElement!.getAttribute('data-vxs-tooltip')!).toContain('seven_day')
     expect(usage[2]!.getAttribute('aria-label')).toContain('limitsUnknown')
   })
 
@@ -166,7 +166,7 @@ describe('status bar token speed', () => {
     expect(rows[2]!.querySelector('.backend-speed')).toBeNull()
     const speed = rows[0]!.querySelector('.backend-speed')!
     expect(speed.getAttribute('aria-label')).toBe('Average output for last response/run: 12.3 tok/s')
-    expect(rows[0]!.getAttribute('title')).toContain(speed.getAttribute('aria-label'))
+    expect(rows[0]!.getAttribute('data-vxs-tooltip')).toContain(speed.getAttribute('aria-label'))
     expect(rows[0]!.querySelector('.backend-usage')!.textContent).toBe('100% / 35%')
     expect(en.nav.agentBackends.tokenSpeedDescription).toMatch(/average output token rate.*last measured response or run.*not quota.*exact model generation speed/i)
     expect(ru.nav.agentBackends.tokenSpeedDescription).toMatch(/средняя скорость выходных токенов.*последний измеренный ответ или запуск.*не квота.*не точная скорость генерации модели/i)

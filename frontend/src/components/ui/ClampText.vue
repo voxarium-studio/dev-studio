@@ -56,7 +56,7 @@ watch(
     <button
       v-if="overflows"
       type="button"
-      class="mt-0.5 text-small text-faint hover:text-primary"
+      class="vxs-disclosure mt-0.5 px-1 text-small"
       :aria-expanded="open"
       @click="open = !open"
     >

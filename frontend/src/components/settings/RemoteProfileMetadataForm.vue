@@ -238,7 +238,7 @@ async function submit(): Promise<void> {
             v-model="url"
             data-testid="remote-metadata-new-url"
             type="url"
-            class="w-full rounded-md border border-line bg-canvas px-3 py-2 font-mono outline-none focus:border-accent"
+            class="vxs-field vxs-compact w-full font-mono"
             autocomplete="off"
             spellcheck="false"
             dir="ltr"
@@ -272,7 +272,7 @@ async function submit(): Promise<void> {
             ref="nameField"
             v-model="name"
             data-testid="remote-metadata-name"
-            class="w-full rounded-md border border-line bg-canvas px-3 py-2 outline-none focus:border-accent"
+            class="vxs-field vxs-compact w-full"
             autocomplete="off"
             :disabled="busy || blocked"
           />
@@ -283,7 +283,7 @@ async function submit(): Promise<void> {
             v-model="url"
             data-testid="remote-metadata-url"
             type="url"
-            class="w-full rounded-md border border-line bg-canvas px-3 py-2 font-mono outline-none focus:border-accent"
+            class="vxs-field vxs-compact w-full font-mono"
             autocomplete="off"
             spellcheck="false"
             dir="ltr"
@@ -293,24 +293,24 @@ async function submit(): Promise<void> {
       </template>
       <p v-if="error" role="alert" class="text-small text-danger">{{ t(error) }}</p>
       <div class="flex flex-wrap justify-end gap-2">
-        <button type="button" data-testid="remote-metadata-cancel" class="rounded-md border border-line px-3 py-1.5 hover:bg-hover" @click="close">
+        <button type="button" data-testid="remote-metadata-cancel" class="vxs-btn vxs-btn--outlined vxs-compact" @click="close">
           {{ t('settings.remoteServers.metadata.cancel') }}
         </button>
         <template v-if="urlMode">
-          <button v-if="reviewed === null" type="submit" data-testid="remote-url-review" class="vxs-btn-primary px-3 py-1.5 disabled:opacity-50" :disabled="disabled || !url.trim()">
+          <button v-if="reviewed === null" type="submit" data-testid="remote-url-review" class="vxs-btn vxs-btn--filled" :disabled="disabled || !url.trim()">
             {{ t('settings.remoteServers.changeUrl.review') }}
           </button>
           <template v-else>
-            <button type="button" data-testid="remote-url-back" class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50" :disabled="busy" @click="back">
+            <button type="button" data-testid="remote-url-back" class="vxs-btn vxs-btn--outlined vxs-compact" :disabled="busy" @click="back">
               {{ t('settings.remoteServers.changeUrl.back') }}
             </button>
-            <button type="button" data-testid="remote-url-confirm" class="vxs-btn-primary flex items-center gap-2 px-3 py-1.5 disabled:opacity-50" :disabled="disabled || !confirmed" @click="submit">
+            <button type="button" data-testid="remote-url-confirm" class="vxs-btn vxs-btn--filled flex items-center gap-2" :disabled="disabled || !confirmed" @click="submit">
               <Loader2 v-if="busy" class="size-3.5 animate-spin" aria-hidden="true" />
               {{ t(busy ? 'settings.remoteServers.metadata.saving' : 'settings.remoteServers.changeUrl.confirm') }}
             </button>
           </template>
         </template>
-        <button v-else type="submit" data-testid="remote-metadata-submit" class="vxs-btn-primary flex items-center gap-2 px-3 py-1.5" :disabled="busy || blocked || metadata.pending > 0 || metadata.refreshRequired">
+        <button v-else type="submit" data-testid="remote-metadata-submit" class="vxs-btn vxs-btn--filled flex items-center gap-2" :disabled="busy || blocked || metadata.pending > 0 || metadata.refreshRequired">
           <Loader2 v-if="busy" class="size-3.5 animate-spin" aria-hidden="true" />
           {{ t(busy ? 'settings.remoteServers.metadata.saving' : initial ? 'settings.remoteServers.metadata.save' : 'settings.remoteServers.metadata.create') }}
         </button>

@@ -48,8 +48,8 @@ const code = computed(() => lines.value?.map((tokens, key) => ({ tokens, key, nu
     <div v-if="formatName" class="format-bar">
       <span class="format-name">{{ formatName }}</span>
       <template v-if="branches.length">
-        <button type="button" :disabled="!folded.size" @click="folded.clear()">{{ t('contextViewer.expandAll') }}</button>
-        <button type="button" :disabled="folded.size === branches.length" @click="folded = new Set(branches)">{{ t('contextViewer.collapseAll') }}</button>
+        <button type="button" :disabled="!folded.size" @click="folded.clear()" class="vxs-btn vxs-btn--text vxs-compact">{{ t('contextViewer.expandAll') }}</button>
+        <button type="button" :disabled="folded.size === branches.length" @click="folded = new Set(branches)" class="vxs-btn vxs-btn--text vxs-compact">{{ t('contextViewer.collapseAll') }}</button>
       </template>
       <CodeCopyButton :text="format!.body" inline class="ml-auto" />
     </div>
@@ -59,7 +59,7 @@ const code = computed(() => lines.value?.map((tokens, key) => ({ tokens, key, nu
       <pre v-if="format.before" class="text-faint">{{ format.before.replace(/\r?\n$/, '') }}</pre>
       <div v-if="json" class="json-lines">
         <div v-for="i in visible" :key="i" class="json-row" :style="{ paddingInlineStart: Math.min(json.rows[i].depth, 16) * 2 + 'ch' }">
-          <button v-if="json.rows[i].end !== undefined" type="button" class="fold"
+          <button v-if="json.rows[i].end !== undefined" type="button" class="vxs-icon-btn vxs-icon-btn--compact fold"
             :aria-expanded="!folded.has(i)" :aria-label="t(folded.has(i) ? 'contextViewer.expandBranch' : 'contextViewer.collapseBranch', { branch: json.rows[i].tokens.map(token => token.text).join('') })"
             @click="toggle(i)"><ChevronRight :class="{ 'rotate-90': !folded.has(i) }" class="size-3.5" /></button>
           <span v-else class="fold-space" aria-hidden="true"></span>
@@ -79,16 +79,12 @@ const code = computed(() => lines.value?.map((tokens, key) => ({ tokens, key, nu
 .fragment-text pre, .json-row code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .format-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; color: var(--vxs-text-muted); font-size: 11px; }
 .format-name { font-weight: 600; margin-right: 6px; }
-.format-bar button { padding: 2px 6px; border: 1px solid var(--vxs-border); border-radius: 4px; cursor: pointer; }
-.format-bar button:disabled { opacity: .5; cursor: default; }
-.format-bar button:enabled:hover, .fold:hover { background: var(--vxs-bg-hover); color: var(--vxs-text-primary); }
 .json-row { display: flex; align-items: baseline; }
-.fold, .fold-space { flex: 0 0 18px; }
-.fold { display: inline-flex; align-self: flex-start; align-items: center; justify-content: center; height: 20px; border-radius: 3px; color: var(--vxs-text-muted); cursor: pointer; }
-.key { color: var(--vxs-info); }
-.string { color: var(--vxs-success); }
-.number { color: var(--vxs-warning); }
-.literal { color: var(--vxs-accent); }
+.fold, .fold-space { flex: 0 0 var(--vxs-control-compact); }
+.fold { align-self: flex-start; }
+.key { color: var(--vxs-text-info); }
+.string { color: var(--vxs-text-success); }
+.number { color: var(--vxs-text-warning); }
+.literal { color: var(--vxs-control-primary); }
 .comment { color: var(--vxs-text-muted); font-style: italic; }
-button:focus-visible { outline: 2px solid var(--vxs-accent); }
 </style>

@@ -71,15 +71,16 @@ async function submit(): Promise<void> {
       <FilePlus2 v-else class="size-4 shrink-0 text-accent" />
       <div class="min-w-0 flex-1">
         <h2 class="truncate font-medium">{{ t('docs.newDocument') }}</h2>
-        <p class="truncate text-small text-muted" :title="`.voxarium_studio/docs/${folder}`">
+        <p class="truncate text-small text-muted" :data-vxs-tooltip="`.voxarium_studio/docs/${folder}`">
           {{ t('docs.create.in', { path: `.voxarium_studio/docs/${folder}` }) }}
         </p>
       </div>
       <button
         type="button"
-        class="rounded-md p-1 text-muted hover:bg-hover hover:text-primary disabled:opacity-40"
+        class="vxs-icon-btn vxs-icon-btn--compact"
         :disabled="busy"
-        :title="t('common.close')"
+        :data-vxs-tooltip="t('common.close')"
+        :aria-label="t('common.close')"
         @click="close"
       >
         <X class="size-4" />
@@ -88,16 +89,16 @@ async function submit(): Promise<void> {
 
     <form class="contents" @submit.prevent="submit">
       <div class="p-4">
-        <div class="flex items-center rounded-md border border-line bg-inset focus-within:border-accent">
+        <div class="flex items-center gap-1">
           <span
-            class="max-w-[45%] shrink-0 truncate pl-2 font-mono text-faint"
-            :title="`${folder}/`"
+            class="max-w-[45%] shrink-0 truncate font-mono text-faint"
+            :data-vxs-tooltip="`${folder}/`"
             >{{ folder }}/</span
           >
           <input
             ref="input"
             v-model="draft"
-            class="min-w-0 flex-1 bg-transparent py-1 pr-2 font-mono outline-none"
+            class="vxs-field vxs-compact min-w-0 flex-1 font-mono"
             :aria-label="t('docs.create.nameLabel')"
             :placeholder="t('docs.create.namePlaceholder')"
             spellcheck="false"
@@ -118,7 +119,7 @@ async function submit(): Promise<void> {
       <footer class="flex justify-end gap-2 border-t border-line px-4 py-3">
         <button
           type="button"
-          class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+          class="vxs-btn vxs-btn--text vxs-compact"
           :disabled="busy"
           @click="close"
         >
@@ -126,7 +127,7 @@ async function submit(): Promise<void> {
         </button>
         <button
           type="submit"
-          class="vxs-btn-primary px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+          class="vxs-btn vxs-btn--filled vxs-compact"
           :disabled="!canSubmit"
         >
           {{ t('common.create') }}

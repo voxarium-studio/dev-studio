@@ -118,8 +118,8 @@ def derive_project_code(name: str | None) -> str:
 class ApplicationThemeConfig(BaseModel):
     """User-wide appearance, excluding the project's accent (§5.2, §7).
 
-    Settings → Appearance writes these fields to the user's application config. The
-    frontend stamps attributes and custom properties on ``<html>``; colours themselves
+    Settings → Appearance and the rail toggle write to the user's application config.
+    The frontend stamps attributes and custom properties on ``<html>``; colours themselves
     live in ``tokens.css``. ThemeConfig accepts the obsolete appearance fields in older
     project files by ignoring them, and the first loaded project seeds user preferences.
     """
@@ -138,21 +138,29 @@ class ApplicationThemeConfig(BaseModel):
     mono_font: Literal["cascadia", "jetbrains", "fira", "system"] = "jetbrains"
     """JetBrains Mono by default, because that is what the Graphite design is drawn in: a log
     and a commit are read here, not skimmed."""
-    sidebar: Literal["labels", "icons", "auto"] = "icons"
-    """The rail: labels beside the icons, icons alone, or icons that widen on hover."""
-
-    canvas_grid: Literal["dots", "lines", "none"] = "dots"
-    node_tint: int = Field(default=16, ge=0, le=60)
-    """How strongly a canvas node's header takes its category colour, in percent."""
+    sidebar: Literal["labels", "icons"] = "icons"
+    """The rail: labels beside the icons, or icons alone."""
 
     status_palette: Literal["default", "accessible"] = "default"
     """``accessible`` swaps the whole status vocabulary — board, canvas and VCS marks — for
     hues a colour-blind reader can tell apart. One knob for all three surfaces, because a
     board and a canvas that disagreed about "running" would be worse than either palette."""
 
-    custom_tokens: dict[str, str] = Field(default_factory=dict)
-    """Raw CSS custom property overrides, e.g. ``{"--vxs-bg-surface": "#101114"}``. Applied
-    last, so they win over every preset."""
+    @model_validator(mode="before")
+    @classmethod
+    def ignore_retired_canvas_settings(cls, value: Any) -> Any:
+        # §7: Dots, a fixed 24% node tint and built-in tokens. Old clients' values
+        # are no-ops even in a patch; other unknown fields still fail strict PUT.
+        retired = {"canvas_grid", "node_tint", "custom_tokens"}
+        if isinstance(value, dict) and retired.intersection(value):
+            return {key: item for key, item in value.items() if key not in retired}
+        return value
+
+    @field_validator("sidebar", mode="before")
+    @classmethod
+    def normalise_sidebar(cls, value: Any) -> Any:
+        # §7: Replace the retired hover-expansion mode with the expanded rail.
+        return "labels" if value == "auto" else value
 
 
 class ThemeConfig(ApplicationThemeConfig):

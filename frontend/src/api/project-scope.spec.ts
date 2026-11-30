@@ -282,17 +282,20 @@ describe('immutable renderer binding (§5.3.2)', () => {
     expect(frames).toHaveLength(1)
     expect(fetcher.mock.calls.at(-1)![0]).toContain('/api/projects/A/docs/folders/rename?')
     await a.updateApplicationSettings({ language: 'ru' })
-    expect(fetcher.mock.calls.at(-2)![0]).toBe('/api/settings/application')
-    expect(fetcher.mock.calls.at(-1)![0]).toContain('/api/projects/A/settings?')
-    expect(vi.mocked(fetch).mock.calls.at(-2)![1]!.headers).toMatchObject({ Authorization: 'Bearer shared' })
+    expect(fetcher.mock.calls.at(-1)![0]).toBe('/api/settings/application')
+    expect(vi.mocked(fetch).mock.calls.at(-1)![1]!.headers).toMatchObject({ Authorization: 'Bearer shared' })
   })
 
   it('global preference writes do not return the legacy selection project configuration', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(reply({ language: 'ru', project_name: 'B', theme: { accent: '#bbbbbb' } }))
-      .mockResolvedValueOnce(reply({ language: 'ru', project_name: 'A', theme: { accent: '#aaaaaa' } })))
-    const config = await createApiClient(session('A')).updateApplicationSettings({ language: 'ru' })
-    expect(config).toMatchObject({ language: 'ru', project_name: 'A', theme: { accent: '#aaaaaa' } })
+      .mockResolvedValueOnce(reply({ language: 'ru', theme: { mode: 'light' } })))
+    const a = createApiClient(session('A'))
+    await expect(a.updateApplicationSettings({ language: 'ru' })).resolves.toBeUndefined()
+    await expect(a.applicationSettings()).resolves.toEqual({ language: 'ru', theme: { mode: 'light' } })
+    expect(vi.mocked(fetch).mock.calls.map(([path, init]) => [path, init?.method])).toEqual([
+      ['/api/settings/application', 'PUT'], ['/api/settings/application', 'GET'],
+    ])
   })
 
   it('ensures a project globally without rebinding the current renderer or implicit creation', async () => {

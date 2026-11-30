@@ -35,7 +35,7 @@ call npm.cmd run dist -- --publish never
 if errorlevel 1 goto failed
 
 echo.
-echo Installer ready in "%~dp0desktop\dist".
+echo Installer ready in "%~dp0desktop\dist\windows".
 set "build_exit=0"
 goto done
 

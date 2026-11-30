@@ -28,7 +28,7 @@
  */
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { GripVertical, Plus } from 'lucide-vue-next'
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import BlockMenu from '@/components/docs/BlockMenu.vue'
 import SelectionToolbar from '@/components/docs/SelectionToolbar.vue'
@@ -327,6 +327,13 @@ const {
 } = useBlockDrag(editor, container)
 
 const toolbar = useSelectionToolbar(editor)
+const toolbarControls = ref<{ focus: () => void } | null>(null)
+
+function returnFromToolbar(): void {
+  toolbar.dismiss()
+  // Restore the DOM range from ProseMirror before Vue removes the focused toolbar control.
+  editor.value?.view.focus()
+}
 
 watch(() => props.frozen, frozen => editor.value?.setEditable(!frozen, false))
 
@@ -549,6 +556,7 @@ function onWikiLink(event: Event): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.isComposing) return
   const modifier = event.ctrlKey || event.metaKey
   if (modifier && event.key.toLowerCase() === 's') {
     // The browser's "save page" is never what someone means inside an editor.
@@ -566,6 +574,25 @@ function onKeydown(event: KeyboardEvent): void {
   if (modifier && !event.shiftKey && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     if (!editor.value?.state.selection.empty) toolbar.startLink()
+    return
+  }
+
+  // Tab has editing semantics (block-editor spec §4.8). Alt+F10 is the
+  // separate keyboard entry point into the selection's teleported toolbar.
+  if (event.altKey && !event.shiftKey && event.key === 'F10' && !menu.value &&
+      !slash.open && !wiki.open && !props.frozen && toolbar.show()) {
+    event.preventDefault()
+    void nextTick(() => toolbarControls.value?.focus())
+    return
+  }
+
+  // The capture-phase tooltip service eats the first Escape when a tooltip is visible.
+  // If focus never left the editor (e.g. mouse selection), dismiss from here as well.
+  if (event.key === 'Escape' && toolbar.position.value && !menu.value &&
+      !slash.open && !wiki.open && !props.frozen) {
+    event.preventDefault()
+    event.stopPropagation()
+    returnFromToolbar()
     return
   }
 
@@ -678,7 +705,8 @@ defineExpose({
   hasFocus: () => editor.value?.isFocused ?? false,
   /** Put a heading at the top of the scroller — what clicking the outline does (§6). */
   scrollTo: (heading: Heading) => {
-    elementAt(heading.pos)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    elementAt(heading.pos)?.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' })
   },
 })
 </script>
@@ -733,8 +761,9 @@ defineExpose({
     >
       <button
         type="button"
-        class="block-gutter-button"
-        :title="t('editor.gutter.insert')"
+        class="vxs-icon-btn vxs-icon-btn--compact block-gutter-button"
+        :data-vxs-tooltip="t('editor.gutter.insert')"
+        :aria-label="t('editor.gutter.insert')"
         @click="insertBelow(gutter.pos)"
       >
         <Plus class="size-3.5" />
@@ -743,8 +772,9 @@ defineExpose({
            moving is a drag — the threshold in `use-block-drag` is what tells them apart. -->
       <button
         type="button"
-        class="block-gutter-button block-gutter-handle"
-        :title="t('editor.gutter.handle')"
+        class="vxs-icon-btn vxs-icon-btn--compact block-gutter-button block-gutter-handle"
+        :data-vxs-tooltip="t('editor.gutter.handle')"
+        :aria-label="t('editor.gutter.handle')"
         @pointerdown.prevent="startDrag($event, gutter.pos)"
         @click="openMenuFromHandle($event, gutter.pos)"
       >
@@ -788,6 +818,7 @@ defineExpose({
 
     <SelectionToolbar
       v-if="editor && toolbar.position.value && !slash.open && !frozen"
+      ref="toolbarControls"
       :editor="editor"
       :position="toolbar.position.value"
       :editing-link="toolbar.editingLink.value"
@@ -796,10 +827,12 @@ defineExpose({
       @update:link-draft="toolbar.linkDraft.value = $event"
       @start-link="toolbar.startLink()"
       @apply-link="toolbar.applyLink()"
-      @cancel-link="toolbar.editingLink.value = false"
+      @cancel-link="returnFromToolbar"
       @start-color="toolbar.startColor()"
       @apply-color="toolbar.applyColor($event)"
-      @cancel-color="toolbar.pickingColor.value = false"
+      @cancel-color="returnFromToolbar"
+      @dismiss="returnFromToolbar"
+      @leave="toolbar.hide"
       @turn-into="editor && openMenu($event, editor.state.selection.from)"
     />
 
@@ -812,7 +845,7 @@ defineExpose({
         :style="{ top: `${preview.y + 12}px`, left: `${preview.x + 12}px` }"
       >
         {{ preview.text }}
-        <span v-if="preview.count > 1" class="block-drag-count">{{ preview.count }}</span>
+        <span v-if="preview.count > 1" class="vxs-badge block-drag-count">{{ preview.count }}</span>
       </div>
     </Teleport>
   </div>

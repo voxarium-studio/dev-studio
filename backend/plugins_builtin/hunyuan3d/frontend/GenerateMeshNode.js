@@ -230,15 +230,25 @@ export default function ({ vue, vueFlow, i18n }) {
           'div',
           {
             class: ['vxs-node-progress', known ? null : 'vxs-node-progress-unknown'],
-            title: stage || undefined,
           },
           [
-            h('div', { class: 'vxs-node-progress-track' }, [
-              h('div', {
-                class: 'vxs-node-progress-fill',
-                style: known ? { width: `${frame.percent}%` } : undefined,
-              }),
-            ]),
+            h(
+              'div',
+              {
+                class: 'vxs-progress vxs-node-progress-track',
+                role: 'progressbar',
+                'aria-label': stage || t('status.running'),
+                'aria-valuenow': known ? frame.percent : undefined,
+                'aria-valuetext': amount || undefined,
+              },
+              [
+                h('div', {
+                  class: 'vxs-progress-fill vxs-node-progress-fill',
+                  'aria-hidden': 'true',
+                  style: known ? { width: `${frame.percent}%` } : undefined,
+                }),
+              ],
+            ),
             stage || amount
               ? h('p', { class: 'vxs-node-progress-text' }, [
                   h('span', {}, stage),
@@ -343,7 +353,16 @@ export default function ({ vue, vueFlow, i18n }) {
                 { style: { fontWeight: 500 } },
                 props.data.label ?? schema.value?.name ?? 'Image → Mesh',
               ),
-              status.value ? h('span', { class: 'vxs-node-chip' }, statusText.value) : null,
+              status.value
+                ? h(
+                    'span',
+                    { class: 'vxs-node-chip', 'data-vxs-tooltip': props.data.error ?? undefined },
+                    [
+                      statusText.value,
+                      props.data.error ? h('span', { class: 'sr-only' }, `: ${props.data.error}`) : null,
+                    ],
+                  )
+                : null,
             ]),
 
             h('div', { style: { padding: '8px 10px' } }, [

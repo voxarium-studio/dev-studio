@@ -1,0 +1,469 @@
+{
+  "build": {
+    "head": "53072eb",
+    "staticIndexSHA256": "75823c07f97df06aa1ed697cb1e33ec9cc68c589dc911a935bf954be54a06608",
+    "sourceSHA256": {
+      "frontend/src/DesktopShell.vue": "c9f717f6d3dcac65c02e796211f017ff04a95c496afb45a0dd203b8d83a10ee0",
+      "frontend/src/desktop/tabs.ts": "df708e090f3ad39444b1e6b19635bd271aa1a6b9f97e5c90cafcf66e8bee4690"
+    },
+    "chromium": "158.0.8127.88"
+  },
+  "cases": [
+    {
+      "variant": {
+        "lang": "en",
+        "theme": "dark",
+        "closeKey": "Escape",
+        "context": {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          }
+        }
+      },
+      "delays": [
+        69.7,
+        54.3
+      ],
+      "checks": {
+        "twoTrustedEntersBothAttempts": true,
+        "firstPairOneCall": true,
+        "failureAndFocus": true,
+        "retryPairOneCall": true,
+        "dialogFocused": true,
+        "closeRestoresOpener": true,
+        "fixtureIsolation": true
+      },
+      "initial": {
+        "pending": false,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": null,
+        "calls": [],
+        "inputs": []
+      },
+      "beforeFault": {
+        "pending": true,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": null,
+        "calls": [
+          {
+            "open": true,
+            "t": 143.7,
+            "released": null,
+            "result": null
+          }
+        ],
+        "inputs": [
+          {
+            "t": 143.1,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 212.8,
+            "trusted": true,
+            "opener": true
+          }
+        ]
+      },
+      "failed": {
+        "pending": false,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": "The desktop window could not complete this operation. Try again.: Fixture: first Open project rejected",
+        "calls": [
+          {
+            "open": true,
+            "t": 143.7,
+            "released": 697.2,
+            "result": "rejected"
+          }
+        ],
+        "inputs": [
+          {
+            "t": 143.1,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 212.8,
+            "trusted": true,
+            "opener": true
+          }
+        ]
+      },
+      "beforeSuccess": {
+        "pending": true,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": null,
+        "calls": [
+          {
+            "open": true,
+            "t": 143.7,
+            "released": 697.2,
+            "result": "rejected"
+          },
+          {
+            "open": true,
+            "t": 703.4,
+            "released": null,
+            "result": null
+          }
+        ],
+        "inputs": [
+          {
+            "t": 143.1,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 212.8,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 703.3,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 757.6,
+            "trusted": true,
+            "opener": true
+          }
+        ]
+      },
+      "opened": {
+        "pending": false,
+        "dialogs": 1,
+        "focus": "dialog:Cancel",
+        "alert": null,
+        "calls": [
+          {
+            "open": true,
+            "t": 143.7,
+            "released": 697.2,
+            "result": "rejected"
+          },
+          {
+            "open": true,
+            "t": 703.4,
+            "released": 1263.3,
+            "result": "success"
+          }
+        ],
+        "inputs": [
+          {
+            "t": 143.1,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 212.8,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 703.3,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 757.6,
+            "trusted": true,
+            "opener": true
+          }
+        ]
+      },
+      "closed": {
+        "pending": false,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": null,
+        "calls": [
+          {
+            "open": true,
+            "t": 143.7,
+            "released": 697.2,
+            "result": "rejected"
+          },
+          {
+            "open": true,
+            "t": 703.4,
+            "released": 1263.3,
+            "result": "success"
+          },
+          {
+            "open": false,
+            "t": 1280,
+            "released": 1280,
+            "result": "success"
+          }
+        ],
+        "inputs": [
+          {
+            "t": 143.1,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 212.8,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 703.3,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 757.6,
+            "trusted": true,
+            "opener": true
+          }
+        ]
+      },
+      "errors": [],
+      "unmapped": [],
+      "blockedExternal": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap"
+      ],
+      "restWrites": []
+    },
+    {
+      "variant": {
+        "lang": "ru",
+        "theme": "light",
+        "closeKey": "Enter",
+        "context": {
+          "viewport": {
+            "width": 599,
+            "height": 760
+          },
+          "hasTouch": true,
+          "reducedMotion": "reduce"
+        }
+      },
+      "delays": [
+        58.5,
+        58.8
+      ],
+      "checks": {
+        "twoTrustedEntersBothAttempts": true,
+        "firstPairOneCall": true,
+        "failureAndFocus": true,
+        "retryPairOneCall": true,
+        "dialogFocused": true,
+        "closeRestoresOpener": true,
+        "fixtureIsolation": true
+      },
+      "initial": {
+        "pending": false,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": null,
+        "calls": [],
+        "inputs": []
+      },
+      "beforeFault": {
+        "pending": true,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": null,
+        "calls": [
+          {
+            "open": true,
+            "t": 101.4,
+            "released": null,
+            "result": null
+          }
+        ],
+        "inputs": [
+          {
+            "t": 100.9,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 159.4,
+            "trusted": true,
+            "opener": true
+          }
+        ]
+      },
+      "failed": {
+        "pending": false,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": "Окну приложения не удалось выполнить действие. Попробуйте ещё раз.: Fixture: first Open project rejected",
+        "calls": [
+          {
+            "open": true,
+            "t": 101.4,
+            "released": 654.7,
+            "result": "rejected"
+          }
+        ],
+        "inputs": [
+          {
+            "t": 100.9,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 159.4,
+            "trusted": true,
+            "opener": true
+          }
+        ]
+      },
+      "beforeSuccess": {
+        "pending": true,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": null,
+        "calls": [
+          {
+            "open": true,
+            "t": 101.4,
+            "released": 654.7,
+            "result": "rejected"
+          },
+          {
+            "open": true,
+            "t": 663.5,
+            "released": null,
+            "result": null
+          }
+        ],
+        "inputs": [
+          {
+            "t": 100.9,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 159.4,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 663.5,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 722.3,
+            "trusted": true,
+            "opener": true
+          }
+        ]
+      },
+      "opened": {
+        "pending": false,
+        "dialogs": 1,
+        "focus": "dialog:Отмена",
+        "alert": null,
+        "calls": [
+          {
+            "open": true,
+            "t": 101.4,
+            "released": 654.7,
+            "result": "rejected"
+          },
+          {
+            "open": true,
+            "t": 663.5,
+            "released": 1221.1,
+            "result": "success"
+          }
+        ],
+        "inputs": [
+          {
+            "t": 100.9,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 159.4,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 663.5,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 722.3,
+            "trusted": true,
+            "opener": true
+          }
+        ]
+      },
+      "closed": {
+        "pending": false,
+        "dialogs": 0,
+        "focus": "opener",
+        "alert": null,
+        "calls": [
+          {
+            "open": true,
+            "t": 101.4,
+            "released": 654.7,
+            "result": "rejected"
+          },
+          {
+            "open": true,
+            "t": 663.5,
+            "released": 1221.1,
+            "result": "success"
+          },
+          {
+            "open": false,
+            "t": 1240.5,
+            "released": 1240.5,
+            "result": "success"
+          }
+        ],
+        "inputs": [
+          {
+            "t": 100.9,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 159.4,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 663.5,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 722.3,
+            "trusted": true,
+            "opener": true
+          },
+          {
+            "t": 1240.3,
+            "trusted": true,
+            "opener": false
+          }
+        ]
+      },
+      "errors": [],
+      "unmapped": [],
+      "blockedExternal": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap"
+      ],
+      "restWrites": []
+    }
+  ],
+  "harnessErrors": []
+}

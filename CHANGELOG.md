@@ -1,5 +1,24 @@
 # Changelog
 
+## v6.2.0 ? 2026-11-30
+
+### Interface and chat
+
+- Refreshed the Studio interface with Material 3 styling, updated controls, responsive layouts, and improved accessibility across the host and built-in plugins.
+- Redesigned desktop project tabs and navigation, including improved tab visibility, keyboard interaction, and page transitions. Added Ctrl+R / Cmd+R reload for the active project tab.
+- Added GenUI support for structured, interactive responses in chats, with local controls and visualizations. Documented the response format and provider integration.
+- Improved chat and team workflows, including model and effort selection, task creation, transcript display, and conversation controls.
+
+### Desktop and distribution
+
+- Added an Arch Linux packaging and build path. Windows and Linux build artifacts are organized under their respective desktop distribution directories.
+- Hardened desktop startup, installation and upgrades, including handling running processes and long paths on Windows.
+
+### Agents and reliability
+
+- Improved agent context limits and compaction, Codex shutdown cleanup, and backend connection handling.
+- Improved Remote AI, document synchronization, and Remote administration workflows, including Docker settings comparison.
+
 ## v6.1.0 — 2026-11-20
 
 ### Agent backends and context

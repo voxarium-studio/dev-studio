@@ -85,7 +85,7 @@ from .effort_solver_runner import EffortSolution, solve_effort
 from .file_observer import FileObserver
 from .memory import MemoryStore, memory_prompt
 from .project_skills import MemberSkills, Skill, SkillStore
-from .required_context import load_required_context
+from .required_context import checked_documents, checked_skills, load_required_context
 from .project_skills import prompt_list as skill_prompt_list
 from .slots import agent_slot, span
 from .subagents import SubagentManager, results_prompt
@@ -879,6 +879,8 @@ class TeamOrchestrator:
         producer_chat_id: str | None = None,
         summary_locale: str | None = None,
         effort_solver_result: dict[str, Any] | None = None,
+        required_skills: Sequence[str] = (),
+        required_documents: Sequence[str] = (),
     ) -> TeamTask:
         """Put a task on someone's board, initially in ``todo`` (§10.4).
 
@@ -905,6 +907,8 @@ class TeamOrchestrator:
         ``_number_lock``, and nothing downstream has a route to change it afterwards.
         """
         declared_writes = wt.normalize_write_paths(write_paths, root=self.paths.root)
+        required_skills = checked_skills(self.skills, required_skills)
+        required_documents = checked_documents(self.docs, required_documents)
         producer_chat_id = producer_chat_id or (parent_task.producer_chat_id if parent_task else None)
         solution = None
         solver = None
@@ -1005,6 +1009,8 @@ class TeamOrchestrator:
                 title=title,
                 brief=brief,
                 write_paths=declared_writes,
+                required_skills=required_skills,
+                required_documents=required_documents,
                 attachments=self.attachments.resolve_uploads(attachments or []),
                 depends_on=depends_on or [],
                 status=TaskStatus.TODO,
@@ -1505,6 +1511,8 @@ class TeamOrchestrator:
             "brief",
             "write_paths",
             "attachments",
+            "required_skills",
+            "required_documents",
             "assignee_id",
             "depends_on",
             "auto_start",
@@ -1610,6 +1618,14 @@ class TeamOrchestrator:
 
             if "attachments" in fields:
                 fields["attachments"] = self.attachments.resolve_uploads(fields["attachments"] or [])
+            if "required_skills" in fields:
+                fields["required_skills"] = checked_skills(
+                    self.skills, fields["required_skills"], task.required_skills or [],
+                )
+            if "required_documents" in fields:
+                fields["required_documents"] = checked_documents(
+                    self.docs, fields["required_documents"], task.required_documents or [],
+                )
 
             if "title" in fields:
                 title = str(fields["title"] or "").strip()
@@ -2789,7 +2805,9 @@ class TeamOrchestrator:
             # transcript beside the agent and model lines for the same reason they are — which
             # skills a run was told about is part of what it was, and the roster says only what
             # the next run will get.
-            required = load_required_context(self.config.teams, member, self.skills, self.docs)
+            required = load_required_context(
+                self.config.teams, member, self.skills, self.docs, task=await self._reload(task_id),
+            )
             member_skills = self.skills.for_session([
                 *(member.skills or []), *(skill.name for skill in required.skills.found),
             ])
@@ -2857,12 +2875,12 @@ class TeamOrchestrator:
             # are how the member reaches its own task board.
             project_mcp = project_mcp_servers(self.paths, self.config)
             recovered_prompt = (
-                required.prepend(recovery_prompt(prompt, await self._messages_of(task_id), task))
+                recovery_prompt(prompt, await self._messages_of(task_id), task)
                 if resume_session_id and getattr(backend, "session_recovery", False)
                 else ""
             )
-            fresh_prompt = (required.prepend(recovery_prompt(prompt, await self._messages_of(task_id), task))
-                            if not resume_session_id and task.num_turns else required.prepend(prompt))
+            fresh_prompt = (recovery_prompt(prompt, await self._messages_of(task_id), task)
+                            if not resume_session_id and task.num_turns else prompt)
             request = AgentRunRequest(
                 member=runtime_member,
                 **member_run_settings(member, self.config.teams),
@@ -3191,16 +3209,26 @@ class TeamOrchestrator:
             # §10.10: compaction and a backend recovery can start a fresh session on
             # an internal continuation too. Keep full requirements outside transcript
             # summarisation, and never repeat them during ordinary successful resumes.
-            required = load_required_context(self.config.teams, request.member, self.skills, self.docs)
-            if not request.resume_session_id and required.text and required.text not in request.prompt:
-                request = replace(request, prompt=required.prepend(request.prompt))
+            task = await self._reload(task_id)
+            required = load_required_context(self.config.teams, request.member, self.skills, self.docs, task=task)
+            # Keep the continuation's base prompt free of a previous startup envelope.
+            # Otherwise a fresh session after a task edit could see both old and new materials.
+            dispatch = replace(
+                request,
+                skill_files={
+                    **request.skill_files, **{skill.name: skill.skill_file for skill in required.skills.found},
+                },
+                extra_allowed_tools=list(dict.fromkeys([
+                    *request.extra_allowed_tools, *required.skills.allowed_tools(),
+                ])),
+            )
+            if not request.resume_session_id:
+                dispatch.prompt = required.prepend(request.prompt)
             if request.resume_session_id and getattr(backend, "session_recovery", False):
                 recovered = request.recovery_prompt or recovery_prompt(
                     request.prompt, await self._messages_of(task_id), request.task)
-                if required.text and required.text not in recovered:
-                    recovered = required.prepend(recovered)
-                request = replace(request, recovery_prompt=recovered)
-            outcome = await self._drain_events(backend, request, task_id, member_id, before_launch=before_launch)
+                dispatch.recovery_prompt = required.prepend(recovered)
+            outcome = await self._drain_events(backend, dispatch, task_id, member_id, before_launch=before_launch)
             if outcome.errored:
                 return outcome
             results = await self.subagents.collect_pending(task_id)

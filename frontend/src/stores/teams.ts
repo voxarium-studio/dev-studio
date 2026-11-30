@@ -126,7 +126,10 @@ export const useTeamsStore = defineStore('teams', () => {
   const team = computed(
     () => teams.value.find((candidate) => candidate.id === activeTeamId.value) ?? teams.value[0] ?? null,
   )
-  const members = computed(() => team.value?.members ?? [])
+  const members = computed(() => {
+    const rank = (member: TeamMember) => member.builtin === 'producer' ? 1 : member.builtin === 'effort_solver' ? 2 : 0
+    return [...(team.value?.members ?? [])].sort((a, b) => rank(a) - rank(b))
+  })
   const tasks = computed(() => team.value?.tasks ?? [])
   const taskById = computed(() => new Map(tasks.value.map(task => [task.id, task])))
 
@@ -491,6 +494,8 @@ export const useTeamsStore = defineStore('teams', () => {
     title: string
     brief: string
     writePaths?: string[]
+    requiredSkills?: string[]
+    requiredDocuments?: string[]
     createdBy?: string | null
     dependsOn?: string[]
     autoStart: boolean
@@ -509,6 +514,8 @@ export const useTeamsStore = defineStore('teams', () => {
         brief: input.brief,
         write_paths: input.writePaths ?? [],
         attachments: input.attachments ?? [],
+        required_skills: input.requiredSkills,
+        required_documents: input.requiredDocuments,
         created_by: input.createdBy ?? null,
         depends_on: input.dependsOn ?? [],
         auto_start: input.autoStart,

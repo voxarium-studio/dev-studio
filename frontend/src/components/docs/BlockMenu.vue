@@ -26,7 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; transform: [target: TransformTarget] }>()
 
 const ESTIMATED_HEIGHT = 380
-const ESTIMATED_WIDTH = 232
+const ESTIMATED_WIDTH = 256
 
 const root = ref<HTMLElement | null>(null)
 const submenuOpen = ref(false)
@@ -60,16 +60,19 @@ watch(
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
     event.preventDefault()
+    event.stopPropagation()
     emit('close')
     return
   }
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select')) return
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
   const focusable = [...(root.value?.querySelectorAll<HTMLElement>('[data-menu-entry]') ?? [])]
   if (!focusable.length) return
   event.preventDefault()
   const index = focusable.indexOf(document.activeElement as HTMLElement)
-  const step = event.key === 'ArrowDown' ? 1 : -1
-  focusable[(index + step + focusable.length) % focusable.length].focus()
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? focusable.length - 1
+    : (Math.max(0, index) + (event.key === 'ArrowDown' ? 1 : -1) + focusable.length) % focusable.length
+  focusable[next]?.focus()
 }
 
 function run(action: MenuAction) {
@@ -85,9 +88,9 @@ function run(action: MenuAction) {
 
     <div
       ref="root"
-      class="block-menu"
+      class="block-menu vxs-menu"
       :style="position"
-      role="menu"
+      :role="model.properties.length ? 'dialog' : 'menu'"
       :aria-label="model.title"
       @keydown="onKeydown"
     >
@@ -98,8 +101,8 @@ function run(action: MenuAction) {
         <button
           type="button"
           data-menu-entry
-          class="block-menu-item"
-          role="menuitem"
+          class="block-menu-item vxs-menu-item"
+          :role="model.properties.length ? undefined : 'menuitem'"
           :aria-expanded="submenuOpen"
           @click="submenuOpen = !submenuOpen"
         >
@@ -113,10 +116,11 @@ function run(action: MenuAction) {
             :key="entry.target"
             type="button"
             data-menu-entry
-            class="block-menu-item"
+            class="block-menu-item vxs-menu-item"
             :class="entry.current && 'is-current'"
-            role="menuitemradio"
-            :aria-checked="entry.current"
+            :role="model.properties.length ? undefined : 'menuitemradio'"
+            :aria-checked="model.properties.length ? undefined : entry.current"
+            :aria-pressed="model.properties.length ? entry.current : undefined"
             @click="((emit('transform', entry.target)), emit('close'))"
           >
             <span class="block-menu-label">{{ entry.label }}</span>
@@ -132,7 +136,8 @@ function run(action: MenuAction) {
           <select
             v-if="property.kind === 'select'"
             data-menu-entry
-            class="block-menu-control"
+            class="vxs-field vxs-compact block-menu-control"
+            :aria-label="property.label"
             :value="property.value"
             @change="property.set(($event.target as HTMLSelectElement).value)"
           >
@@ -145,15 +150,17 @@ function run(action: MenuAction) {
             <input
               v-model="languageQuery"
               data-menu-entry
-              class="block-menu-control"
+              class="vxs-field vxs-compact vxs-field--search block-menu-control"
+              :aria-label="property.label"
               :placeholder="property.options.find((o) => o.value === property.value)?.label ?? t('common.search')"
             />
             <ul class="block-menu-options">
               <li v-for="option in languages" :key="option.value">
                 <button
                   type="button"
-                  class="block-menu-option"
-                  :class="option.value === property.value && 'is-current'"
+                  class="block-menu-option vxs-menu-item"
+                  data-menu-entry
+                  :aria-pressed="option.value === property.value"
                   @click="((property.set(option.value)), emit('close'))"
                 >
                   {{ option.label }}
@@ -166,7 +173,8 @@ function run(action: MenuAction) {
             v-else-if="property.kind === 'number'"
             type="number"
             data-menu-entry
-            class="block-menu-control"
+            class="vxs-field vxs-compact block-menu-control"
+            :aria-label="property.label"
             :value="property.value"
             :min="property.min"
             @change="property.set(Number(($event.target as HTMLInputElement).value))"
@@ -175,16 +183,22 @@ function run(action: MenuAction) {
           <input
             v-else-if="property.kind === 'text'"
             data-menu-entry
-            class="block-menu-control"
+            class="vxs-field vxs-compact block-menu-control"
+            :aria-label="property.label"
             :value="property.value"
             :placeholder="property.placeholder"
             @change="property.set(($event.target as HTMLInputElement).value)"
           />
 
-          <label v-else-if="property.kind === 'switch'" class="block-menu-switch">
+          <label
+            v-else-if="property.kind === 'switch'"
+            class="vxs-choice vxs-choice--target inline-flex cursor-pointer items-center justify-center"
+          >
             <input
               type="checkbox"
               data-menu-entry
+              class="vxs-check"
+              :aria-label="property.label"
               :checked="property.value"
               @change="property.set(($event.target as HTMLInputElement).checked)"
             />
@@ -196,7 +210,7 @@ function run(action: MenuAction) {
               :key="button.id"
               type="button"
               data-menu-entry
-              class="block-menu-small"
+              class="block-menu-small vxs-btn vxs-btn--outlined vxs-compact"
               @click="((button.run()), emit('close'))"
             >
               {{ button.label }}
@@ -211,9 +225,9 @@ function run(action: MenuAction) {
           :key="action.id"
           type="button"
           data-menu-entry
-          class="block-menu-item"
-          :class="action.danger && 'is-danger'"
-          role="menuitem"
+          class="block-menu-item vxs-menu-item"
+          :class="action.danger && 'vxs-menu-item--danger'"
+          :role="model.properties.length ? undefined : 'menuitem'"
           @click="run(action)"
         >
           <span class="block-menu-label">{{ action.label }}</span>

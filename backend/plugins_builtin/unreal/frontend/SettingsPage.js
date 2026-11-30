@@ -3,8 +3,7 @@
  *
  * Plain ES module loaded at runtime: `vue` and the API client come through the factory,
  * and it is one file because the host appends `?token=` to this URL (a relative import
- * from here would resolve without it). Styling goes through the `--vxs-*` properties
- * rather than utility classes, which is what a plugin outside the wheel would have to do.
+ * from here would resolve without it). Controls use the public Material 3 CSS classes (§7).
  */
 
 const PLUGIN_ID = 'unreal'
@@ -34,10 +33,8 @@ const MESSAGES = {
     connection: {
       title: 'Connection',
       transport: 'Transport',
-      transportHint: 'How the script reaches the editor',
-      auto: 'auto — running editor, else headless',
-      remote: 'remote — require a running editor',
-      commandlet: 'commandlet — always headless',
+      transportHint: 'auto uses a running editor if available, otherwise runs headless. ' +
+        'remote requires a running editor. commandlet always runs headless.',
       save: 'Save',
       saving: 'Saving…',
       savedAt: 'Saved at {time}',
@@ -78,10 +75,8 @@ const MESSAGES = {
     connection: {
       title: 'Подключение',
       transport: 'Транспорт',
-      transportHint: 'Как скрипт связывается с редактором',
-      auto: 'auto — запущенный редактор, иначе без интерфейса',
-      remote: 'remote — только запущенный редактор',
-      commandlet: 'commandlet — всегда без интерфейса',
+      transportHint: 'auto использует запущенный редактор, а если его нет, работает без интерфейса. ' +
+        'remote требует запущенного редактора. commandlet всегда работает без интерфейса.',
       save: 'Сохранить',
       saving: 'Сохранение…',
       savedAt: 'Сохранено в {time}',
@@ -142,7 +137,7 @@ const FIELDS = [
 ]
 
 export default function ({ vue, api, settings, i18n }) {
-  const { defineComponent, h, computed, onMounted, ref } = vue
+  const { defineComponent, h, computed, nextTick, onBeforeUnmount, onMounted, ref } = vue
   const t = i18n.translator(MESSAGES)
 
   return defineComponent({
@@ -155,6 +150,8 @@ export default function ({ vue, api, settings, i18n }) {
       const savedAt = ref(null)
       const error = ref(null)
       const nodeTypes = ref([])
+      let stopSaveFocusWatch
+      onBeforeUnmount(() => stopSaveFocusWatch?.())
 
       onMounted(async () => {
         try {
@@ -170,7 +167,18 @@ export default function ({ vue, api, settings, i18n }) {
         }
       })
 
-      async function save() {
+      async function save(event) {
+        if (saving.value) return
+        const button = event.currentTarget
+        const doc = button.ownerDocument
+        let restoreFocus = doc.activeElement === button
+        function onFocus(focusEvent) {
+          if (focusEvent.target !== button) restoreFocus = false
+        }
+        if (restoreFocus) {
+          doc.addEventListener('focusin', onFocus, true)
+          stopSaveFocusWatch = () => doc.removeEventListener('focusin', onFocus, true)
+        }
         saving.value = true
         error.value = null
         try {
@@ -184,75 +192,76 @@ export default function ({ vue, api, settings, i18n }) {
           error.value = cause instanceof Error ? cause.message : String(cause)
         } finally {
           saving.value = false
+          // Native disabling can park focus on BODY. Don't reclaim it if the user moved on.
+          if (restoreFocus && button.isConnected) {
+            await nextTick()
+            if (restoreFocus && button.isConnected && doc.activeElement === doc.body) {
+              button.focus({ preventScroll: true })
+            }
+          }
+          stopSaveFocusWatch?.()
+          stopSaveFocusWatch = undefined
         }
       }
 
       const configured = computed(() => Boolean(String(values.value.project ?? '').trim()))
 
       const card = (title, children) =>
-        h(
-          'section',
-          {
-            style: {
-              maxWidth: '46rem',
-              marginBottom: 'var(--vxs-space-5)',
-              padding: 'var(--vxs-space-4)',
-              borderRadius: 'var(--vxs-radius-lg)',
-              border: '1px solid var(--vxs-border)',
-              background: 'var(--vxs-bg-surface)',
-            },
-          },
-          [h('h2', { style: { fontWeight: 500, marginBottom: 'var(--vxs-space-3)' } }, title), ...children],
-        )
+        h('section', { class: 'vxs-card rounded-lg p-4' }, [
+          h('h2', { class: 'vxs-type-title mb-3' }, title),
+          ...children,
+        ])
 
-      const input = (key, placeholder) =>
+      const input = (key, placeholder, attrs) =>
         h('input', {
+          ...attrs,
+          type: 'text',
+          class: 'vxs-field w-full min-w-0 font-mono',
           value: values.value[key] ?? '',
           placeholder,
           spellcheck: 'false',
           onInput: (event) => (values.value = { ...values.value, [key]: event.target.value }),
-          style: {
-            flex: '1',
-            minWidth: '0',
-            padding: '4px 8px',
-            borderRadius: 'var(--vxs-radius-md)',
-            border: '1px solid var(--vxs-border)',
-            background: 'var(--vxs-bg-inset)',
-            color: 'var(--vxs-text-primary)',
-            fontFamily: 'var(--vxs-font-mono)',
-            fontSize: '12px',
-          },
         })
 
-      const field = (spec) =>
-        h('label', { style: { display: 'flex', gap: 'var(--vxs-space-4)', padding: '6px 0' } }, [
-          h('div', { style: { width: '11rem', flexShrink: '0' } }, [
-            h('div', t(spec.label)),
-            h('div', { style: { fontSize: '11px', color: 'var(--vxs-text-faint)' } }, t(spec.hint)),
+      // §7: stack the field below its help when the plugin column, not the viewport, is narrow.
+      const fieldRow = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-center gap-x-4 gap-y-2 py-2'
+
+      const field = (key, label, hint, control) => {
+        const id = `unreal-setting-${key}`
+        return h('div', { class: fieldRow }, [
+          h('div', [
+            h('label', { for: id, class: 'vxs-type-label' }, t(label)),
+            h('div', { id: `${id}-hint`, class: 'vxs-type-body text-muted' }, t(hint)),
           ]),
-          input(spec.key, spec.placeholder),
+          control({ id, 'aria-describedby': `${id}-hint` }),
         ])
+      }
 
       const code = (text) => h('code', { style: { fontFamily: 'var(--vxs-font-mono)' } }, text)
 
+      // §7: keep the page scrollable while the form and its introduction share one readable column.
+      const page = (children) =>
+        h('div', { class: 'h-full min-w-0 overflow-auto' }, [
+          h('div', { class: 'vxs-type-body mx-auto max-w-2xl space-y-5 p-pane wrap-anywhere' }, children),
+        ])
+
       return () =>
-        h('div', { style: { height: '100%', overflow: 'auto', padding: 'var(--vxs-pane-pad)' } }, [
-          h('header', { style: { marginBottom: 'var(--vxs-space-5)' } }, [
-            h('h1', { style: { fontSize: '15px', fontWeight: 600 } }, 'Unreal Engine'),
-            h('p', { style: { color: 'var(--vxs-text-muted)' } }, t('intro')),
+        page([
+          h('header', { class: 'space-y-2' }, [
+            h('h1', { class: 'vxs-type-headline' }, 'Unreal Engine'),
+            h('p', { class: 'vxs-type-body text-muted' }, t('intro')),
           ]),
 
           error.value
             ? h(
                 'p',
                 {
+                  role: 'alert',
                   style: {
-                    maxWidth: '46rem',
-                    marginBottom: 'var(--vxs-space-4)',
                     padding: '8px 12px',
                     borderRadius: 'var(--vxs-radius-md)',
                     border: '1px solid var(--vxs-border)',
-                    color: 'var(--vxs-danger)',
+                    color: 'var(--vxs-control-error)',
                   },
                 },
                 error.value,
@@ -260,61 +269,41 @@ export default function ({ vue, api, settings, i18n }) {
             : null,
 
           loading.value
-            ? h('p', { style: { color: 'var(--vxs-text-muted)' } }, t('loading'))
+            ? h('p', { class: 'vxs-type-body text-muted', role: 'status' }, t('loading'))
             : card(t('connection.title'), [
-                ...FIELDS.map(field),
-                h('label', { style: { display: 'flex', gap: 'var(--vxs-space-4)', padding: '6px 0' } }, [
-                  h('div', { style: { width: '11rem', flexShrink: '0' } }, [
-                    h('div', t('connection.transport')),
-                    h(
-                      'div',
-                      { style: { fontSize: '11px', color: 'var(--vxs-text-faint)' } },
-                      t('connection.transportHint'),
-                    ),
-                  ]),
+                ...FIELDS.map(({ key, label, hint, placeholder }) =>
+                  field(key, label, hint, (attrs) => input(key, placeholder, attrs)),
+                ),
+                field('transport', 'connection.transport', 'connection.transportHint', (attrs) =>
                   h(
                     'select',
                     {
+                      ...attrs,
+                      class: 'vxs-field w-full min-w-0',
                       value: values.value.transport ?? 'auto',
                       onChange: (event) =>
                         (values.value = { ...values.value, transport: event.target.value }),
-                      style: {
-                        padding: '4px 8px',
-                        borderRadius: 'var(--vxs-radius-md)',
-                        border: '1px solid var(--vxs-border)',
-                        background: 'var(--vxs-bg-inset)',
-                        color: 'var(--vxs-text-primary)',
-                      },
                     },
-                    [
-                      h('option', { value: 'auto' }, t('connection.auto')),
-                      h('option', { value: 'remote' }, t('connection.remote')),
-                      h('option', { value: 'commandlet' }, t('connection.commandlet')),
-                    ],
+                    ['auto', 'remote', 'commandlet'].map((value) => h('option', { value }, value)),
                   ),
-                ]),
-                h('div', { style: { display: 'flex', alignItems: 'center', gap: 'var(--vxs-space-3)', marginTop: 'var(--vxs-space-3)' } }, [
+                ),
+                h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--vxs-space-3)', marginTop: 'var(--vxs-space-3)' } }, [
                   h(
                     'button',
                     {
+                      type: 'button',
                       disabled: saving.value,
+                      'aria-busy': saving.value || undefined,
                       onClick: save,
-                      // The app's primary button (docs/plugins.md): its ground, edge and
-                      // lettering are the host's, so only the size is said here.
-                      class: 'vxs-btn-primary',
-                      style: {
-                        padding: '6px 12px',
-                        cursor: saving.value ? 'default' : 'pointer',
-                      },
+                      class: 'vxs-btn vxs-btn--filled vxs-btn--shape-press max-w-full',
+                      style: { minWidth: 'min(100%, 11rem)' },
                     },
                     saving.value ? t('connection.saving') : t('connection.save'),
                   ),
-                  savedAt.value
-                    ? h('span', { style: { fontSize: '11px', color: 'var(--vxs-text-faint)' } },
-                        t('connection.savedAt', { time: savedAt.value.toLocaleTimeString(i18n.locale.value) }))
-                    : null,
+                  h('span', { class: 'vxs-type-body min-w-0 text-muted', role: 'status' },
+                    savedAt.value ? t('connection.savedAt', { time: savedAt.value.toLocaleTimeString(i18n.locale.value) }) : ''),
                   !configured.value
-                    ? h('span', { style: { fontSize: '11px', color: 'var(--vxs-warning)' } },
+                    ? h('span', { class: 'vxs-badge vxs-type-label min-w-0 rounded-full px-2 py-0.5 text-warning' },
                         t('connection.noProject'))
                     : null,
                 ]),
@@ -323,7 +312,7 @@ export default function ({ vue, api, settings, i18n }) {
           card(t('firstRun.title'), [
             h(
               'ul',
-              { style: { margin: 0, paddingLeft: '1.1rem', color: 'var(--vxs-text-muted)', lineHeight: 1.7 } },
+              { class: 'vxs-type-body list-disc space-y-2 ps-5 text-muted' },
               [
                 h('li', rich(t('firstRun.enablePlugin'), { plugin: h('b', 'Python Editor Script Plugin') })),
                 h(

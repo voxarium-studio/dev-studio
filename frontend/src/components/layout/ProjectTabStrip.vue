@@ -1,5 +1,6 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ArrowUpRight, Plus, X } from 'lucide-vue-next'
 import { t } from '@/i18n'
 import { createDesktopTabGestures, type DesktopShellState } from '@/desktop/tabs'
 import type { DesktopTabDragRect } from '@/desktop'
@@ -16,6 +17,7 @@ const openingRoots = computed(() => props.pending.filter(root => !props.state?.t
 const pendingTab = (tabId: string, root: string) => props.pending.includes(tabId) || props.pending.includes(root)
 let captured: { id: number; node: HTMLButtonElement } | null = null
 let observer: ResizeObserver | undefined, disposed = false, geometryQueued = false
+let viewportWidth = 0
 const observed = new WeakSet<Element>()
 
 function releaseCapture() {
@@ -136,6 +138,17 @@ function scheduleGeometry() {
   geometryQueued = true
   void nextTick(() => { geometryQueued = false; reportGeometry() })
 }
+function revealTab(preserveFocus = false) {
+  const viewport = tablist.value
+  if (viewport && viewport.scrollWidth > viewport.clientWidth) {
+    const focus = document.activeElement
+    const target = preserveFocus && focus && viewport.contains(focus)
+      ? focus
+      : viewport.querySelector('.project-tab-strip__item.is-active')
+    target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }
+}
+watch(() => props.state?.window.activeTabId, () => revealTab(), { flush: 'post' })
 watch(() => props.state, () => { if (gestures.sync()) releaseCapture(); scheduleGeometry() }, { deep: true, flush: 'post' })
 watch(() => props.pending, () => {
   const tabId = captured?.node.dataset.tabId, tab = props.state?.tabs.find(item => item.tabId === tabId)
@@ -144,7 +157,12 @@ watch(() => props.pending, () => {
 }, { deep: true, flush: 'post' })
 onMounted(() => {
   if (typeof ResizeObserver !== 'undefined') {
-    observer = new ResizeObserver(scheduleGeometry)
+    observer = new ResizeObserver(() => {
+      const width = tablist.value?.clientWidth ?? 0
+      if (width < viewportWidth) revealTab(true)
+      viewportWidth = width
+      scheduleGeometry()
+    })
     if (strip.value) observer.observe(strip.value)
     if (tablist.value) observer.observe(tablist.value)
   }
@@ -152,6 +170,7 @@ onMounted(() => {
   window.visualViewport?.addEventListener('resize', scheduleGeometry)
   document.addEventListener('scroll', scheduleGeometry, true)
   document.addEventListener('keydown', escape)
+  revealTab()
   scheduleGeometry()
 })
 onBeforeUnmount(() => {
@@ -167,14 +186,15 @@ const label = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) || ro
 <template>
   <nav ref="strip" class="project-tab-strip" :aria-label="t('desktop.tabs.label')" @dragstart.prevent>
     <div ref="tablist" class="project-tab-strip__tabs" role="tablist" :aria-label="t('desktop.tabs.label')" @keydown="navigate">
-      <div v-for="tab in props.state?.tabs ?? []" :key="tab.tabId" class="project-tab-strip__item" role="presentation">
+      <div v-for="tab in props.state?.tabs ?? []" :key="tab.tabId" class="project-tab-strip__item" role="presentation"
+        :class="{ 'is-active': tab.tabId === props.state?.window.activeTabId }">
         <button type="button" role="tab" :data-tab-id="tab.tabId" :aria-selected="tab.tabId === props.state?.window.activeTabId"
           :tabindex="tab.tabId === props.state?.window.activeTabId || !props.state?.window.activeTabId ? 0 : -1"
           :aria-busy="pendingTab(tab.tabId, tab.project.root) || tab.state === 'loading'"
           aria-keyshortcuts="Control+Shift+ArrowLeft Control+Shift+ArrowRight Shift+F10"
-          :aria-description="t('desktop.tabs.reorderHint')"
-          :title="tab.state === 'ready' ? tab.project.root : `${tab.project.root} — ${t(`desktop.tabs.${tab.state}`)}`"
-          :class="['project-tab-strip__tab', { 'is-active': tab.tabId === props.state?.window.activeTabId, 'is-crashed': tab.state === 'crashed' }]"
+          :aria-description="`${tab.project.root}. ${t('desktop.tabs.reorderHint')}`"
+          :data-vxs-tooltip="tab.state === 'ready' ? tab.project.root : `${tab.project.root} — ${t(`desktop.tabs.${tab.state}`)}`"
+          class="vxs-tab project-tab-strip__tab" :class="{ 'is-crashed': tab.state === 'crashed' }"
           @pointerdown="pointerdown($event, tab.tabId)" @pointermove="pointermove" @pointerup="pointerup"
           @pointercancel="pointercancel" @lostpointercapture="pointercancel"
           @contextmenu.prevent="focusDetach(tab.tabId)" @click="click($event, tab.tabId)">
@@ -183,13 +203,13 @@ const label = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) || ro
           <span class="project-tab-strip__counts">
             <span class="project-tab-strip__count" role="img" data-task-status="in_progress"
               :aria-label="t('project.taskCounts.inProgress', { count: tab.task_counts?.in_progress ?? '—' })"
-              :title="t('project.taskCounts.inProgress', { count: tab.task_counts?.in_progress ?? '—' })">
+              :data-vxs-tooltip="t('project.taskCounts.inProgress', { count: tab.task_counts?.in_progress ?? '—' })">
               {{ tab.task_counts?.in_progress ?? '—' }}<i class="project-tab-strip__dot" aria-hidden="true"
                 :style="{ background: tab.task_counts?.in_progress ? 'var(--vxs-status-running)' : 'var(--vxs-status-todo)' }" />
             </span>
             <span class="project-tab-strip__count" role="img" data-task-status="needs_review"
               :aria-label="t('project.taskCounts.needsReview', { count: tab.task_counts?.needs_review ?? '—' })"
-              :title="t('project.taskCounts.needsReview', { count: tab.task_counts?.needs_review ?? '—' })">
+              :data-vxs-tooltip="t('project.taskCounts.needsReview', { count: tab.task_counts?.needs_review ?? '—' })">
               {{ tab.task_counts?.needs_review ?? '—' }}<i class="project-tab-strip__dot" aria-hidden="true"
                 :style="{ background: tab.task_counts?.needs_review ? 'var(--vxs-status-review)' : 'var(--vxs-status-todo)' }" />
             </span>
@@ -197,42 +217,112 @@ const label = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) || ro
           <span v-if="pendingTab(tab.tabId, tab.project.root) || tab.state !== 'ready'" class="project-tab-strip__status">{{ t(`desktop.tabs.${pendingTab(tab.tabId, tab.project.root) ? 'pending' : tab.state}`) }}</span>
         </button>
         <!-- An inline command, never a popup painted below a WebContentsView. -->
-        <button type="button" class="project-tab-strip__detach" :data-detach-tab-id="tab.tabId"
+        <button type="button" class="vxs-icon-btn vxs-icon-btn--compact project-tab-strip__detach" :data-detach-tab-id="tab.tabId"
           :disabled="!bridge || commanding || tab.state !== 'ready' || pendingTab(tab.tabId, tab.project.root)"
-          :aria-label="`${t('desktop.tabs.detach')}: ${label(tab.project.root)}`" :title="t('desktop.tabs.detach')"
-          @click="command(tab.tabId)">↗</button>
-        <button type="button" class="project-tab-strip__close" :data-close-tab-id="tab.tabId"
+          :aria-label="`${t('desktop.tabs.detach')}: ${label(tab.project.root)}`" :data-vxs-tooltip="t('desktop.tabs.detach')"
+          @click="command(tab.tabId)"><ArrowUpRight :size="16" aria-hidden="true" /></button>
+        <button type="button" class="vxs-icon-btn vxs-icon-btn--compact project-tab-strip__close" :data-close-tab-id="tab.tabId"
           :disabled="!bridge?.closeTab || commanding || tab.state === 'closing' || pendingTab(tab.tabId, tab.project.root)"
-          :aria-label="`${t('desktop.tabs.close')}: ${label(tab.project.root)}`" :title="t('desktop.tabs.close')"
-          @click="command(tab.tabId, 'close')">&times;</button>
+          :aria-label="`${t('desktop.tabs.close')}: ${label(tab.project.root)}`" :data-vxs-tooltip="t('desktop.tabs.close')"
+          @click="command(tab.tabId, 'close')"><X :size="16" aria-hidden="true" /></button>
       </div>
-      <span v-for="root in openingRoots" :key="root" role="status" aria-busy="true" class="project-tab-strip__tab" :title="root">
+      <span v-for="root in openingRoots" :key="root" role="status" aria-busy="true" class="project-tab-strip__tab" :data-vxs-tooltip="root">
         <span class="project-tab-strip__name">{{ label(root) }}</span>
         <span class="project-tab-strip__status">{{ t('desktop.tabs.pending') }}</span>
       </span>
     </div>
-    <span v-if="failed" role="alert" class="project-tab-strip__error" :title="t('desktop.tabs.error')">{{ t('desktop.tabs.error') }}</span>
-    <button ref="openButton" type="button" class="project-tab-strip__open" :aria-label="t('desktop.tabs.open')" :title="t('desktop.tabs.open')" aria-haspopup="dialog" @click="open">+</button>
+    <span v-if="failed" role="alert" class="project-tab-strip__error" :data-vxs-tooltip="t('desktop.tabs.error')">{{ t('desktop.tabs.error') }}</span>
+    <button ref="openButton" type="button" class="vxs-icon-btn vxs-icon-btn--compact project-tab-strip__open" :aria-label="t('desktop.tabs.open')" :data-vxs-tooltip="t('desktop.tabs.open')" aria-haspopup="dialog" @click="open"><Plus :size="20" aria-hidden="true" /></button>
   </nav>
 </template>
 
 <style scoped>
-.project-tab-strip { display: flex; height: 100%; flex: 1; min-width: 0; gap: 6px; padding: 4px 36px 4px 0; -webkit-app-region: drag; }
-.project-tab-strip__tabs { -webkit-app-region: no-drag; display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.project-tab-strip__item { display: flex; flex-shrink: 0; min-width: 0; overflow: hidden; border-radius: var(--vxs-radius-lg); background: var(--vxs-bg-elevated); }
-.project-tab-strip button { -webkit-app-region: no-drag; outline-offset: -3px; }
-.project-tab-strip__tab { display: flex; align-items: center; gap: 10px; min-width: 120px; max-width: 260px; padding: 0 14px; color: var(--vxs-text-muted); user-select: none; touch-action: none; }
-.project-tab-strip__tab:hover, .project-tab-strip__open:hover, .project-tab-strip__detach:hover:not(:disabled), .project-tab-strip__close:hover:not(:disabled) { background: var(--vxs-bg-hover); }
-.project-tab-strip__item:has(.is-active) { background: var(--vxs-accent-container); }
-.project-tab-strip__tab.is-active { color: var(--vxs-text-on-accent-container); background: transparent; }
-.project-tab-strip__tab.is-crashed, .project-tab-strip__error { color: var(--vxs-danger); }
-.project-tab-strip__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-tab-strip__status { font-size: 11px; }
-.project-tab-strip__counts { display: inline-flex; flex-shrink: 0; align-items: center; gap: 8px; font-size: 11px; font-variant-numeric: tabular-nums; }
-.project-tab-strip__count { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.project-tab-strip__dot { width: 7px; height: 7px; flex: none; border-radius: 50%; }
-.project-tab-strip__open { flex-shrink: 0; width: 36px; border-radius: var(--vxs-radius-lg); color: var(--vxs-text-muted); font-size: 24px; }
-.project-tab-strip__detach, .project-tab-strip__close { width: 28px; flex-shrink: 0; color: var(--vxs-text-muted); }
-.project-tab-strip__detach:disabled, .project-tab-strip__close:disabled { opacity: .35; }
-.project-tab-strip__error { align-self: center; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.project-tab-strip {
+  --tab-shoulder: var(--md-sys-shape-corner-small);
+  display: flex;
+  align-items: center;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  padding-inline-end: var(--vxs-space-6);
+  -webkit-app-region: drag;
+}
+.project-tab-strip__tabs {
+  display: flex;
+  align-self: stretch;
+  min-width: 0;
+  /* The viewport begins at the page seam. A full shoulder fits in its
+     leading padding and overflow clips all shoulders here when scrolled. */
+  padding: var(--vxs-space-1) var(--tab-shoulder) 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--tab-shoulder);
+  -webkit-app-region: no-drag;
+}
+.project-tab-strip__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-inline-end: var(--vxs-space-1);
+  border-radius: var(--md-sys-shape-corner-medium) var(--md-sys-shape-corner-medium) 0 0;
+}
+.project-tab-strip__item.is-active { z-index: 1; background-color: var(--md-sys-color-surface); }
+/* The first selected tab starts at the workspace seam, without a left shoulder. */
+.project-tab-strip__tabs:has(> .project-tab-strip__item:first-child.is-active) { padding-inline-start: 0; }
+.project-tab-strip__item:first-child.is-active::before { display: none; }
+
+/* The two outside corners meet the project surface at the native view boundary (§5.3.4). */
+.project-tab-strip__item.is-active::before,
+.project-tab-strip__item.is-active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: var(--tab-shoulder);
+  height: var(--tab-shoulder);
+  background-color: inherit;
+  mask-image: radial-gradient(circle at var(--corner-x) top, transparent calc(var(--tab-shoulder) - .5px), black calc(var(--tab-shoulder) + .5px));
+  pointer-events: none;
+}
+.project-tab-strip__item.is-active::before { right: 100%; --corner-x: left; }
+.project-tab-strip__item.is-active::after { left: 100%; --corner-x: right; }
+.project-tab-strip__item:not(.is-active) + .project-tab-strip__item:not(.is-active)::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1px;
+  height: var(--vxs-space-4);
+  background-color: var(--vxs-border);
+  pointer-events: none;
+}
+.project-tab-strip button { -webkit-app-region: no-drag; outline-offset: -3px; min-block-size: 0; min-inline-size: 0; }
+.project-tab-strip__tab {
+  display: flex;
+  align-items: center;
+  gap: var(--vxs-space-2);
+  height: 100%;
+  padding-inline: var(--vxs-space-3) var(--vxs-space-2);
+  border-radius: inherit;
+  background-color: transparent;
+  color: var(--vxs-text-secondary);
+  font: var(--md-sys-typescale-label-large-weight) var(--md-sys-typescale-label-large-size) /
+    var(--md-sys-typescale-label-large-line-height) var(--md-sys-typescale-label-large-font);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  user-select: none;
+  /* Touch scrolls the strip natively; only the mouse arms a tab move (§5.3.4). */
+  touch-action: pan-x;
+}
+.project-tab-strip__tab[aria-selected='true'] { color: var(--vxs-text-primary); }
+.project-tab-strip__tab.is-crashed { color: var(--vxs-control-error); }
+.project-tab-strip__name { max-inline-size: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-tab-strip__status, .project-tab-strip__error, .project-tab-strip__counts { font-size: var(--vxs-text-small); white-space: nowrap; }
+.project-tab-strip__counts { display: inline-flex; align-items: center; gap: var(--vxs-space-2); color: var(--vxs-text-muted); font-variant-numeric: tabular-nums; }
+.project-tab-strip__count { display: inline-flex; align-items: center; gap: var(--vxs-space-1); }
+.project-tab-strip__dot { width: 6px; height: 6px; flex: none; border-radius: var(--vxs-radius-pill); }
+.project-tab-strip__tabs > [role='status'] { flex: none; align-self: center; }
+.project-tab-strip__error { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--vxs-control-error); }
+@media (width < 600px) {
+  .project-tab-strip { padding-inline-end: var(--vxs-space-4); }
+  .project-tab-strip__name { max-inline-size: 8ch; }
+}
 </style>

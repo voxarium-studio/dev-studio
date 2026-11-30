@@ -36,11 +36,13 @@ const MESSAGES = {
     notVox: 'Not a MagicaVoxel .vox file (bad magic)',
     noModels: 'This .vox file contains no voxel models',
     objects: {
+      label: 'Objects',
       unnamed: 'Object {number}',
       empty: 'Nothing to draw for this object',
-      toggle: 'Show or hide · alt-click to isolate',
-      expand: 'Expand',
-      collapse: 'Collapse',
+      visibility: 'Visibility: {name}',
+      soloHint: 'Alt+click or Alt+Enter to isolate or restore all.',
+      expand: 'Expand object list',
+      collapse: 'Collapse object list',
       showAll: 'Show all',
       hideAll: 'Hide all',
       shown: { one: '{shown} / {count} object', other: '{shown} / {count} objects' },
@@ -72,11 +74,13 @@ const MESSAGES = {
     notVox: 'Это не файл MagicaVoxel .vox (неверная сигнатура)',
     noModels: 'В этом файле .vox нет воксельных моделей',
     objects: {
+      label: 'Объекты',
       unnamed: 'Объект {number}',
       empty: 'Для этого объекта нечего рисовать',
-      toggle: 'Показать или скрыть · alt+щелчок — изолировать',
-      expand: 'Развернуть',
-      collapse: 'Свернуть',
+      visibility: 'Видимость: {name}',
+      soloHint: 'Alt+щелчок или Alt+Enter — показать только этот объект или вернуть все.',
+      expand: 'Развернуть список объектов',
+      collapse: 'Свернуть список объектов',
       showAll: 'Показать все',
       hideAll: 'Скрыть все',
       shown: {
@@ -1198,9 +1202,10 @@ function eyeIcon(h, open) {
   return h(
     'svg',
     {
-      width: '13',
-      height: '13',
+      width: '16',
+      height: '16',
       viewBox: '0 0 24 24',
+      'aria-hidden': 'true',
       fill: 'none',
       stroke: 'currentColor',
       'stroke-width': '2',
@@ -1220,7 +1225,7 @@ function eyeIcon(h, open) {
 }
 
 export default function ({ vue, rawFileBytes, i18n }) {
-  const { computed, defineComponent, h, onBeforeUnmount, onMounted, ref } = vue
+  const { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, useId } = vue
   const t = i18n.translator(MESSAGES)
   // The reader and the viewer speak the interface language from here on, too.
   translate = t
@@ -1240,6 +1245,7 @@ export default function ({ vue, rawFileBytes, i18n }) {
       // MagicaVoxel had visible and is what the eye toggles.
       const objects = ref([])
       const collapsed = ref(false)
+      const objectListId = useId()
       let viewer = null
 
       const shownCount = computed(() => objects.value.filter((object) => object.shown).length)
@@ -1304,7 +1310,9 @@ export default function ({ vue, rawFileBytes, i18n }) {
 
       onBeforeUnmount(() => viewer?.dispose())
 
-      const overlay = (children, tone) =>
+      // Keep the status and alert regions mounted so async updates are announced.
+      // This layer is informational; pointer gestures belong to the canvas (§7).
+      const overlay = (failure) =>
         h(
           'div',
           {
@@ -1312,41 +1320,38 @@ export default function ({ vue, rawFileBytes, i18n }) {
               position: 'absolute',
               inset: '0',
               display: 'grid',
-              placeItems: 'center',
+              placeContent: 'center',
               padding: 'var(--vxs-pane-pad)',
               textAlign: 'center',
-              color: tone ?? 'var(--vxs-text-muted)',
+              color: 'var(--vxs-text-muted)',
+              overflowWrap: 'anywhere',
+              pointerEvents: 'none',
             },
           },
-          children,
+          [
+            h('div', { role: 'status' }, loading.value ? t('reading') : null),
+            h('div', { role: 'alert', style: { color: 'var(--vxs-status-error)' } }, failure),
+          ],
         )
 
+      // Material 3 controls are supplied by the host (§7); only layout lives here.
       const iconButton = (props, children) =>
         h(
           'button',
           {
             type: 'button',
+            class: 'vxs-icon-btn vxs-icon-btn--compact',
             ...props,
-            style: {
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'none',
-              border: 'none',
-              padding: '2px',
-              cursor: 'pointer',
-              color: 'inherit',
-              font: 'inherit',
-              ...(props.style ?? {}),
-            },
           },
           children,
         )
 
       const objectRow = (object) => {
         const name = object.name || t('objects.unnamed', { number: object.index + 1 })
+        const label = t('objects.visibility', { name })
+        const description = t(object.empty ? 'objects.empty' : 'objects.soloHint')
         return h(
-          'div',
+          'li',
           {
             key: object.index,
             style: {
@@ -1354,18 +1359,23 @@ export default function ({ vue, rawFileBytes, i18n }) {
               alignItems: 'center',
               gap: 'var(--vxs-space-2)',
               padding: '2px 0',
-              opacity: object.shown ? '1' : '0.45',
             },
           },
           [
             iconButton(
               {
-                title: object.empty ? t('objects.empty') : t('objects.toggle'),
+                'aria-label': label,
+                'aria-pressed': object.shown,
+                'aria-description': description,
+                'aria-keyshortcuts': object.empty ? undefined : 'Alt+Enter',
+                'data-vxs-tooltip': `${label} · ${description}`,
                 disabled: object.empty,
                 onClick: (event) => (event.altKey ? solo(object) : toggle(object)),
-                style: {
-                  color: object.shown ? 'var(--vxs-text)' : 'var(--vxs-text-faint)',
-                  cursor: object.empty ? 'default' : 'pointer',
+                onKeydown: (event) => {
+                  if (event.altKey && event.key === 'Enter') {
+                    event.preventDefault()
+                    if (!event.repeat) solo(object)
+                  }
                 },
               },
               eyeIcon(h, object.shown),
@@ -1373,9 +1383,10 @@ export default function ({ vue, rawFileBytes, i18n }) {
             h(
               'span',
               {
-                title: name,
+                'data-vxs-tooltip': object.empty ? `${name} · ${description}` : name,
                 style: {
                   flex: '1 1 auto',
+                  minWidth: '0',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
@@ -1384,17 +1395,24 @@ export default function ({ vue, rawFileBytes, i18n }) {
               },
               name,
             ),
+            object.empty ? h('span', { class: 'sr-only' }, description) : null,
             h(
               'span',
-              { style: { color: 'var(--vxs-text-faint)', fontVariantNumeric: 'tabular-nums' } },
+              { style: { fontVariantNumeric: 'tabular-nums' } },
               object.size.join('×'),
             ),
           ],
         )
       }
 
-      const objectPanel = () =>
-        h(
+      const objectPanel = () => {
+        const summary = t('objects.shown', {
+          shown: shownCount.value.toLocaleString(i18n.locale.value),
+          count: objects.value.length,
+        })
+        const allShown = shownCount.value === objects.value.length
+        const allLabel = t(allShown ? 'objects.hideAll' : 'objects.showAll')
+        return h(
           'div',
           {
             style: {
@@ -1404,12 +1422,13 @@ export default function ({ vue, rawFileBytes, i18n }) {
               display: 'flex',
               flexDirection: 'column',
               width: '13.5rem',
+              maxWidth: 'calc(100% - var(--vxs-space-3) * 2)',
               maxHeight: 'calc(100% - var(--vxs-space-3) * 2 - 1.75rem)',
               borderRadius: 'var(--vxs-radius-md)',
               background: 'var(--vxs-bg-surface)',
               border: '1px solid var(--vxs-border)',
               color: 'var(--vxs-text-muted)',
-              fontSize: '11px',
+              fontSize: 'var(--vxs-text-small)',
             },
           },
           [
@@ -1425,55 +1444,59 @@ export default function ({ vue, rawFileBytes, i18n }) {
                 },
               },
               [
-                iconButton(
+                h(
+                  'button',
                   {
-                    title: collapsed.value ? t('objects.expand') : t('objects.collapse'),
+                    type: 'button',
+                    class: 'vxs-disclosure',
+                    'aria-label': `${t('objects.label')}: ${summary}`,
+                    'aria-expanded': !collapsed.value,
+                    'aria-controls': objectListId,
+                    'data-vxs-tooltip': t(collapsed.value ? 'objects.expand' : 'objects.collapse'),
                     onClick: () => (collapsed.value = !collapsed.value),
-                    style: { flex: '1 1 auto', justifyContent: 'flex-start', gap: '6px' },
+                    style: {
+                      display: 'flex',
+                      alignItems: 'center',
+                      flex: '1 1 auto',
+                      minWidth: '0',
+                      gap: 'var(--vxs-space-2)',
+                      textAlign: 'start',
+                      paddingInline: 'var(--vxs-space-2)',
+                    },
                   },
                   [
                     h(
                       'span',
-                      {
-                        style: {
-                          display: 'inline-block',
-                          transition: 'transform 120ms',
-                          transform: collapsed.value ? 'rotate(-90deg)' : 'none',
-                        },
-                      },
-                      '▾',
+                      { 'aria-hidden': 'true' },
+                      collapsed.value ? '▸' : '▾',
                     ),
-                    h(
-                      'span',
-                      t('objects.shown', {
-                        shown: shownCount.value.toLocaleString(i18n.locale.value),
-                        count: objects.value.length,
-                      }),
-                    ),
+                    h('span', summary),
                   ],
                 ),
                 iconButton(
                   {
-                    title:
-                      shownCount.value === objects.value.length
-                        ? t('objects.hideAll')
-                        : t('objects.showAll'),
-                    onClick: () => setAll(shownCount.value !== objects.value.length),
+                    'aria-label': allLabel,
+                    'data-vxs-tooltip': allLabel,
+                    onClick: () => setAll(!allShown),
                   },
-                  eyeIcon(h, shownCount.value !== objects.value.length),
+                  eyeIcon(h, !allShown),
                 ),
               ],
             ),
 
-            collapsed.value
-              ? null
-              : h(
-                  'div',
-                  { style: { overflowY: 'auto', padding: '4px 8px 6px' } },
-                  objects.value.map(objectRow),
-                ),
+            h(
+              'ul',
+              {
+                id: objectListId,
+                role: 'list',
+                hidden: collapsed.value,
+                style: { overflowY: 'auto', listStyle: 'none', margin: '0', padding: '4px 8px 6px' },
+              },
+              collapsed.value ? [] : objects.value.map(objectRow),
+            ),
           ],
         )
+      }
 
       return () =>
         h('div', { style: { position: 'relative', height: '100%', width: '100%' } }, [
@@ -1490,8 +1513,7 @@ export default function ({ vue, rawFileBytes, i18n }) {
             },
           }),
 
-          loading.value ? overlay(t('reading')) : null,
-          error.value ? overlay(t('unreadable', { reason: error.value }), 'var(--vxs-danger)') : null,
+          overlay(error.value ? t('unreadable', { reason: error.value }) : null),
 
           // Shown for a single-object file too, even though its one eye can only blank the
           // pane. The panel is how you tell the viewer read the scene at all, so making it

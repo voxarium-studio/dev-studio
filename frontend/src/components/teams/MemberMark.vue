@@ -52,7 +52,7 @@ const hint = computed(() => {
 </script>
 
 <template>
-  <span v-if="member && variant === 'badge'" class="relative shrink-0" :title="hint">
+  <span v-if="member && variant === 'badge'" class="relative shrink-0" :data-vxs-tooltip="hint">
     <span
       class="grid size-7 place-items-center text-small font-semibold text-on-accent"
       :class="isHuman ? 'rounded-full' : 'rounded-md'"
@@ -74,7 +74,7 @@ const hint = computed(() => {
     v-else-if="member"
     class="grid size-3.5 shrink-0 place-items-center"
     :style="{ color }"
-    :title="hint"
+    :data-vxs-tooltip="hint"
   >
     <component :is="icon.component" v-if="icon" class="size-3.5" />
     <span v-else class="size-1.5 rounded-full" :style="{ background: color }" />

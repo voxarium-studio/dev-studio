@@ -11,8 +11,8 @@
  * same path an edit made outside the Studio takes. See `stores/explorer.ts` for the three
  * things that do have to be done locally, all of which are about state no event carries.
  */
-import { FilePlus2, FolderPlus, RefreshCw, X } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { ArrowLeft, FilePlus2, FolderPlus, RefreshCw, X } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import ConfirmDialog from '@/components/explorer/ConfirmDialog.vue'
@@ -41,6 +41,15 @@ type Prompt =
   | { mode: 'rename'; path: string }
 
 const tree = ref<HTMLElement | null>(null)
+const backToFiles = ref<HTMLButtonElement | null>(null)
+const previewId = useId()
+const compact = ref(false)
+const selectedFile = computed(() => {
+  const entry = explorer.selectedPath ? explorer.entryFor(explorer.selectedPath) : null
+  return entry && !entry.is_dir ? entry : null
+})
+const previewActive = ref(Boolean(selectedFile.value))
+const showPreview = computed(() => previewActive.value && Boolean(selectedFile.value))
 const menu = ref<{ at: { x: number; y: number }; entry: FileEntry | null } | null>(null)
 const prompt = ref<Prompt | null>(null)
 const deleting = ref<string[] | null>(null)
@@ -73,7 +82,7 @@ useDesktopPageTarget('/explorer', async (page, current) => {
   current()
   if (route.path !== '/explorer') return false
   const wanted = page.query?.path
-  if (!wanted) { explorer.clearSelection(); return true }
+  if (!wanted) { explorer.clearSelection(); previewActive.value = false; return true }
   if (explorer.selectedPath !== wanted) {
     await explorer.reveal([wanted])
     current()
@@ -81,6 +90,7 @@ useDesktopPageTarget('/explorer', async (page, current) => {
   }
   current()
   const parent = wanted.split('/').slice(0, -1).join('/')
+  if (selectedFile.value?.path === wanted) previewActive.value = true
   return explorer.selectedPath === wanted && !explorer.error
     && !!explorer.children[parent]?.some(entry => entry.path === wanted)
 })
@@ -104,6 +114,7 @@ async function revealFromRoute(): Promise<void> {
   if (!path) return
   await explorer.reveal([path])
   await explorer.selectPath(path)
+  if (selectedFile.value?.path === path) previewActive.value = true
   // Selection may already equal the requested path, so do not rely on the watcher
   // alone to capture it before the consuming replace removes the URL selector.
   setDesktopPageSelector('/explorer', 'path', explorer.selectedPath)
@@ -218,8 +229,98 @@ function focusTree(): void {
   tree.value?.focus()
 }
 
+function setCompact(value: boolean): void {
+  if (value && (tree.value?.closest('aside')?.contains(document.activeElement) || menu.value || prompt.value || deleting.value)) {
+    previewActive.value = false
+  }
+  compact.value = value
+}
+
+async function openPreview(): Promise<void> {
+  previewActive.value = true
+  if (!compact.value) return
+  await nextTick()
+  backToFiles.value?.focus({ preventScroll: true })
+}
+
+async function returnToFiles(): Promise<void> {
+  // Back only changes the visible pane; retaining the tree selection also keeps
+  // the same preview instance and lets subsequent file operations use that selection.
+  previewActive.value = false
+  await nextTick()
+  focusTree()
+}
+
+function onTreeClick(event: MouseEvent): void {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  // FileTreeNode already selected the row by the time the click reaches the tree.
+  // Folder toggles, range selection and menu activation are not preview navigation.
+  const row = (event.target as Element | null)?.closest<HTMLElement>('[data-explorer-path]')
+  if (selectedFile.value && row?.dataset.explorerPath === selectedFile.value.path) void openPreview()
+}
+
+function rowFor(path: string | null): HTMLElement | undefined {
+  return Array.from(tree.value?.querySelectorAll<HTMLElement>('[data-explorer-path]') ?? [])
+    .find(row => row.dataset.explorerPath === path)
+}
+
+async function moveKeyboard(path: string, range = false): Promise<void> {
+  void explorer.selectPath(path, range ? 'range' : 'replace')
+  await nextTick()
+  rowFor(path)?.scrollIntoView?.({ block: 'nearest' })
+}
+
+function navigateTree(event: KeyboardEvent): boolean {
+  if (event.target !== tree.value || event.altKey) return false
+  const paths = explorer.visiblePaths
+  const cursor = paths.indexOf(explorer.selectedPath ?? '')
+  const path = paths[cursor]
+  const entry = path ? explorer.entryFor(path) : null
+  if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+    event.preventDefault()
+    const rect = (rowFor(path ?? null) ?? tree.value)?.getBoundingClientRect()
+    if (rect) void openMenu(entry, new MouseEvent('contextmenu', { clientX: rect.left + 12, clientY: rect.bottom }))
+    return true
+  }
+  if (event.ctrlKey || event.metaKey || !paths.length) return false
+  switch (event.key) {
+    case 'ArrowUp':
+    case 'ArrowDown':
+    case 'Home':
+    case 'End': {
+      event.preventDefault()
+      const index = event.key === 'Home' ? 0 : event.key === 'End' ? paths.length - 1
+        : Math.max(0, Math.min(paths.length - 1, cursor + (event.key === 'ArrowUp' ? -1 : 1)))
+      const next = paths[index]
+      if (next !== undefined) void moveKeyboard(next, event.shiftKey)
+      return true
+    }
+    case 'ArrowRight':
+    case 'ArrowLeft':
+    case 'Enter':
+    case ' ': {
+      event.preventDefault()
+      if (path === undefined) {
+        void moveKeyboard(paths[0]!)
+        if (event.key === 'Enter' && selectedFile.value) void openPreview()
+        return true
+      }
+      if (event.key === ' ' || (event.key === 'Enter' && !entry?.is_dir)) void moveKeyboard(path, event.shiftKey)
+      else if (event.key === 'Enter' || (event.key === 'ArrowRight' && entry?.is_dir && !explorer.expanded.has(path))
+        || (event.key === 'ArrowLeft' && explorer.expanded.has(path))) void explorer.toggle(path)
+      else if (event.key === 'ArrowRight' && entry?.is_dir && paths[cursor + 1]?.startsWith(path + '/')) {
+        void moveKeyboard(paths[cursor + 1]!)
+      } else if (event.key === 'ArrowLeft' && path.includes('/')) void moveKeyboard(path.slice(0, path.lastIndexOf('/')))
+      if (event.key === 'Enter' && !event.shiftKey && entry && !entry.is_dir) void openPreview()
+      return true
+    }
+    default: return false
+  }
+}
+
 async function onKeydown(event: KeyboardEvent): Promise<void> {
-  if (prompt.value || deleting.value || explorer.conflict) return
+  if (prompt.value || deleting.value || explorer.conflict || menu.value || event.isComposing) return
+  if (navigateTree(event)) return
   const paths = [...explorer.selectedPaths]
   const chord = event.ctrlKey || event.metaKey
 
@@ -350,30 +451,35 @@ async function confirmOverwrite(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-full">
+  <div class="flex h-full min-h-0">
     <SidePane
       :title="t('explorer.view.title')"
       storage-key="voxarium_studio.explorer.pane-width"
       :default-width="288"
+      :detail-active="showPreview"
+      @update:compact="setCompact"
     >
       <template #actions>
-        <button
-          class="grid size-6 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-          :title="t('explorer.view.newFileHere')"
+        <button type="button"
+          class="vxs-icon-btn vxs-icon-btn--compact"
+          :data-vxs-tooltip="t('explorer.view.newFileHere')"
+          :aria-label="t('explorer.view.newFileHere')"
           @click="run('new-file')"
         >
           <FilePlus2 class="size-3.5" />
         </button>
-        <button
-          class="grid size-6 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-          :title="t('explorer.view.newFolderHere')"
+        <button type="button"
+          class="vxs-icon-btn vxs-icon-btn--compact"
+          :data-vxs-tooltip="t('explorer.view.newFolderHere')"
+          :aria-label="t('explorer.view.newFolderHere')"
           @click="run('new-folder')"
         >
           <FolderPlus class="size-3.5" />
         </button>
-        <button
-          class="grid size-6 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-          :title="t('common.refresh')"
+        <button type="button"
+          class="vxs-icon-btn vxs-icon-btn--compact"
+          :data-vxs-tooltip="t('common.refresh')"
+          :aria-label="t('common.refresh')"
           @click="explorer.loadDirectory('')"
         >
           <RefreshCw class="size-3.5" />
@@ -381,12 +487,17 @@ async function confirmOverwrite(): Promise<void> {
       </template>
 
       <template #top>
+        <div v-if="compact && !showPreview && selectedFile" class="border-b border-line px-2 py-1">
+          <button type="button" class="vxs-btn vxs-btn--text max-w-full" :aria-controls="previewId" @click="openPreview">
+            {{ t('common.open') }} <span class="min-w-0 truncate">{{ selectedFile.name }}</span>
+          </button>
+        </div>
         <p
           v-if="explorer.error"
           class="flex items-start gap-2 bg-danger-soft px-3 py-1.5 text-danger"
         >
           <span class="min-w-0 flex-1 break-all">{{ explorer.error }}</span>
-          <button class="shrink-0" :title="t('explorer.view.dismiss')" @click="explorer.error = null">
+          <button type="button" class="vxs-icon-btn vxs-icon-btn--compact shrink-0" :data-vxs-tooltip="t('explorer.view.dismiss')" :aria-label="t('explorer.view.dismiss')" @click="explorer.error = null">
             <X class="size-3.5" />
           </button>
         </p>
@@ -404,7 +515,10 @@ async function confirmOverwrite(): Promise<void> {
       <div
         ref="tree"
         tabindex="0"
-        class="min-h-0 flex-1 overflow-auto py-1 outline-none focus-visible:ring-1 focus-visible:ring-accent focus-visible:ring-inset"
+        :aria-label="t('nav.section.explorer')"
+        aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Enter Shift+F10"
+        class="min-h-0 flex-1 overflow-auto py-1 focus-visible:outline-offset-[-2px]"
+        @click="onTreeClick"
         @contextmenu.prevent="openMenu(null, $event)"
         @keydown="onKeydown"
       >
@@ -437,7 +551,7 @@ async function confirmOverwrite(): Promise<void> {
             :params="{ count: explorer.clipboard.paths.length }"
           >
             <template #clear>
-              <button class="underline" @click="explorer.clearClipboard()">{{
+              <button type="button" class="vxs-btn vxs-btn--text vxs-compact" @click="explorer.clearClipboard()">{{
                 t('explorer.view.clipboardClear')
               }}</button>
             </template>
@@ -457,8 +571,21 @@ async function confirmOverwrite(): Promise<void> {
 
     <!-- The preview is the page's one band (`vxs-enter`, §7); the file tree beside it is a
          pane and stays still. -->
-    <section class="vxs-enter min-w-0 flex-1">
-      <FilePreview :preview="explorer.preview" :loading="explorer.previewLoading" />
+    <section v-show="!compact || showPreview" :id="previewId" :aria-label="selectedFile?.name ?? t('explorer.preview.selectFile')" class="vxs-enter flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+      <div v-show="compact" class="shrink-0 border-b border-line px-2 py-1">
+        <button ref="backToFiles" type="button" class="vxs-btn vxs-btn--text" @click="returnToFiles">
+          <ArrowLeft class="size-4" aria-hidden="true" /> {{ t('explorer.view.title') }}
+        </button>
+      </div>
+      <p v-if="compact && showPreview && explorer.error" role="alert" class="flex shrink-0 items-center gap-2 bg-danger-soft px-3 py-1.5 text-danger">
+        <span class="min-w-0 flex-1 break-all">{{ explorer.error }}</span>
+        <button type="button" class="vxs-icon-btn vxs-icon-btn--compact shrink-0" :aria-label="t('explorer.view.dismiss')" @click="explorer.error = null">
+          <X class="size-3.5" />
+        </button>
+      </p>
+      <div class="explorer-preview min-w-0 flex-1">
+        <FilePreview :preview="explorer.preview" :loading="explorer.previewLoading" />
+      </div>
     </section>
 
     <FileContextMenu
@@ -513,3 +640,9 @@ async function confirmOverwrite(): Promise<void> {
     />
   </div>
 </template>
+
+<style scoped>
+.explorer-preview { min-height: 9rem; }
+.explorer-preview :deep(header.vxs-pane) { flex-wrap: wrap; }
+.explorer-preview :deep(header.vxs-pane > :first-child) { flex-basis: 8rem; }
+</style>

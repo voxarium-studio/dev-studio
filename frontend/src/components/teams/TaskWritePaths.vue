@@ -14,7 +14,7 @@ defineProps<{ disabled?: boolean }>()
       rows="3"
       :disabled="disabled"
       :placeholder="t('tasks.writePaths.placeholder')"
-      class="w-full resize-y rounded-md border border-line bg-inset px-2 py-1 font-mono text-small outline-none focus:border-accent disabled:cursor-not-allowed disabled:opacity-50"
+      class="vxs-field vxs-compact w-full resize-y font-mono text-small"
       spellcheck="false"
     />
     <span class="mt-1 block text-small text-faint">

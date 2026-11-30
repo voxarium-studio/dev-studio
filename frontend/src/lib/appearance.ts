@@ -1,6 +1,6 @@
 /**
- * The appearance catalogue behind Settings → Appearance (spec §7): every choice a project's
- * `theme` block can hold, what it is called on screen, and the two conversions the page needs
+ * The appearance catalogue behind Settings → Appearance (spec §7): theme choices, their
+ * labels on screen, and the two conversions the page needs
  * — a theme to a file, and a file back to a theme.
  *
  * Plain data and plain functions, no DOM, so the import parser can be tested for what it is: a
@@ -26,10 +26,7 @@ export const DEFAULT_THEME: ThemeConfig = {
   text_size: null,
   mono_font: 'jetbrains',
   sidebar: 'icons',
-  canvas_grid: 'dots',
-  node_tint: 16,
   status_palette: 'default',
-  custom_tokens: {},
 }
 
 export interface Choice<T extends string> {
@@ -73,9 +70,6 @@ export const ACCENTS = ['#a394e8', '#58a6ff', '#39c5cf', '#3fb950', '#d29922', '
 /** Bounds for `text_size`, mirrored from the backend's field so the slider offers nothing refused. */
 export const TEXT_SIZE = { min: 11, max: 18 }
 
-/** Bounds for `node_tint`, the header wash on a canvas node, in percent of its category colour. */
-export const NODE_TINT = { min: 0, max: 60 }
-
 export interface FontFace<T extends string> extends Choice<T> {
   /**
    * Google Fonts stylesheet to load when chosen, or null for a face the OS already provides.
@@ -104,17 +98,11 @@ export const MONO_FONTS: FontFace<ThemeConfig['mono_font']>[] = [
   choice('system', 'appearance.font.systemMono', { stylesheet: null }),
 ]
 
-export const SIDEBARS: Choice<ThemeConfig['sidebar']>[] = [
-  choice('labels', 'appearance.sidebar.labels'),
-  choice('icons', 'appearance.sidebar.icons'),
-  choice('auto', 'appearance.sidebar.auto'),
-]
-
-export const CANVAS_GRIDS: Choice<ThemeConfig['canvas_grid']>[] = [
-  choice('dots', 'appearance.canvasGrid.dots'),
-  choice('lines', 'appearance.canvasGrid.lines'),
-  choice('none', 'appearance.canvasGrid.none'),
-]
+/** Old hover-expansion is a stable, expanded rail now (§7). */
+export function resolveSidebar(value: unknown): ThemeConfig['sidebar'] {
+  if (value === 'auto') return 'labels'
+  return value === 'labels' || value === 'icons' ? value : DEFAULT_THEME.sidebar
+}
 
 export const STATUS_PALETTES: Choice<ThemeConfig['status_palette']>[] = [
   choice('default', 'appearance.statusPalette.default'),
@@ -128,13 +116,18 @@ export function fontStylesheet(value: string): string | null {
 
 /** The whole theme as the file "Export theme…" hands over — the same shape config.yaml holds. */
 export function exportTheme(theme: ThemeConfig): string {
-  return JSON.stringify(theme, null, 2) + '\n'
+  return JSON.stringify({ ...applicationThemeFields(theme), accent: theme.accent }, null, 2) + '\n'
 }
 
 /** Appearance export belongs to Settings; the project accent stays in its project (§7). */
 export function exportApplicationTheme(theme: ThemeConfig): string {
-  const { accent: _accent, ...applicationTheme } = theme
-  return JSON.stringify(applicationTheme, null, 2) + '\n'
+  return JSON.stringify(applicationThemeFields(theme), null, 2) + '\n'
+}
+
+/** Allowlist fields so extra properties from a legacy runtime object cannot leak into an export. */
+function applicationThemeFields(theme: ThemeConfig): Omit<ThemeConfig, 'accent'> {
+  const { mode, text_size, mono_font, sidebar, status_palette } = theme
+  return { mode, text_size, mono_font, sidebar, status_palette }
 }
 
 /** Accept old theme exports while leaving the current project's accent untouched (§7). */
@@ -145,17 +138,14 @@ export function parseImportedApplicationTheme(text: string): Partial<Omit<ThemeC
 }
 
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/
-const TOKEN_NAME = /^--[a-zA-Z0-9_-]+$/
 
 /**
  * Read a theme back out of a file somebody imported.
  *
  * Every field is checked against the same closed sets the backend's `ThemeConfig` declares,
  * so a file that would be refused with a 422 is refused here first, with the field named;
- * a key the theme does not know is ignored rather than fatal, because a file from a newer
- * build may well carry one. Custom tokens are the one place a string reaches a stylesheet
- * verbatim, so their names are held to the `--name` shape and their values to plain text
- * without a `;` or `}` — a value cannot end the declaration it is in.
+ * a key the theme does not know is ignored rather than fatal, because older or newer
+ * exports may contain fields this build does not support.
  */
 export function parseImportedTheme(text: string): Partial<ThemeConfig> {
   let raw: unknown
@@ -182,8 +172,13 @@ export function parseImportedTheme(text: string): Partial<ThemeConfig> {
   }
   pick('mode', MODES)
   pick('mono_font', MONO_FONTS)
-  pick('sidebar', SIDEBARS)
-  pick('canvas_grid', CANVAS_GRIDS)
+  if ('sidebar' in source) {
+    const choices = ['labels', 'icons', 'auto']
+    if (typeof source.sidebar !== 'string' || !choices.includes(source.sidebar)) {
+      throw new Error(t('appearance.import.oneOf', { key: 'sidebar', choices: choices.join(', ') }))
+    }
+    out.sidebar = resolveSidebar(source.sidebar)
+  }
   pick('status_palette', STATUS_PALETTES)
 
   if ('accent' in source) {
@@ -203,33 +198,6 @@ export function parseImportedTheme(text: string): Partial<ThemeConfig> {
     ) {
       throw new Error(t('appearance.import.textSize', TEXT_SIZE))
     } else out.text_size = value
-  }
-  if ('node_tint' in source) {
-    const value = source.node_tint
-    if (
-      typeof value !== 'number' ||
-      !Number.isInteger(value) ||
-      value < NODE_TINT.min ||
-      value > NODE_TINT.max
-    ) {
-      throw new Error(t('appearance.import.nodeTint', NODE_TINT))
-    }
-    out.node_tint = value
-  }
-  if ('custom_tokens' in source) {
-    const tokens = source.custom_tokens
-    if (typeof tokens !== 'object' || tokens === null || Array.isArray(tokens)) {
-      throw new Error(t('appearance.import.customTokens'))
-    }
-    const clean: Record<string, string> = {}
-    for (const [name, value] of Object.entries(tokens as Record<string, unknown>)) {
-      if (!TOKEN_NAME.test(name)) throw new Error(t('appearance.import.tokenName', { name }))
-      if (typeof value !== 'string' || /[;{}]/.test(value) || value.length > 200) {
-        throw new Error(t('appearance.import.tokenValue', { name }))
-      }
-      clean[name] = value.trim()
-    }
-    out.custom_tokens = clean
   }
   if (!Object.keys(out).length) throw new Error(t('appearance.import.empty'))
   return out

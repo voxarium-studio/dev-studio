@@ -114,9 +114,9 @@ function note(entry: Subagent): string {
 <template>
   <section data-subagent-summary>
     <button
-      class="flex w-full items-center gap-1.5 rounded-sm py-0.5 text-small text-faint hover:bg-hover hover:text-primary"
+      class="vxs-disclosure flex w-full items-center gap-1.5 text-small"
       :aria-expanded="open"
-      :title="hint"
+      :data-vxs-tooltip="hint"
       @click="open = !open"
     >
       <Bot class="size-3 shrink-0" />
@@ -146,7 +146,7 @@ function note(entry: Subagent): string {
           v-for="entry in entries"
           :key="entry.id"
           class="flex flex-wrap items-center gap-x-2 gap-y-1 py-0.5"
-          :title="entry.summary || entry.description"
+          :data-vxs-tooltip="entry.summary || entry.description"
         >
           <span
             class="size-1.5 shrink-0 translate-y-[-1px] rounded-full"
@@ -157,7 +157,7 @@ function note(entry: Subagent): string {
           <span
             v-if="entry.backend"
             class="shrink-0 text-small text-faint"
-            :title="entry.model || entry.backend"
+            :data-vxs-tooltip="entry.model || entry.backend"
           >{{ entry.backend }}</span>
           <span class="min-w-0 flex-1 truncate" :class="entry.status === 'running' ? '' : 'text-faint'">
             {{ entry.description }}

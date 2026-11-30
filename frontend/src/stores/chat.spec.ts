@@ -12,15 +12,72 @@ const ROOT = 'd:/projects/a'
 const project = ref<{ root: string } | null>({ root: ROOT })
 vi.mock('@/stores/session', () => ({ useSessionStore: () => ({ get project() { return project.value } }) }))
 
-type Handler = (data: unknown, envelope?: { project_id?: string; epoch?: string }) => void
+type Handler = (data: unknown, envelope?: { project_id?: string; epoch?: string; live?: boolean }) => void
 const handlers = new Map<string, Handler>()
 
 vi.mock('@/ws/connection', () => ({
+  isLiveEvent: (envelope: { live?: boolean }) => envelope.live === true,
   onEvent: (type: string, handler: Handler) => {
     handlers.set(type, handler)
     return () => handlers.delete(type)
   },
 }))
+
+describe('GenUI draft provenance', () => {
+  it('admits only a new visible answer and revokes it on replay, reopen and a different chat', async () => {
+    const chat = useChatStore()
+    const first = chatRow()
+    const other = chatRow()
+    listed = [first, other]
+    await chat.load()
+    chat.show()
+    await chat.openChat(first.id)
+    const emitMessage = (row: AgentChatMessage, live: boolean) => handlers.get('team.chat.message')?.(row, { live })
+    const replay = messageRow(first.id, { id: 'state_replay', data: { stream_id: 'old' } })
+    const answer = messageRow(first.id, { id: 'state_fresh', data: { stream_id: 'new' } })
+    emitMessage(replay, false)
+    expect(chat.canSuggestFrom(first.id, replay.id)).toBe(false)
+    emitMessage({ ...replay, text: 'late suffix', created_at: '2026-09-16T10:00:02' }, true)
+    expect(chat.canSuggestFrom(first.id, replay.id)).toBe(false)
+    emitMessage(answer, true)
+    expect(chat.canSuggestFrom(first.id, answer.id)).toBe(true)
+    expect(chat.canSuggestFrom(other.id, answer.id)).toBe(false)
+    handlers.get('system.hello')?.({})
+    expect(chat.canSuggestFrom(first.id, answer.id)).toBe(false)
+    const later = messageRow(first.id)
+    emitMessage(later, true)
+    expect(chat.canSuggestFrom(first.id, later.id)).toBe(true)
+    await chat.openChat(first.id)
+    expect(chat.canSuggestFrom(first.id, later.id)).toBe(false)
+    await chat.openChat(other.id)
+    emitMessage(messageRow(first.id, { id: 'background' }), true)
+    expect(chat.canSuggestFrom(first.id, 'background')).toBe(false)
+  })
+
+  it('keeps a newer cumulative socket snapshot across a concurrent REST reopen', async () => {
+    const chat = useChatStore()
+    const row = chatRow()
+    listed = [row]
+    await chat.load()
+    chat.show()
+    await chat.openChat(row.id)
+    const first = messageRow(row.id, { id: 'state_response', data: { stream_id: 'id' }, text: 'before' })
+    const append = handlers.get('team.chat.message')!
+    append(first, { live: true })
+    let finish!: (detail: Awaited<ReturnType<typeof api.chat>>) => void
+    const lookup = vi.spyOn(api, 'chat').mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    try {
+      const opening = chat.openChat(row.id)
+      const cumulative = { ...first, text: 'before\nafter', created_at: '2026-09-16T10:00:02' }
+      append(cumulative, { live: true })
+      finish({ ...row, messages: [first] })
+      await opening
+      append(first, { live: false })
+      expect(chat.activeMessages.filter(message => message.id === cumulative.id)).toEqual([cumulative])
+      expect(chat.canSuggestFrom(row.id, cumulative.id)).toBe(false)
+    } finally { lookup.mockRestore() }
+  })
+})
 
 const mockSession = vi.hoisted(() => ({
   isLegacy: true,

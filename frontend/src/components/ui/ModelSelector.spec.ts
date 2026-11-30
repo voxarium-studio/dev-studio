@@ -67,10 +67,18 @@ describe('model selector', () => {
     expect(html).not.toContain('GPT Test')
   })
 
-  it('keeps an unlisted model editable in the same row', async () => {
+  it('keeps an unlisted model editable as a custom id', async () => {
     const html = await markup('codex', 'future-model')
     expect(html).toContain('value="future-model"')
     expect(html).toContain('<input')
+  })
+
+  it('groups the field and its list action separately from the wrap-capable backend choices', async () => {
+    const listed = await markup('codex', 'gpt-test')
+    const custom = await markup('codex', 'future-model')
+    expect(listed).toMatch(/class="[^"]*flex-wrap[^"]*"[^>]* data-model-selector/)
+    expect(listed).toMatch(/class="model-selector-field[^"]*"[^>]*><select/)
+    expect(custom).toMatch(/class="model-selector-field[^"]*"[^>]*><!--\[--><input[^>]*><button/)
   })
 })
 

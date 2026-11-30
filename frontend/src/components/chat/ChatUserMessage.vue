@@ -43,7 +43,7 @@ function contextChips(message: TranscriptMessage): { label: string; title: strin
 <template>
   <div :class="bubble ? 'max-w-full rounded-xl rounded-br-sm border border-accent-border bg-accent-soft px-3 py-2' : ''">
     <p v-if="message.kind === 'producer_plan'" class="mb-1 text-small font-medium">{{ t('chat.producer.approved') }}</p>
-    <p class="whitespace-pre-wrap break-words">{{ message.text }}</p>
+    <p class="vxs-page-prose whitespace-pre-wrap break-words">{{ message.text }}</p>
     <a v-for="entry in attachmentsOf(message)" :key="entry.reference" :href="attachmentUrl(entry.reference)" target="_blank" rel="noopener" class="mt-2 block underline">
       <img v-if="entry.image" :src="attachmentUrl(entry.reference)" :alt="entry.name" class="max-h-48 max-w-full rounded" />
       {{ entry.name }}
@@ -57,7 +57,7 @@ function contextChips(message: TranscriptMessage): { label: string; title: strin
       v-for="chip in contextChips(message)"
       :key="chip.label"
       class="max-w-[12rem] truncate rounded-pill bg-inset px-2 leading-5"
-      :title="chip.title"
+      :data-vxs-tooltip="chip.title"
     >
       {{ chip.label }}
     </span>

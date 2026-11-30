@@ -15,13 +15,13 @@ onBeforeUnmount(() => window.removeEventListener('studio:open-project', show))
 
 <template>
   <PopoverRoot v-model:open="open">
-    <PopoverTrigger class="flex max-w-full items-center gap-2 rounded-md px-2 py-1.5 text-primary hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent" :title="`${session.project?.root ?? ''}\n${t('nav.switchProject')}`" :aria-label="`${session.projectName}: ${t('nav.switchProject')}`">
+    <PopoverTrigger class="vxs-disclosure flex max-w-full items-center gap-2 px-2" :data-vxs-tooltip="`${session.project?.root ?? ''}\n${t('nav.switchProject')}`" :aria-label="`${session.projectName}: ${t('nav.switchProject')}`">
       <img src="/studio-logo.png" alt="" aria-hidden="true" class="size-6 shrink-0" />
       <span class="truncate font-medium">{{ session.projectName }}</span>
       <ChevronDown class="size-3.5 shrink-0 text-muted" />
     </PopoverTrigger>
     <PopoverPortal>
-      <PopoverContent align="start" :side-offset="8" :collision-padding="12" class="z-50 overflow-hidden rounded-lg border border-line bg-surface text-primary shadow-lg" :aria-label="t('project.open.title')" @interact-outside="session.switching && $event.preventDefault()">
+      <PopoverContent align="start" :side-offset="8" :collision-padding="12" class="vxs-menu z-50 overflow-hidden" :aria-label="t('project.open.title')" @interact-outside="session.switching && $event.preventDefault()">
         <ProjectMenuPanel @close="open = false" />
       </PopoverContent>
     </PopoverPortal>

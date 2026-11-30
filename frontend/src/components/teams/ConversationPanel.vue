@@ -24,12 +24,15 @@ import {
   RefreshCw,
   Wrench,
 } from 'lucide-vue-next'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 
 import ChatUserMessage from '@/components/chat/ChatUserMessage.vue'
 import EffortSolverResult from '@/components/chat/EffortSolverResult.vue'
+import GenUiResponse from '@/components/chat/GenUiResponse.vue'
 import ProducerCompaction from '@/components/chat/ProducerCompaction.vue'
 import TranscriptFold from '@/components/chat/TranscriptFold.vue'
+import { createGenUiResponse, type GenUiCompletion, type GenUiResponseProjection } from '@/components/chat/genui-response'
+import type { GenUiUserAction } from '@/components/genui'
 import MarkdownText from '@/components/ui/MarkdownText.vue'
 import ModelEffortSlider from '@/components/ui/ModelEffortSlider.vue'
 import { t } from '@/i18n'
@@ -73,6 +76,10 @@ const props = defineProps<{
   chat?: { name: string; running: boolean; compacting?: boolean }
   /** §10.4: a task's context is being summarized — the activity line says so, nothing else. */
   compressing?: boolean
+  canSuggestMessage?: boolean
+}>()
+const emit = defineEmits<{
+  'suggest-message': [conversationId: string, messageId: string, action: GenUiUserAction]
 }>()
 const teams = useTeamsStore()
 const chats = useChatStore()
@@ -96,6 +103,47 @@ const blocks = computed(() => {
 })
 /** Every call's result, whatever the level shows — a spawn row reads its evaluation from it. */
 const results = computed(() => resultsByCall(props.messages))
+
+// §10.4: use the grouped assistant item, not a transport frame, as the parser's identity.
+// Other roles, kinds and tasks retain the original renderer and activity projection.
+let responseOwner: string | null = null
+const responses = shallowRef(new Map<string, GenUiResponseProjection>())
+watch([blocks, () => props.chat?.running, () => props.conversationId], () => {
+  const projected = new Map<string, GenUiResponseProjection>()
+  const previous = responseOwner === props.conversationId ? responses.value : undefined
+  responseOwner = props.conversationId
+  if (!props.chat) {
+    if (responses.value.size) responses.value = projected
+    return
+  }
+
+  const closures = new Map<string, GenUiCompletion>()
+  let end: GenUiCompletion = props.chat.running ? 'streaming' : 'eof'
+  for (let i = props.messages.length - 1; i >= 0; i--) {
+    const message = props.messages[i]!
+    if (message.kind === 'cancelled' || message.kind === 'error') end = 'cancel'
+    else if (message.role === 'user' || message.kind === 'result' || message.kind === 'continued') end = 'eof'
+    else if (message.role === 'assistant' && message.kind === 'text') closures.set(message.id, end)
+  }
+
+  for (const block of blocks.value) {
+    if (block.type !== 'message' || block.message.role !== 'assistant' || block.message.kind !== 'text') continue
+    const { id, text } = block.message
+    const response = previous?.get(id) ?? createGenUiResponse()
+    response.update(text, closures.get(id) ?? 'eof')
+    projected.set(id, response)
+  }
+  responses.value = projected
+}, { immediate: true })
+
+function maySuggest(messageId: string) {
+  return props.canSuggestMessage && props.conversationId !== null && chats.canSuggestFrom(props.conversationId, messageId)
+}
+
+function suggest(messageId: string, action: GenUiUserAction) {
+  if (props.conversationId && maySuggest(messageId)) emit('suggest-message', props.conversationId, messageId, action)
+}
+
 const live = computed(() => {
   // §10.4: while the dialogue is being replaced by its summary, that is the whole activity.
   if (props.compressing) return { activity: t('taskDetail.compression.activity'), seq: -1 }
@@ -110,7 +158,16 @@ const live = computed(() => {
   // The activity footer is also a presentation surface for observation notices (§10.4).
   const messages = start ? props.messages.slice(start) : props.messages
   return liveLine(messages.filter((message) => message.kind !== 'file_observation_status' &&
-    !(message.kind === 'file_observation_error' && message.text.startsWith('File observation incomplete:'))), verbosity.value)
+    !(message.kind === 'file_observation_error' && message.text.startsWith('File observation incomplete:'))), verbosity.value,
+  message => {
+    if (!props.chat || message.role !== 'assistant' || message.kind !== 'text' || isDelegatedWork(message)) {
+      return tailLine(message)
+    }
+    const response = responses.value.get(message.id)
+    // Legacy delta rows share the first item's projection. An unprojected fragment
+    // must not leak its payload via the live line or its tooltip.
+    return response ? tailLine({ ...message, text: response.preview() }) : ''
+  })
 })
 
 // ---- the folds
@@ -229,7 +286,8 @@ async function scrollToLatest(): Promise<void> {
 }
 
 watch(
-  [() => props.messages.length, () => live.value.seq, () => props.chat?.running],
+  [() => props.messages.length, () => live.value.seq, () => props.chat?.running,
+    () => props.chat ? props.messages.at(-1)?.created_at : undefined],
   () => {
     if (follow.value && atBottom.value) void scrollToLatest()
   },
@@ -291,7 +349,7 @@ useResizeObserver(transcript, () => {
           <Wrench v-else class="size-3.5 shrink-0" :class="block.studio ? 'text-violet-400' : ''" />
         </template>
         <template #summary>
-          <span v-if="block.createTask" class="font-medium text-primary" :title="creationTitle(block)">{{ creationTitle(block) }}</span>
+          <span v-if="block.createTask" class="font-medium text-primary" :data-vxs-tooltip="creationTitle(block)">{{ creationTitle(block) }}</span>
           <template v-else>{{ toolNames(block) }}</template>
         </template>
         <template #meta>{{ lastTime(block) }}</template>
@@ -301,7 +359,7 @@ useResizeObserver(transcript, () => {
               v-if="entry.message.kind === 'tool_use'"
               class="flex items-baseline gap-2 text-faint"
               :class="isDelegatedWork(entry.message) ? 'pl-4' : ''"
-              :title="toolSubject(entry.message)"
+              :data-vxs-tooltip="toolSubject(entry.message)"
             >
               <FilePen v-if="isFileEdit(entry.message) || isTaskCreation(entry.message)" class="size-3 shrink-0 translate-y-0.5" />
               <Bot
@@ -332,7 +390,7 @@ useResizeObserver(transcript, () => {
               v-else
               class="flex items-baseline gap-2 text-faint"
               :class="isDelegatedWork(entry.message) ? 'pl-4' : ''"
-              :title="tailLine(entry.message)"
+              :data-vxs-tooltip="tailLine(entry.message)"
             >
               <span class="shrink-0 font-mono">{{ entry.message.kind }}</span>
               <span class="min-w-0 truncate">{{ tailLine(entry.message) }}</span>
@@ -408,7 +466,7 @@ useResizeObserver(transcript, () => {
       <p
         v-else-if="block.message.kind === 'commit'"
         class="flex items-center gap-2 px-1 text-small text-faint"
-        :title="typeof block.message.data?.title === 'string' ? block.message.data.title : ''"
+        :data-vxs-tooltip="typeof block.message.data?.title === 'string' ? block.message.data.title : ''"
       >
         <GitCommitHorizontal class="size-3 shrink-0 text-success" />
         <span class="truncate">{{ commitText(block.message) }}</span>
@@ -449,7 +507,7 @@ useResizeObserver(transcript, () => {
         class="rounded-md border border-line-subtle bg-inset px-3 py-2 text-small text-muted"
         data-compressed-summary
       >
-        <summary class="flex cursor-pointer items-center gap-2 font-medium" :title="t('taskDetail.compression.blockHint')">
+        <summary class="vxs-disclosure flex items-center gap-2" :data-vxs-tooltip="t('taskDetail.compression.blockHint')">
           <Archive class="size-3.5 shrink-0" />
           <span class="min-w-0 truncate">{{ t('taskDetail.compression.block') }}</span>
           <span class="ml-auto shrink-0 font-normal text-faint">{{ formatTime(block.message.created_at) }}</span>
@@ -493,7 +551,7 @@ useResizeObserver(transcript, () => {
             v-if="resultTypeOf(block.message)"
             class="inline-flex items-center gap-1 font-medium"
             :style="{ color: resultTypeColor(resultTypeOf(block.message)!) }"
-            :title="resultTypeHint(resultTypeOf(block.message)!)"
+            :data-vxs-tooltip="resultTypeHint(resultTypeOf(block.message)!)"
           >
             <span
               class="size-1.5 rounded-full"
@@ -505,7 +563,7 @@ useResizeObserver(transcript, () => {
           <span
             v-if="isQueued(block.message)"
             class="inline-flex items-center gap-1 rounded-pill bg-inset px-2 leading-5"
-            :title="t('chat.transcript.queuedHint')"
+            :data-vxs-tooltip="t('chat.transcript.queuedHint')"
           >
             <Clock class="size-3" /> {{ t('chat.transcript.queued') }}
           </span>
@@ -530,6 +588,13 @@ useResizeObserver(transcript, () => {
         </div>
         <ChatUserMessage v-else-if="chat && block.message.role === 'user'" :message="block.message" />
         <p v-else-if="chat && block.message.kind === 'cancelled'" class="text-danger">{{ t('chat.transcript.stopped') }}</p>
+        <GenUiResponse
+          v-else-if="responses.has(block.message.id)"
+          :key="JSON.stringify([conversationId, block.key])"
+          :projection="responses.get(block.message.id)"
+          :can-suggest-message="maySuggest(block.message.id)"
+          @user-action="suggest(block.message.id, $event)"
+        />
         <MarkdownText v-else-if="PROSE_KINDS.has(block.message.kind)" :text="block.message.text" />
         <p v-else class="whitespace-pre-wrap">{{ block.message.text }}</p>
         <slot name="message-extra" :message="block.message" />
@@ -544,7 +609,7 @@ useResizeObserver(transcript, () => {
         v-if="live.activity"
         :key="live.seq"
         class="vxs-task-activity min-w-0 truncate font-mono"
-        :title="live.activity"
+        :data-vxs-tooltip="live.activity"
       >
         {{ live.activity }}
       </span>
@@ -564,27 +629,27 @@ useResizeObserver(transcript, () => {
            happened, what was done, and everything — and only two settings for them. -->
       <label
         class="flex cursor-pointer items-center gap-2"
-        :title="t(VERBOSITY_HINTS[verbosity])"
+        :data-vxs-tooltip="t(VERBOSITY_HINTS[verbosity])"
       >
         {{ t('taskDetail.verbosity.label') }}
         <select
           v-model="verbosity"
-          class="cursor-pointer rounded-sm border border-line bg-inset px-1 py-0.5 outline-none focus:border-accent"
+          class="vxs-field vxs-compact"
         >
           <option v-for="level in VERBOSITY_LEVELS" :key="level" :value="level">
             {{ t(VERBOSITY_LABELS[level]) }}
           </option>
         </select>
       </label>
-      <label class="flex cursor-pointer items-center gap-2" :title="t('taskDetail.follow.hint')">
-        <input v-model="follow" type="checkbox" class="accent-[var(--vxs-accent)]" />
+      <label class="flex cursor-pointer items-center gap-2" :data-vxs-tooltip="t('taskDetail.follow.hint')">
+        <input v-model="follow" type="checkbox" class="vxs-check" />
         {{ t('taskDetail.follow.label') }}
       </label>
       <slot name="controls" />
       <button
         v-if="!atBottom"
-        class="ml-auto flex items-center gap-1 rounded-sm px-1 hover:bg-hover hover:text-primary"
-        :title="t('taskDetail.follow.latestHint')"
+        class="vxs-btn vxs-btn--text vxs-compact ml-auto"
+        :data-vxs-tooltip="t('taskDetail.follow.latestHint')"
         @click="scrollToLatest()"
       >
         <ArrowDown class="size-3" /> {{ t('taskDetail.follow.latest') }}

@@ -27,7 +27,7 @@ const target = computed(() => String(props.node.attrs.target ?? ''))
 const label = computed(() => (props.node.attrs.label as string | null) || target.value)
 const resolved = computed(() => docs.resolveLink(target.value))
 
-function open(event: MouseEvent) {
+function open(event: Event) {
   event.preventDefault()
   event.currentTarget?.dispatchEvent(
     new CustomEvent('wiki-link', { detail: target.value, bubbles: true }),
@@ -39,9 +39,12 @@ function open(event: MouseEvent) {
   <NodeViewWrapper
     as="span"
     class="wiki-link"
+    role="link"
+    tabindex="0"
     :class="[resolved ? 'wiki-link-resolved' : 'wiki-link-missing', selected && 'wiki-link-selected']"
-    :title="resolved ?? t('editor.wiki.missing', { target })"
+    :data-vxs-tooltip="resolved ?? t('editor.wiki.missing', { target })"
     @click="open"
+    @keydown.enter.stop="open"
     >{{ label }}</NodeViewWrapper
   >
 </template>

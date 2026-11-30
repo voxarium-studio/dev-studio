@@ -299,7 +299,7 @@ async function reset(key: string) {
             :key="key"
             class="rounded-md border border-line bg-inset/40"
           >
-            <summary class="flex cursor-pointer flex-wrap items-center gap-2 px-2 py-1.5">
+            <summary class="vxs-disclosure flex cursor-pointer flex-wrap items-center gap-2 px-2 py-1.5">
               <span class="min-w-0 break-words">{{ copyOf(key).label }}</span>
               <span
                 v-if="statusOf(key) === 'edited'"
@@ -338,12 +338,12 @@ async function reset(key: string) {
                 :aria-label="copyOf(key).label"
                 :rows="rowsFor(key)"
                 spellcheck="false"
-                class="w-full resize-y rounded-md border border-line bg-inset p-2 font-mono text-[12px] leading-relaxed outline-none focus:border-accent"
+                class="vxs-field w-full resize-y font-mono text-[12px] leading-relaxed"
               />
               <div class="flex flex-wrap items-center gap-2">
                 <button
                   v-if="!autosave || failedKeys.has(key)"
-                  class="rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
+                  class="vxs-btn vxs-btn--outlined vxs-compact"
                   :disabled="disabled || saving !== null || !isDirty(key)"
                   @click="save(key)"
                 >
@@ -354,7 +354,7 @@ async function reset(key: string) {
                 </span>
                 <button
                   v-if="statusOf(key) !== 'default' || isDirty(key)"
-                  class="rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
+                  class="vxs-btn vxs-btn--outlined vxs-compact"
                   :disabled="disabled || saving !== null"
                   @click="reset(key)"
                 >

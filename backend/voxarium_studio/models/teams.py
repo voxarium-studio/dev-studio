@@ -289,6 +289,9 @@ class TeamTask(SQLModel, table=True):
     """
 
     attachments: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    required_skills: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    required_documents: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    """Additional startup context for this task and its workers (§10.10)."""
     status: TaskStatus = Field(
         default=TaskStatus.TODO,
         sa_column=Column(EnumString(TaskStatus), index=True, nullable=False),
@@ -528,6 +531,8 @@ class AgentChat(SQLModel, table=True):
     agent_backend: str | None = None
     model: str | None = None
     """Per-chat runtime choice; null follows the member (§10.9)."""
+    effort: str | None = None
+    """Per-turn chat override: a reasoning level, ``auto``, or null to inherit (§10.9)."""
     title: str = ""
     """Taken from the first message when nobody named the chat."""
 

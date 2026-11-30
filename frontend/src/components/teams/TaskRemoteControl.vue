@@ -83,9 +83,9 @@ onBeforeUnmount(() => {
     <button
       ref="trigger"
       type="button"
-      class="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-      :class="remoteLink ? 'text-accent' : ''"
-      :title="t('taskDetail.remote.title')"
+      class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+      :class="remoteLink ? 'vxs-icon-btn--tonal' : ''"
+      :data-vxs-tooltip="t('taskDetail.remote.title')"
       :aria-label="t('taskDetail.remote.title')"
       aria-haspopup="menu"
       :aria-expanded="open"
@@ -97,15 +97,15 @@ onBeforeUnmount(() => {
       v-if="open"
       role="menu"
       :aria-label="t('taskDetail.remote.title')"
-      class="absolute -right-16 top-full z-50 mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-2 rounded-md border border-line bg-surface p-2 shadow-lg"
+      class="vxs-menu absolute -right-16 top-full z-50 mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-2 p-2"
     >
       <button
         type="button"
         role="menuitemcheckbox"
         :aria-checked="Boolean(remoteLink)"
         :disabled="busy || (!remoteLink && !canConnect)"
-        class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-hover disabled:opacity-50"
-        :title="remoteLink ? t('taskDetail.remote.disconnectHint') : hint"
+        class="vxs-menu-item flex w-full items-center gap-2 text-left"
+        :data-vxs-tooltip="remoteLink ? t('taskDetail.remote.disconnectHint') : hint"
         @click="emit('toggle', !remoteLink)"
       >
         <Unplug v-if="remoteLink" class="size-3.5" aria-hidden="true" />
@@ -118,15 +118,15 @@ onBeforeUnmount(() => {
           ref="linkField"
           readonly
           :value="remoteLink"
-          :title="remoteLink"
+          :data-vxs-tooltip="remoteLink"
           :aria-label="t('taskDetail.remote.openLink')"
-          class="min-w-0 flex-1 rounded-md border border-line bg-inset px-2 py-1 font-mono text-small outline-none focus:border-accent"
+          class="vxs-field vxs-compact min-w-0 flex-1 font-mono text-small"
           @focus="linkField?.select()"
         />
         <button
           type="button"
-          class="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-          :title="copied ? t('common.copied') : t('taskDetail.remote.copyLink')"
+          class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+          :data-vxs-tooltip="copied ? t('common.copied') : t('taskDetail.remote.copyLink')"
           :aria-label="copied ? t('common.copied') : t('taskDetail.remote.copyLink')"
           @click="copyLink"
         >
@@ -137,8 +137,8 @@ onBeforeUnmount(() => {
           :href="remoteLink"
           target="_blank"
           rel="noopener noreferrer"
-          class="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-          :title="t('taskDetail.remote.openLink')"
+          class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+          :data-vxs-tooltip="t('taskDetail.remote.openLink')"
           :aria-label="t('taskDetail.remote.openLink')"
         >
           <ExternalLink class="size-3.5" aria-hidden="true" />

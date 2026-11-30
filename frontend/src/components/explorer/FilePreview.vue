@@ -107,8 +107,9 @@ const skippedNote = computed(() => {
       <a
         :href="downloadUrl"
         download
-        class="grid size-7 shrink-0 place-items-center rounded-md border border-line hover:bg-hover"
-        :title="t('explorer.preview.download')"
+        class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+        :data-vxs-tooltip="t('explorer.preview.download')"
+        :aria-label="t('explorer.preview.download')"
       >
         <Download class="size-4" />
       </a>

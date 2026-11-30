@@ -15,7 +15,7 @@
  * defaults and agent prompts live in `.voxarium_studio/config.yaml` (§10.2, §10.3).
  */
 import { UserPlus, Users } from 'lucide-vue-next'
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useId, watch } from 'vue'
 
 import EmptyState from '@/components/ui/EmptyState.vue'
 import MemberEditor from '@/components/teams/MemberEditor.vue'
@@ -29,6 +29,21 @@ import { useTeamsStore } from '@/stores/teams'
 
 const teams = useTeamsStore()
 const skills = useSkillsStore()
+const activePane = ref<'settings' | 'chart' | 'member'>('chart')
+const settingsId = useId()
+const chartId = useId()
+const memberId = useId()
+watch(() => teams.editingMember?.id, (id) => {
+  if (id) activePane.value = 'member'
+  else if (activePane.value === 'member') activePane.value = 'chart'
+}, { immediate: true })
+
+const memberEditor = ref<InstanceType<typeof MemberEditor> | null>(null)
+async function deleteMember(id: string) {
+  configureMember(id)
+  await nextTick()
+  if (teams.editingMember?.id === id) memberEditor.value?.requestRemoval()
+}
 
 const memberFormOpen = ref(false)
 const newMember = ref({ name: '', roleTitle: '', kind: 'agent' as MemberKind, managerId: '' })
@@ -77,6 +92,11 @@ function openMemberForm() {
   memberFormOpen.value = true
 }
 
+function configureMember(id: string) {
+  teams.editMember(id)
+  if (teams.editingMember?.id === id) activePane.value = 'member'
+}
+
 async function addMember() {
   if (!newMember.value.name.trim()) return
   const created = await teams.addMember({
@@ -92,21 +112,33 @@ async function addMember() {
 </script>
 
 <template>
-  <div class="flex h-full">
-    <aside class="w-[22rem] shrink-0 border-r border-line bg-surface">
+  <div class="teams-page flex h-full min-h-0 flex-col">
+    <div class="teams-switcher flex shrink-0 flex-wrap gap-1 border-b border-line px-2 py-1" role="group" :aria-label="t('nav.section.teams')" :data-editing="Boolean(teams.editingMember)">
+      <button type="button" class="vxs-btn vxs-btn--text" :class="{ 'vxs-btn--tonal': activePane === 'chart' }" :aria-controls="chartId" @click="activePane = 'chart'">
+        {{ t('nav.section.teams') }}
+      </button>
+      <button type="button" class="vxs-btn vxs-btn--text" :class="{ 'vxs-btn--tonal': activePane === 'settings' }" :aria-controls="settingsId" @click="activePane = 'settings'">
+        {{ t('teams.settings.title') }}
+      </button>
+      <button v-if="teams.editingMember" type="button" class="vxs-btn vxs-btn--text max-w-full" :class="{ 'vxs-btn--tonal': activePane === 'member' }" :aria-controls="memberId" @click="activePane = 'member'">
+        <span class="min-w-0 truncate">{{ t('teams.node.settingsFor', { name: teams.editingMember.name }) }}</span>
+      </button>
+    </div>
+    <div class="teams-workspace flex min-h-0 flex-1" :data-active-pane="activePane" :data-editing="Boolean(teams.editingMember)">
+    <aside :id="settingsId" class="teams-settings w-[22rem] min-w-0 shrink-0 border-r border-line bg-surface" :aria-label="t('teams.settings.title')">
       <TeamSettings />
     </aside>
-    <section class="flex min-w-0 flex-1 flex-col">
+    <section :id="chartId" class="teams-chart flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto" :aria-label="t('nav.section.teams')">
       <header class="vxs-pane flex shrink-0 flex-wrap items-center gap-2 border-b border-pane px-pane py-2">
-        <span class="flex-1 truncate text-title font-medium">
+        <h1 class="vxs-type-headline min-w-0 flex-1 break-words">
           {{ teams.team?.name ?? t('teams.page.fallbackTitle') }}
-        </span>
+        </h1>
         <span class="order-last w-full text-small text-faint">
           {{ t('teams.page.savesAsYouGo') }}
         </span>
         <button
-          class="flex shrink-0 items-center gap-1.5 rounded-pill border border-line px-3 py-1 hover:bg-hover"
-          :title="t('teams.page.addMemberTitle')"
+          class="vxs-btn vxs-btn--tonal shrink-0"
+          :data-vxs-tooltip="t('teams.page.addMemberTitle')"
           @click="openMemberForm()"
         >
           <UserPlus class="size-3.5" />
@@ -116,14 +148,14 @@ async function addMember() {
 
       <!-- A remote executor is an authorized destination, not a member of the local org. -->
       <details class="shrink-0 border-b border-line px-pane py-2" open>
-        <summary class="cursor-pointer text-small font-medium">{{ t('aiAccess.assignment.teamExecutors') }}</summary>
+        <summary class="vxs-disclosure text-small">{{ t('aiAccess.assignment.teamExecutors') }}</summary>
         <div class="mt-2 max-h-36 space-y-1 overflow-y-auto text-small">
           <ul class="flex flex-wrap gap-1.5">
-            <li v-for="member in localAgents" :key="member.id" class="rounded-pill border border-line px-2 py-0.5">
+            <li v-for="member in localAgents" :key="member.id" class="max-w-full rounded-pill border border-line px-2 py-0.5 [overflow-wrap:anywhere]">
               <bdi>{{ t('aiAccess.assignment.localMember', { name: member.name }) }}</bdi>
             </li>
-            <li v-for="row in assignments" :key="row.key" class="rounded-pill border border-line px-2 py-0.5"
-              :title="`${row.target.executor_registration_id}/${row.teamId}/${row.memberId}/${row.grantId}`">
+            <li v-for="row in assignments" :key="row.key" class="max-w-full rounded-pill border border-line px-2 py-0.5 [overflow-wrap:anywhere]"
+              :data-vxs-tooltip="`${row.target.executor_registration_id}/${row.teamId}/${row.memberId}/${row.grantId}`">
               <bdi>{{ remoteLabel(row) }}</bdi>
               <span v-if="!row.executorEpoch" class="text-faint"> · {{ t('aiAccess.requester.offline') }}</span>
             </li>
@@ -132,7 +164,7 @@ async function addMember() {
             <p v-if="directory === 'loading'" role="status" class="text-faint">{{ t('aiAccess.assignment.loading') }}</p>
             <p v-else-if="directory === 'unavailable'" role="status" class="text-faint">{{ t('aiAccess.assignment.unavailable') }}</p>
             <p v-else-if="directory === 'ready' && !assignments.length" role="status" class="text-faint">{{ t('aiAccess.assignment.noGrant') }}</p>
-            <button v-if="directory !== 'loading' && directory !== 'notBound'" type="button" class="vxs-btn" @click="loadAssignments">
+            <button v-if="directory !== 'loading' && directory !== 'notBound'" type="button" class="vxs-btn vxs-btn--text vxs-compact" @click="loadAssignments">
               {{ t('aiAccess.assignment.refresh') }}
             </button>
           </div>
@@ -154,7 +186,7 @@ async function addMember() {
             <input
               v-model="newMember.name"
               :placeholder="t('teams.fields.name')"
-              class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+              class="vxs-field vxs-compact w-full"
             />
           </label>
           <label class="min-w-40 flex-1">
@@ -162,14 +194,14 @@ async function addMember() {
             <input
               v-model="newMember.roleTitle"
               :placeholder="t('teams.page.rolePlaceholder')"
-              class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+              class="vxs-field vxs-compact w-full"
             />
           </label>
           <label class="min-w-32">
             <span class="mb-1 block text-small text-faint">{{ t('teams.fields.kind') }}</span>
             <select
               v-model="newMember.kind"
-              class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+              class="vxs-field vxs-compact w-full"
             >
               <option value="agent">{{ t('teams.kind.aiAgent') }}</option>
               <option value="human">{{ t('teams.kind.person') }}</option>
@@ -179,7 +211,7 @@ async function addMember() {
             <span class="mb-1 block text-small text-faint">{{ t('teams.fields.reportsTo') }}</span>
             <select
               v-model="newMember.managerId"
-              class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+              class="vxs-field vxs-compact w-full"
             >
               <option value="">{{ t('teams.page.noManager') }}</option>
               <option v-for="member in teams.members" :key="member.id" :value="member.id">
@@ -190,14 +222,14 @@ async function addMember() {
           <div class="flex gap-2">
             <button
               type="submit"
-              class="vxs-btn-primary px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+              class="vxs-btn vxs-btn--filled"
               :disabled="teams.busy || !newMember.name.trim()"
             >
               {{ t('common.add') }}
             </button>
             <button
               type="button"
-              class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+              class="vxs-btn vxs-btn--text"
               @click="memberFormOpen = false"
             >
               {{ t('common.cancel') }}
@@ -208,7 +240,7 @@ async function addMember() {
 
       <!-- The chart is the page's one band (`vxs-enter`, §7): it arrives under a header that
            stays still. The member rail beside it opens on a click, not on a navigation. -->
-      <div class="vxs-enter min-h-0 flex-1">
+      <div class="teams-canvas vxs-enter min-h-0 flex-1">
         <EmptyState
           v-if="!teams.members.length && !teams.loading"
           :title="t('teams.page.emptyTitle')"
@@ -216,12 +248,44 @@ async function addMember() {
         >
           <template #icon><Users class="mx-auto mb-3 size-8 text-faint" /></template>
         </EmptyState>
-        <OrgChart v-else @configure="teams.editMember($event)" />
+        <OrgChart v-else @configure="configureMember" @delete="deleteMember" />
       </div>
     </section>
 
-    <aside v-if="teams.editingMember" class="w-96 shrink-0">
-      <MemberEditor :member="teams.editingMember" @close="teams.editMember(null)" />
+    <aside v-if="teams.editingMember" :id="memberId" class="teams-member w-96 min-w-0 shrink-0" :aria-label="t('teams.node.settingsFor', { name: teams.editingMember.name })">
+      <MemberEditor ref="memberEditor" :member="teams.editingMember" @close="teams.editMember(null)" />
     </aside>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.teams-page { container: teams-page / inline-size; }
+.teams-switcher { display: none; }
+.teams-canvas { container: teams-canvas / inline-size; }
+
+/* Preserve the org chart, shared settings and the open editor. Selecting a pane
+   changes display only, so unsaved settings and canvas navigation stay resident. */
+@container teams-page (760px <= width < 1120px) {
+  .teams-switcher[data-editing='true'] { display: flex; }
+  .teams-workspace[data-editing='true']:not([data-active-pane='member']) .teams-member,
+  .teams-workspace[data-active-pane='member'] .teams-settings { display: none; }
+}
+
+@container teams-page (width < 760px) {
+  .teams-switcher { display: flex; }
+  .teams-settings, .teams-member { width: 100%; border: none; }
+  .teams-workspace:not([data-active-pane='chart']) .teams-chart,
+  .teams-workspace:not([data-active-pane='settings']) .teams-settings,
+  .teams-workspace:not([data-active-pane='member']) .teams-member { display: none; }
+  .teams-canvas { min-height: 14rem; }
+  .teams-settings :deep(fieldset) { min-inline-size: 0; }
+  .teams-member :deep(.vxs-field) { min-inline-size: 0; max-inline-size: 100%; }
+}
+
+@container teams-canvas (width < 400px) {
+  /* The legend and the Tidy action are independent Vue Flow overlays. At this
+     width they overlap if they both occupy the top line. */
+  .teams-canvas :deep(.vue-flow__panel.top.left) { inset-block-start: 2.75rem; }
+}
+</style>

@@ -905,11 +905,14 @@ test('preload exposes fixed methods, preserves existing bridges and strips Elect
   vm.runInNewContext(source, { require(name) {
     assert.equal(name, 'electron');
     return { contextBridge: { exposeInMainWorld: (name, bridge) => { exposed[name] = bridge; } },
+      webFrame: { getZoomFactor: () => 1.25 },
       ipcRenderer: { invoke: (...args) => { invoked.push(args); return Promise.resolve('ok'); },
         on: (channel, listener) => listeners.on(channel, listener),
         removeListener: (channel, listener) => listeners.removeListener(channel, listener) } };
   } });
   assert.deepEqual(Object.keys(exposed).sort(), ['voxariumNotifications', 'voxariumStartup', 'voxariumTabs', 'voxariumUpdates', 'voxariumWindow']);
+  assert.equal(exposed.voxariumWindow.getZoomFactor(), 1.25);
+  assert.deepEqual(invoked, []); // layout reads local zoom, not a new IPC capability
   assert.deepEqual(Object.keys(exposed.voxariumNotifications).sort(), ['getState', 'setEnabled']);
   await exposed.voxariumNotifications.getState('ignored');
   await exposed.voxariumNotifications.setEnabled(true);

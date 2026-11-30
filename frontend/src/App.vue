@@ -15,6 +15,7 @@ import { pluginLoader } from '@/plugin-runtime/loader'
 import { useSessionStore } from '@/stores/session'
 
 const ProjectSwitcher = defineAsyncComponent(() => import('@/components/project/ProjectSwitcher.vue'))
+defineProps<{ desktopTabId?: string }>()
 const session = useSessionStore()
 // Subscribe before session.load connects the project socket (§5.3.2).
 const plugins = pluginLoader()
@@ -76,20 +77,20 @@ function retryPlugins() {
       <template #project><ProjectSwitcher v-if="session.project" /></template>
     </DesktopTitleBar>
     <div class="min-h-0 flex-1">
-  <div v-if="session.loading" class="grid h-full place-items-center text-muted">
+  <div v-if="session.loading" role="status" class="grid h-full place-items-center text-muted">
     <div class="flex flex-col items-center gap-3">
       <div class="size-8 animate-spin rounded-full border-2 border-line border-t-accent" />
       <p>{{ t('app.connecting') }}</p>
     </div>
   </div>
 
-  <div v-else-if="session.needsToken" class="grid h-full place-items-center">
+  <div v-else-if="session.needsToken" class="grid h-full place-items-center overflow-auto p-4">
     <form
-      class="w-80 rounded-lg border border-line bg-surface p-6 shadow-lg"
+      class="w-full max-w-sm rounded-lg bg-surface p-6"
       @submit.prevent="submitToken"
     >
-      <h1 class="mb-1 text-base font-semibold">{{ t('app.tokenTitle') }}</h1>
-      <p class="mb-4 text-muted">
+      <h1 class="vxs-type-headline mb-2">{{ t('app.tokenTitle') }}</h1>
+      <p class="vxs-type-body mb-4 text-muted">
         <I18nT keypath="app.tokenBody">
           <template #flag><code class="font-mono">--token</code></template>
         </I18nT>
@@ -99,23 +100,24 @@ function retryPlugins() {
         type="password"
         autocomplete="off"
         :placeholder="t('app.tokenPlaceholder')"
-        class="mb-3 w-full rounded-md border border-line bg-inset px-3 py-2 outline-none focus:border-accent"
+        :aria-label="t('app.tokenPlaceholder')"
+        class="vxs-field mb-3 w-full"
       />
       <button
         type="submit"
-        class="vxs-btn-primary w-full px-3 py-2 font-medium"
+        class="vxs-btn vxs-btn--filled w-full"
       >
         {{ t('app.connect') }}
       </button>
     </form>
   </div>
 
-  <div v-else-if="session.error" class="grid h-full place-items-center">
-    <div class="max-w-md rounded-lg border border-line bg-surface p-6 text-center shadow-lg">
-      <h1 class="mb-2 text-base font-semibold text-danger">{{ t('app.unreachable') }}</h1>
-      <p class="mb-4 text-muted">{{ session.error }}</p>
+  <div v-else-if="session.error" class="grid h-full place-items-center overflow-auto p-4">
+    <div class="max-w-md rounded-lg bg-surface p-6 text-center">
+      <h1 class="vxs-type-headline mb-2 text-danger">{{ t('app.unreachable') }}</h1>
+      <p role="alert" class="vxs-type-body mb-4 wrap-anywhere text-muted">{{ session.error }}</p>
       <button
-        class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+        class="vxs-btn vxs-btn--outlined"
         @click="loadSession"
       >
         {{ t('common.retry') }}
@@ -128,12 +130,12 @@ function retryPlugins() {
     <!-- Plugin refresh failures must not remount the shell or discard its drafts. -->
     <div v-if="plugins.state.error" role="alert" class="flex shrink-0 items-center gap-3 bg-danger-soft px-pane py-2 text-danger">
       <p class="min-w-0 flex-1">{{ plugins.state.error }}</p>
-      <button type="button" class="shrink-0 rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+      <button type="button" class="vxs-btn vxs-btn--outlined shrink-0"
         :disabled="plugins.state.loading" @click="retryPlugins">
         {{ t('common.retry') }}
       </button>
     </div>
-    <div class="min-h-0 flex-1"><AppShell /></div>
+    <div class="min-h-0 flex-1"><AppShell :desktop-tab-id="desktopTabId" /></div>
   </div>
     </div>
   </div>

@@ -77,6 +77,8 @@ class TaskCreate(BaseModel):
         "read-only references; an empty list takes no path locks."
     ))
     attachments: list[str] = Field(default_factory=list)
+    required_skills: list[str] = Field(default_factory=list)
+    required_documents: list[str] = Field(default_factory=list)
     created_by: str | None = None
     depends_on: list[str] = []
     auto_start: bool = True
@@ -118,6 +120,8 @@ class TaskUpdate(BaseModel):
         "only its executor may change this, and only to paths no other running task holds."
     ))
     attachments: list[str] | None = None
+    required_skills: list[str] = Field(default_factory=list)
+    required_documents: list[str] = Field(default_factory=list)
     assignee_id: str | None = None
     depends_on: list[str] | None = None
     auto_start: bool | None = None
@@ -856,6 +860,8 @@ async def create_task(team_id: str, payload: TaskCreate, ctx: Ctx) -> dict[str, 
             brief=payload.brief,
             write_paths=payload.write_paths,
             attachments=payload.attachments,
+            required_skills=payload.required_skills,
+            required_documents=payload.required_documents,
             created_by=payload.created_by,
             depends_on=payload.depends_on,
             auto_start=payload.auto_start,

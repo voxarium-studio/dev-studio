@@ -11,7 +11,7 @@ defineProps<{ message: TranscriptMessage }>()
     v-if="message.data?.replaces_history === true"
     class="rounded-md border border-line-subtle bg-inset px-3 py-2 text-small text-muted"
   >
-    <summary class="cursor-pointer font-medium">{{ t('chat.producer.compacted') }}</summary>
+    <summary class="vxs-disclosure">{{ t('chat.producer.compacted') }}</summary>
     <MarkdownText :text="message.text" class="mt-2" />
   </details>
 

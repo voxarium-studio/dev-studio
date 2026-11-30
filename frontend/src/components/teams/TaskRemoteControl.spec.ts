@@ -19,7 +19,7 @@ const writeText = vi.fn()
 const trigger = () => host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!
 const menu = () => host.querySelector('[role="menu"]')
 const action = () => host.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]')!
-const copy = () => host.querySelector<HTMLButtonElement>(`button[title="${t('taskDetail.remote.copyLink')}"]`)!
+const copy = () => host.querySelector<HTMLButtonElement>(`button[data-vxs-tooltip="${t('taskDetail.remote.copyLink')}"]`)!
 async function flush() {
   await Promise.resolve()
   await nextTick()
@@ -56,8 +56,9 @@ describe('Task Remote Control header dropdown', () => {
     expect(menu()).toBeNull()
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
     expect(trigger().getAttribute('aria-label')).toBe(t('taskDetail.remote.title'))
-    expect(trigger().title).toBe(t('taskDetail.remote.title'))
-    expect(trigger().classList.contains('size-6')).toBe(true)
+    expect(trigger().getAttribute('data-vxs-tooltip')).toBe(t('taskDetail.remote.title'))
+    expect(trigger().hasAttribute('title')).toBe(false)
+    expect(trigger().querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
     expect(trigger().textContent?.trim()).toBe('')
     await open()
     expect(trigger().getAttribute('aria-expanded')).toBe('true')
@@ -112,7 +113,7 @@ describe('Task Remote Control header dropdown', () => {
     copy().click()
     await flush()
     expect(writeText).toHaveBeenCalledWith(props.remoteLink)
-    expect(host.querySelector(`button[title="${t('common.copied')}"]`)).not.toBeNull()
+    expect(host.querySelector(`button[data-vxs-tooltip="${t('common.copied')}"]`)).not.toBeNull()
     await vi.advanceTimersByTimeAsync(1500)
     expect(copy()).not.toBeNull()
     copy().click()
@@ -208,6 +209,6 @@ describe('Task Remote Control header dropdown', () => {
     await flush()
     await open()
     expect(copy()).not.toBeNull()
-    expect(host.querySelector(`button[title="${t('common.copied')}"]`)).toBeNull()
+    expect(host.querySelector(`button[data-vxs-tooltip="${t('common.copied')}"]`)).toBeNull()
   })
 })

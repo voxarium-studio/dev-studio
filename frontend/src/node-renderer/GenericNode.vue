@@ -141,27 +141,33 @@ const iteratesLabel = computed(() => {
     <div v-if="status" class="vxs-node-status" />
 
     <header class="vxs-node-header">
-      <component :is="icon" class="size-3.5 shrink-0" :style="{ color: 'var(--node-accent)' }" />
+      <component :is="icon" class="vxs-node-category-icon size-3.5 shrink-0" />
       <span class="truncate font-medium">{{ data.label }}</span>
       <!-- The markers sit before the chip, so a status arriving never moves them. -->
-      <Repeat
+      <span
         v-if="iterates"
         class="ml-auto size-3 shrink-0 text-faint"
-        :title="t('pipelines.node.iterates', { item: iteratesLabel ?? '' })"
-      />
-      <PauseCircle
+        role="img"
+        :aria-label="t('pipelines.node.iterates', { item: iteratesLabel ?? '' })"
+        :data-vxs-tooltip="t('pipelines.node.iterates', { item: iteratesLabel ?? '' })"
+      ><Repeat class="size-full" aria-hidden="true" /></span>
+      <span
         v-if="data.pauseOnComplete"
         class="size-3 shrink-0 text-faint"
         :class="{ 'ml-auto': !iterates }"
-        :title="t('pipelines.node.pausesOnComplete')"
-      />
-      <EyeOff
+        role="img"
+        :aria-label="t('pipelines.node.pausesOnComplete')"
+        :data-vxs-tooltip="t('pipelines.node.pausesOnComplete')"
+      ><PauseCircle class="size-full" aria-hidden="true" /></span>
+      <span
         v-if="data.disabled"
         class="size-3 shrink-0 text-faint"
         :class="{ 'ml-auto': !iterates && !data.pauseOnComplete }"
-        :title="t('pipelines.node.disabled')"
-      />
-      <span v-if="status" class="vxs-node-chip" :title="statusTitle">
+        role="img"
+        :aria-label="t('pipelines.node.disabled')"
+        :data-vxs-tooltip="t('pipelines.node.disabled')"
+      ><EyeOff class="size-full" aria-hidden="true" /></span>
+      <span v-if="status" class="vxs-node-chip" :data-vxs-tooltip="statusTitle">
         {{ statusLabel(status) }}
       </span>
     </header>
@@ -179,11 +185,18 @@ const iteratesLabel = computed(() => {
       v-if="progress"
       class="vxs-node-progress"
       :class="{ 'vxs-node-progress-unknown': progress.percent === null }"
-      :title="progressText.stage || undefined"
+      :data-vxs-tooltip="progressText.stage || undefined"
     >
-      <div class="vxs-node-progress-track">
+      <div
+        class="vxs-progress vxs-node-progress-track"
+        role="progressbar"
+        :aria-label="progressText.stage || data.label"
+        :aria-valuenow="progress.percent ?? undefined"
+        :aria-valuetext="progressText.amount || undefined"
+      >
         <div
-          class="vxs-node-progress-fill"
+          class="vxs-progress-fill vxs-node-progress-fill"
+          aria-hidden="true"
           :style="progress.percent === null ? undefined : { width: `${progress.percent}%` }"
         />
       </div>
@@ -198,7 +211,7 @@ const iteratesLabel = computed(() => {
         v-for="port in connectableInputs"
         :key="`in-${port.id}`"
         class="vxs-node-port"
-        :title="`${port.label || port.id} (${port.type})`"
+        :data-vxs-tooltip="`${port.label || port.id} (${port.type})`"
       >
         <Handle type="target" :position="Position.Left" :id="port.id" />
         <span class="truncate">{{ port.label || port.id }}</span>
@@ -207,7 +220,7 @@ const iteratesLabel = computed(() => {
         v-for="port in outputs"
         :key="`out-${port.id}`"
         class="vxs-node-port vxs-node-port-out"
-        :title="`${port.label || port.id} (${port.type})`"
+        :data-vxs-tooltip="`${port.label || port.id} (${port.type})`"
       >
         <Handle type="source" :position="Position.Right" :id="port.id" />
         <span class="truncate">{{ port.label || port.id }}</span>

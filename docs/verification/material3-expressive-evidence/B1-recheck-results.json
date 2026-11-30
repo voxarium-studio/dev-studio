@@ -1,0 +1,395 @@
+{
+  "browser": "158.0.8127.88",
+  "origin": "https://studio-fixture.invalid",
+  "vite": "8.3.5",
+  "studio": "53072eb",
+  "asset": "assets/index-OlbWPEER.js",
+  "assetSha256": "cbf9e2e790d96ef03e3227154a74379694cb19937b5250a4145499111d6283ef",
+  "cases": [
+    {
+      "conf": {
+        "width": 1440,
+        "height": 900,
+        "lang": "en",
+        "theme": "dark",
+        "font": 14,
+        "touch": false,
+        "reduce": false
+      },
+      "popupToDock": {
+        "before": {
+          "location": "popup",
+          "panelCount": 1,
+          "scrollTop": 217,
+          "scrollMax": 3751,
+          "tailDistance": 3534,
+          "viewport": [
+            382,
+            166
+          ],
+          "row": "Fixture message 03",
+          "sameVisibleRow": true,
+          "offset": -16.78,
+          "rowHeight": 80.11,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "after": {
+          "location": "dock",
+          "panelCount": 1,
+          "scrollTop": 173,
+          "scrollMax": 2547,
+          "tailDistance": 2374,
+          "viewport": [
+            604,
+            491
+          ],
+          "row": "Fixture message 03",
+          "sameVisibleRow": true,
+          "offset": -12.75,
+          "rowHeight": 60.13,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "offsetErrorPx": 0.16,
+        "checks": {
+          "route": true,
+          "originalPosition": true,
+          "anchor": true,
+          "dom": true,
+          "draft": true,
+          "focus": true
+        }
+      },
+      "dockToPopup": {
+        "before": {
+          "location": "dock",
+          "panelCount": 1,
+          "scrollTop": 271,
+          "scrollMax": 2547,
+          "tailDistance": 2276,
+          "viewport": [
+            604,
+            491
+          ],
+          "row": "Fixture message 04",
+          "sameVisibleRow": true,
+          "offset": -42.62,
+          "rowHeight": 60.13,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "after": {
+          "location": "popup",
+          "panelCount": 1,
+          "scrollTop": 345,
+          "scrollMax": 3751,
+          "tailDistance": 3406,
+          "viewport": [
+            382,
+            166
+          ],
+          "row": "Fixture message 04",
+          "sameVisibleRow": true,
+          "offset": -56.67,
+          "rowHeight": 80.11,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "offsetErrorPx": 0.11,
+        "checks": {
+          "route": true,
+          "originalPosition": true,
+          "anchor": true,
+          "dom": true,
+          "draft": true,
+          "focus": true
+        }
+      },
+      "traffic": {
+        "chatReads": [
+          "GET /api/chats",
+          "GET /api/chats/chat-b"
+        ],
+        "ws": [
+          "/ws"
+        ],
+        "nonGet": [],
+        "unexpected": [],
+        "externalBlocked": [
+          "https://fonts.googleapis.com"
+        ],
+        "pageErrors": []
+      }
+    },
+    {
+      "conf": {
+        "width": 599,
+        "height": 760,
+        "lang": "ru",
+        "theme": "light",
+        "font": 21,
+        "touch": true,
+        "reduce": true
+      },
+      "popupToDock": {
+        "before": {
+          "location": "popup",
+          "panelCount": 1,
+          "scrollTop": 217,
+          "scrollMax": 5047,
+          "tailDistance": 4830,
+          "viewport": [
+            581,
+            111
+          ],
+          "row": "Fixture message 02",
+          "sameVisibleRow": true,
+          "offset": -84.33,
+          "rowHeight": 108.67,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "after": {
+          "location": "dock",
+          "panelCount": 1,
+          "scrollTop": 217,
+          "scrollMax": 5030,
+          "tailDistance": 4813,
+          "viewport": [
+            567,
+            128
+          ],
+          "row": "Fixture message 02",
+          "sameVisibleRow": true,
+          "offset": -84.33,
+          "rowHeight": 108.67,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "offsetErrorPx": 0,
+        "checks": {
+          "route": true,
+          "originalPosition": true,
+          "anchor": true,
+          "dom": true,
+          "draft": true,
+          "focus": true
+        }
+      },
+      "dockToPopup": {
+        "before": {
+          "location": "dock",
+          "panelCount": 1,
+          "scrollTop": 271,
+          "scrollMax": 5030,
+          "tailDistance": 4759,
+          "viewport": [
+            567,
+            128
+          ],
+          "row": "Fixture message 03",
+          "sameVisibleRow": true,
+          "offset": -21.66,
+          "rowHeight": 108.67,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "after": {
+          "location": "popup",
+          "panelCount": 1,
+          "scrollTop": 271,
+          "scrollMax": 5047,
+          "tailDistance": 4776,
+          "viewport": [
+            581,
+            111
+          ],
+          "row": "Fixture message 03",
+          "sameVisibleRow": true,
+          "offset": -21.66,
+          "rowHeight": 108.67,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "offsetErrorPx": 0,
+        "checks": {
+          "route": true,
+          "originalPosition": true,
+          "anchor": true,
+          "dom": true,
+          "draft": true,
+          "focus": true
+        }
+      },
+      "traffic": {
+        "chatReads": [
+          "GET /api/chats",
+          "GET /api/chats/chat-b"
+        ],
+        "ws": [
+          "/ws"
+        ],
+        "nonGet": [],
+        "unexpected": [],
+        "externalBlocked": [
+          "https://fonts.googleapis.com"
+        ],
+        "pageErrors": []
+      }
+    },
+    {
+      "conf": {
+        "width": 1440,
+        "height": 900,
+        "lang": "en",
+        "theme": "dark",
+        "font": 14,
+        "touch": false,
+        "reduce": false,
+        "reflow": true
+      },
+      "popupToDock": {
+        "before": {
+          "location": "popup",
+          "panelCount": 1,
+          "scrollTop": 217,
+          "scrollMax": 8147,
+          "tailDistance": 7930,
+          "viewport": [
+            382,
+            166
+          ],
+          "row": "Fixture message 02",
+          "sameVisibleRow": true,
+          "offset": -4.97,
+          "rowHeight": 180.03,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "after": {
+          "location": "dock",
+          "panelCount": 1,
+          "scrollTop": 155,
+          "scrollMax": 5184,
+          "tailDistance": 5029,
+          "viewport": [
+            604,
+            491
+          ],
+          "row": "Fixture message 02",
+          "sameVisibleRow": true,
+          "offset": -2.92,
+          "rowHeight": 120.08,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "offsetErrorPx": 0.39,
+        "checks": {
+          "route": true,
+          "originalPosition": true,
+          "anchor": true,
+          "dom": true,
+          "draft": true,
+          "focus": true
+        }
+      },
+      "dockToPopup": {
+        "before": {
+          "location": "dock",
+          "panelCount": 1,
+          "scrollTop": 271,
+          "scrollMax": 5184,
+          "tailDistance": 4913,
+          "viewport": [
+            604,
+            491
+          ],
+          "row": "Fixture message 02",
+          "sameVisibleRow": true,
+          "offset": -118.92,
+          "rowHeight": 120.08,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "after": {
+          "location": "popup",
+          "panelCount": 1,
+          "scrollTop": 391,
+          "scrollMax": 8147,
+          "tailDistance": 7756,
+          "viewport": [
+            382,
+            166
+          ],
+          "row": "Fixture message 02",
+          "sameVisibleRow": true,
+          "offset": -178.97,
+          "rowHeight": 180.03,
+          "samePanel": true,
+          "sameTranscript": true,
+          "sameComposer": true,
+          "draft": "Synthetic unsent draft / Черновик (VS-244)",
+          "composerFocused": true
+        },
+        "offsetErrorPx": 0.68,
+        "checks": {
+          "route": true,
+          "originalPosition": true,
+          "anchor": true,
+          "dom": true,
+          "draft": true,
+          "focus": true
+        }
+      },
+      "traffic": {
+        "chatReads": [
+          "GET /api/chats",
+          "GET /api/chats/chat-b"
+        ],
+        "ws": [
+          "/ws"
+        ],
+        "nonGet": [],
+        "unexpected": [],
+        "externalBlocked": [
+          "https://fonts.googleapis.com"
+        ],
+        "pageErrors": []
+      }
+    }
+  ]
+}

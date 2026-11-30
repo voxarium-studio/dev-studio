@@ -7,7 +7,7 @@
  * the user never typed — the alpha bounding box the node *measured*, and the frame it placed
  * around that box — so the node draws both over the source, which is the only way to see why
  * the result is framed where it is. Switching to the source is therefore a real view rather
- * than a debug affordance, and the button is the only control on the node.
+ * than a debug affordance.
  *
  * It deliberately does **not** take `setNodeParams`. Every setting here is a number the
  * config panel already edits well; nothing on this node produces a value only the node could
@@ -38,6 +38,7 @@ const MESSAGES = {
       cached: 'Cached',
     },
     smoothing: {
+      pixelated: 'Pixelated preview',
       on: 'Interpolation on — click to draw pixels sharp, for pixel art',
       off: 'Interpolation off — pixels are drawn sharp. Click to smooth the image',
     },
@@ -50,8 +51,8 @@ const MESSAGES = {
     boxOnly: 'box',
     compare: {
       source: 'Source',
-      result: 'Result',
       showSource: 'Show the source with the bounding box and the frame on it',
+      showResult: 'Show the cropped result',
       runFirst: 'Run the node once to compare the source with the result',
     },
     caption: {
@@ -71,6 +72,7 @@ const MESSAGES = {
       cached: 'Из кэша',
     },
     smoothing: {
+      pixelated: 'Чёткие пиксели',
       on: 'Интерполяция включена — нажмите, чтобы рисовать пиксели чётко, для пиксель-арта',
       off: 'Интерполяция выключена — пиксели рисуются чётко. Нажмите, чтобы сгладить изображение',
     },
@@ -83,8 +85,8 @@ const MESSAGES = {
     boxOnly: 'рамка',
     compare: {
       source: 'Оригинал',
-      result: 'Результат',
       showSource: 'Показать оригинал с ограничивающей рамкой и кадром поверх',
+      showResult: 'Показать результат кадрирования',
       runFirst: 'Запустите узел хотя бы раз, чтобы сравнить оригинал с результатом',
     },
     caption: {
@@ -161,7 +163,7 @@ export default function ({ vue, vueFlow, rawFileBytes, i18n }) {
   function pixels() {
     return h(
       'svg',
-      { width: '11', height: '11', viewBox: '0 0 24 24', fill: 'currentColor' },
+      { width: '16', height: '16', viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' },
       [
         h('rect', { x: '3', y: '3', width: '8', height: '8', rx: '1' }),
         h('rect', { x: '13', y: '3', width: '8', height: '8', rx: '1' }),
@@ -177,28 +179,17 @@ export default function ({ vue, vueFlow, rawFileBytes, i18n }) {
       'button',
       {
         type: 'button',
-        class: 'nodrag',
+        // The elevated surface keeps the control readable over the image (§7).
+        class: 'nodrag vxs-icon-btn vxs-icon-btn--compact vxs-btn--elevated',
         style: {
           position: 'absolute',
           top: '4px',
           left: '4px',
           zIndex: '1',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: '18px',
-          height: '18px',
-          padding: '0',
-          borderRadius: 'var(--vxs-radius-sm, 4px)',
-          border: '1px solid rgba(255,255,255,0.25)',
-          background: smooth ? 'rgba(0,0,0,0.55)' : 'var(--node-accent)',
-          color: '#fff',
-          opacity: smooth ? 0.65 : 1,
-          cursor: 'pointer',
-          font: 'inherit',
-          lineHeight: '0',
         },
-        title: smooth ? t('smoothing.on') : t('smoothing.off'),
+        'aria-label': t('smoothing.pixelated'),
+        'aria-pressed': !smooth,
+        'data-vxs-tooltip': smooth ? t('smoothing.on') : t('smoothing.off'),
         onClick: (event) => {
           // The viewport around this button is a click target of its own on some of these
           // nodes (the eyedropper), so the toggle must not also register as one.
@@ -299,6 +290,10 @@ export default function ({ vue, vueFlow, rawFileBytes, i18n }) {
 
       const showSource = ref(false)
       const canSwap = computed(() => Boolean(sourcePath.value && resultPath.value))
+      const compareHint = computed(() => {
+        if (!canSwap.value) return t('compare.runFirst')
+        return t(showSource.value ? 'compare.showResult' : 'compare.showSource')
+      })
       const shownPath = computed(() =>
         showSource.value ? sourcePath.value : resultPath.value || sourcePath.value,
       )
@@ -525,7 +520,7 @@ export default function ({ vue, vueFlow, rawFileBytes, i18n }) {
             key: `${type}-${port.id}`,
             class: 'vxs-node-port',
             style: position === Position.Right ? { justifyContent: 'flex-end' } : null,
-            title: `${port.label || port.id} (${port.type})`,
+            'data-vxs-tooltip': `${port.label || port.id} (${port.type})`,
           },
           [
             h(Handle, { type, position, id: port.id, style: { background: 'var(--node-accent)' } }),
@@ -598,8 +593,11 @@ export default function ({ vue, vueFlow, rawFileBytes, i18n }) {
               status.value
                 ? h(
                     'span',
-                    { class: 'vxs-node-chip', title: props.data.error ?? undefined },
-                    statusText.value,
+                    { class: 'vxs-node-chip', 'data-vxs-tooltip': props.data.error ?? undefined },
+                    [
+                      statusText.value,
+                      props.data.error ? h('span', { class: 'sr-only' }, `: ${props.data.error}`) : null,
+                    ],
                   )
                 : null,
             ]),
@@ -655,6 +653,7 @@ export default function ({ vue, vueFlow, rawFileBytes, i18n }) {
                   class: 'nodrag',
                   style: {
                     display: 'flex',
+                    flexWrap: 'wrap',
                     alignItems: 'center',
                     gap: '6px',
                     margin: '6px 0 0',
@@ -671,28 +670,21 @@ export default function ({ vue, vueFlow, rawFileBytes, i18n }) {
                     'button',
                     {
                       type: 'button',
+                      class: [
+                        'vxs-btn vxs-compact',
+                        showSource.value ? 'vxs-btn--tonal' : 'vxs-btn--outlined',
+                      ],
                       disabled: !canSwap.value,
-                      style: {
-                        marginLeft: 'auto',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '1px 6px',
-                        borderRadius: 'var(--vxs-radius-sm, 4px)',
-                        border: '1px solid var(--vxs-border)',
-                        background: showSource.value ? 'var(--node-accent)' : 'transparent',
-                        color: showSource.value ? '#fff' : 'var(--vxs-text-secondary)',
-                        cursor: canSwap.value ? 'pointer' : 'not-allowed',
-                        opacity: canSwap.value ? 1 : 0.5,
-                        font: 'inherit',
-                      },
-                      title: canSwap.value ? t('compare.showSource') : t('compare.runFirst'),
+                      style: { marginInlineStart: 'auto' },
+                      'aria-pressed': showSource.value,
+                      'aria-description': compareHint.value,
+                      'data-vxs-tooltip': compareHint.value,
                       onClick: (event) => {
                         event.stopPropagation()
                         showSource.value = !showSource.value
                       },
                     },
-                    showSource.value ? t('compare.result') : t('compare.source'),
+                    t('compare.source'),
                   ),
                 ],
               ),
@@ -720,19 +712,31 @@ export default function ({ vue, vueFlow, rawFileBytes, i18n }) {
                   {
                     class: [
                       'vxs-node-progress',
-                      progress.value.percent === null ? 'vxs-node-progress-unknown' : null,
+                      progress.value.percent == null ? 'vxs-node-progress-unknown' : null,
                     ],
                   },
                   [
-                    h('div', { class: 'vxs-node-progress-track' }, [
-                      h('div', {
-                        class: 'vxs-node-progress-fill',
-                        style:
-                          progress.value.percent === null
-                            ? null
-                            : { width: `${progress.value.percent}%` },
-                      }),
-                    ]),
+                    h(
+                      'div',
+                      {
+                        class: 'vxs-progress vxs-node-progress-track',
+                        role: 'progressbar',
+                        'aria-label':
+                          [progress.value.label, progress.value.detail].filter(Boolean).join(' · ') ||
+                          t('status.running'),
+                        'aria-valuenow': progress.value.percent ?? undefined,
+                      },
+                      [
+                        h('div', {
+                          class: 'vxs-progress-fill vxs-node-progress-fill',
+                          'aria-hidden': 'true',
+                          style:
+                            progress.value.percent == null
+                              ? undefined
+                              : { width: `${progress.value.percent}%` },
+                        }),
+                      ],
+                    ),
                     progress.value.label
                       ? h('p', { class: 'vxs-node-progress-text' }, [
                           h('span', progress.value.label),
@@ -751,7 +755,7 @@ export default function ({ vue, vueFlow, rawFileBytes, i18n }) {
                   {
                     key: `out-${port.id}`,
                     class: 'vxs-node-port vxs-node-port-out',
-                    title: `${port.label || port.id} (${port.type})`,
+                    'data-vxs-tooltip': `${port.label || port.id} (${port.type})`,
                   },
                   [
                     h(Handle, {

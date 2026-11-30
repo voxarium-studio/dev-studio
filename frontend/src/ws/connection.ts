@@ -36,6 +36,8 @@ export class WsConnection {
   private cursorGeneration = -1
   private socketGeneration = -1
   private lifetime = 0
+  private liveAfter: number | null = null
+  private readonly liveEnvelopes = new WeakSet<EventEnvelope>()
 
   constructor(readonly session: ProjectSession = rendererSession) {}
 
@@ -103,6 +105,7 @@ export class WsConnection {
     }
     const socket = this.socket
     this.socket = null
+    this.liveAfter = null
     socket?.close()
     this.state.value = 'closed'
   }
@@ -118,6 +121,11 @@ export class WsConnection {
     return () => { set.delete(handler as Handler<EventType>) }
   }
 
+  /** §10.4: replayed transcript rows must not acquire composer capabilities. */
+  isLiveEnvelope(envelope: EventEnvelope): boolean {
+    return this.liveEnvelopes.has(envelope)
+  }
+
   private dispatch(raw: unknown): void {
     if (typeof raw !== 'string') return
     let envelope: EventEnvelope
@@ -129,6 +137,7 @@ export class WsConnection {
     if (typeof envelope.seq === 'number' && Number.isSafeInteger(envelope.seq) && envelope.seq >= 0) {
       this.cursorKnown = true
       if (hello) {
+        this.liveAfter = envelope.seq
         const restarted = envelope.seq < this.lastSeq.value
         // On resume hello is a watermark BEFORE replay, not an acknowledgement that
         // those queued events were delivered. Otherwise a second drop loses history.
@@ -141,10 +150,15 @@ export class WsConnection {
         }
       } else {
         if (!this.session.isLegacy && envelope.seq <= this.lastSeq.value) return
+        if (this.liveAfter !== null && envelope.seq > Math.max(this.liveAfter, this.lastSeq.value)) {
+          this.liveEnvelopes.add(envelope)
+        }
         if (envelope.seq > this.lastSeq.value) this.lastSeq.value = envelope.seq
       }
     }
     if (envelope.type === 'system.dropped') {
+      // Without a fresh hello watermark a legacy in-band replay is not distinguishable.
+      this.liveAfter = null
       this.gaps.value += 1
       // Scoped resync means history is incomplete: notify only this renderer's
       // subscribers to refetch REST. Replaying an expired cursor in response to the
@@ -201,4 +215,8 @@ export const ws = new WsConnection()
 /** Sugar for the singleton renderer's stores. */
 export function onEvent<T extends EventType>(type: T, handler: Handler<T>): () => void {
   return ws.on(type, handler)
+}
+
+export function isLiveEvent(envelope: EventEnvelope): boolean {
+  return ws.isLiveEnvelope(envelope)
 }

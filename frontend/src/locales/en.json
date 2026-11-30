@@ -1,4 +1,58 @@
 {
+  "genui": {
+    "loading": "Loading visualization…",
+    "unavailable": "This visualization is unavailable.",
+    "noSelection": "No selection",
+    "divisionByZero": "Cannot divide by zero.",
+    "nonFiniteResult": "The result is outside the supported number range.",
+    "cellNull": "—",
+    "cellTrue": "Yes",
+    "cellFalse": "No",
+    "progressOf": "{value} of {max}",
+    "metricDelta": "Change: {value}",
+    "tableLabel": "Data table",
+    "tableSelection": "Selection",
+    "tableEmpty": "No rows",
+    "tableSelectRow": "Select row {row}",
+    "tableSelect": "Select",
+    "chart": {
+      "type": {
+        "bar": "Bar chart",
+        "line": "Line chart",
+        "area": "Area chart",
+        "scatter": "Scatter plot",
+        "pie": "Pie chart",
+        "donut": "Donut chart"
+      },
+      "named": "{title} — {type}",
+      "navigate": "Use arrow keys to inspect values, Home or End to jump to the first or last value, and Escape to clear the readout.",
+      "navigateSelect": "Use arrow keys to inspect slices, Home or End to jump to the first or last slice, and Enter or Space to toggle selection.",
+      "noVisibleSeries": "No series are visible.",
+      "xAxis": "X axis: {label}",
+      "yAxis": "Y axis: {label}",
+      "legend": "Chart legend",
+      "sliceLegend": "{label}: {value} ({share})",
+      "data": "Chart data",
+      "series": "Series",
+      "x": "X",
+      "y": "Y",
+      "slice": "Slice",
+      "value": "Value",
+      "share": "Share"
+    },
+    "diagram": {
+      "flow": "Flowchart",
+      "architecture": "Architecture diagram",
+      "dependency": "Dependency graph",
+      "sequence": "Sequence diagram",
+      "tree": "Tree diagram",
+      "timeline": "Timeline",
+      "textView": "Text view",
+      "expand": "Expand diagram",
+      "close": "Close expanded diagram",
+      "connection": "{from} → {to}"
+    }
+  },
   "effortSolver": {
     "name": "Orchestrator",
     "weight": "Weight",
@@ -153,6 +207,10 @@
     }
   },
   "nav": {
+    "navigation": "Navigation",
+    "openNavigation": "Open navigation",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
     "statusBar": "Studio status",
     "section": {
       "chats": "Chats",
@@ -254,6 +312,8 @@
       "dragOrReset": "Drag to resize · double-click to reset"
     },
     "treeRow": {
+      "expand": "Expand {name}",
+      "collapse": "Collapse {name}",
       "changesUnder": {
         "one": "Contains {count} changed file",
         "other": "Contains {count} changed files"
@@ -904,9 +964,15 @@
       "continue": "Continue",
       "cancelRun": "Cancel",
       "run": "Run",
-      "fitView": "Fit view"
+      "fitView": "Fit view",
+      "canvasControls": "Canvas controls",
+      "minimap": "Pipeline minimap",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "lockCanvas": "Lock canvas"
     },
     "palette": {
+      "title": "Node palette",
       "search": "Search nodes…",
       "noMatch": "No node types match “{query}”."
     },
@@ -944,6 +1010,7 @@
       "disabled": "Disabled"
     },
     "config": {
+      "title": "Node settings",
       "deleteNode": "Delete node",
       "notRegistered": "This node type is not registered. Enable the plugin that provides it, or delete the node.",
       "skip": "Skip this node when the pipeline runs",
@@ -2361,6 +2428,7 @@
     }
   },
   "chat": {
+    "unreadCount": "Unread messages: {count}",
     "removedAgentHistory": "This agent was deleted. The conversation is kept under Director as read-only history.",
     "chooseConversation": "Select a chat or start a new conversation.",
     "openPage": "Open Chats page",
@@ -2376,6 +2444,18 @@
     "answering": "Answering",
     "answeringNow": "Answering…",
     "defaultModel": "Default model",
+    "runSettings": {
+      "effort": "Reply effort",
+      "inheritEffort": "Same as the member",
+      "autoEffort": "Auto — follow Orchestrator",
+      "levels": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Very high",
+        "max": "Maximum"
+      }
+    },
     "resize": {
       "edge": "Drag to resize the chat",
       "corner": "Drag to resize the chat · double-click for the default size"
@@ -2969,19 +3049,11 @@
       "useDefaultSize": "Use the default size",
       "fonts": "Fonts",
       "fontCode": "Code and ids",
-      "sidebar": "Sidebar",
-      "sidebarHint": "Icons only keeps the rail at 48 px and names the section on hover; auto-collapse widens it while the pointer is on it.",
-      "canvas": "Canvas",
-      "grid": "Grid",
-      "nodeTint": "Node header tint",
       "statusColours": "Status colours",
       "statusColoursHint": "Pipeline nodes, task cards and the file tree's marks share one vocabulary, so this changes all of them.",
-      "customTokens": "Custom tokens",
-      "removeToken": "Remove this token",
-      "addToken": "Add a token",
+      "themeFile": "Theme file",
       "exportTheme": "Export theme…",
-      "importTheme": "Import…",
-      "customTokensHint": "Applied last, so they win over the preset. Saved in the application's {file} and used for all your projects."
+      "importTheme": "Import…"
     },
     "explorer": {
       "title": "Explorer",
@@ -3099,16 +3171,6 @@
     "font": {
       "systemMono": "System monospace"
     },
-    "sidebar": {
-      "labels": "Labels",
-      "icons": "Icons only",
-      "auto": "Auto-collapse"
-    },
-    "canvasGrid": {
-      "dots": "Dots",
-      "lines": "Lines",
-      "none": "None"
-    },
     "statusPalette": {
       "default": "Default",
       "accessible": "Colour-blind safe"
@@ -3119,10 +3181,6 @@
       "oneOf": "\"{key}\" must be one of {choices}.",
       "accent": "\"accent\" must be a #rrggbb colour.",
       "textSize": "\"text_size\" must be null or a whole number from {min} to {max}.",
-      "nodeTint": "\"node_tint\" must be a whole number from {min} to {max}.",
-      "customTokens": "\"custom_tokens\" must be an object of \"--name\": \"value\" pairs.",
-      "tokenName": "Custom token \"{name}\" must be named like --vxs-bg-surface.",
-      "tokenValue": "Custom token \"{name}\" must be a short CSS value without ; or braces.",
       "empty": "The file holds no theme fields."
     }
   },
@@ -3520,7 +3578,7 @@
       "noGrant": "No remote executors are authorized to receive new tasks for this project.",
       "stale": "Selected remote executor is no longer available",
       "remoteHint": "This task exists only on the selected PC. Write paths are relative to that PC’s project. A brief is required.",
-      "localInputs": "Attachments, acting as a team member, dependencies and run overrides are local only. Choose @local and clear these fields before assigning this draft remotely.",
+      "localInputs": "Attachments, required skills and documents, acting as a team member, dependencies and run overrides are local only. Choose @local and clear these fields before assigning this draft remotely.",
       "createDraft": "Create remote draft",
       "start": "Create and start on {source}",
       "created": "Draft created on {source}: {id}",

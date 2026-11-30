@@ -174,9 +174,10 @@ async function openRecent(path: string) {
           <FolderOpen class="size-4 text-accent" />
           <h2 class="flex-1 font-medium">{{ t('project.open.title') }}</h2>
           <button
-            class="rounded-md p-1 text-muted hover:bg-hover hover:text-primary disabled:opacity-40"
+            class="vxs-icon-btn vxs-icon-btn--compact"
             :disabled="waitingForDialog || session.switching"
-            :title="t('common.close')"
+            :data-vxs-tooltip="t('common.close')"
+            :aria-label="t('common.close')"
             @click="emit('close')"
           >
             <X class="size-4" />
@@ -193,7 +194,7 @@ async function openRecent(path: string) {
           <div class="mb-4 flex items-center gap-3">
             <button
               v-if="picker?.available"
-              class="vxs-btn-primary flex items-center gap-2 px-3 py-1.5 font-medium disabled:opacity-60"
+              class="vxs-btn vxs-btn--tonal"
               :disabled="waitingForDialog || session.switching"
               @click="pickNatively"
             >
@@ -226,9 +227,9 @@ async function openRecent(path: string) {
                 :class="entry.exists ? '' : 'opacity-50'"
               >
                 <button
-                  class="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-not-allowed"
+                  class="vxs-list-action flex min-w-0 flex-1 items-center gap-2 text-left"
                   :disabled="!entry.exists || session.switching"
-                  :title="entry.root"
+                  :data-vxs-tooltip="entry.root"
                   @click="openRecent(entry.root)"
                 >
                   <span class="min-w-0 flex-1">
@@ -249,8 +250,9 @@ async function openRecent(path: string) {
                   >
                 </button>
                 <button
-                  class="shrink-0 rounded p-1 text-faint hover:bg-hover hover:text-primary"
-                  :title="t('project.open.forget')"
+                  class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+                  :data-vxs-tooltip="t('project.open.forget')"
+                  :aria-label="`${t('project.open.forget')}: ${entry.name}`"
                   @click="session.forgetRecent(entry.root)"
                 >
                   <X class="size-3.5" />
@@ -261,13 +263,13 @@ async function openRecent(path: string) {
 
           <!-- In-app folder browser -->
           <details @toggle="(event) => { if ((event.target as HTMLDetailsElement).open && !listing) navigate(session.project?.root ?? '') }">
-            <summary class="mb-2 cursor-pointer text-muted">{{ t('project.open.browse') }}</summary>
+            <summary class="vxs-disclosure mb-2">{{ t('project.open.browse') }}</summary>
             <div class="mb-1 flex items-center gap-2">
               <h3 class="flex-1 text-small uppercase tracking-wide text-faint">
                 {{ t('project.open.browse') }}
               </h3>
               <label class="flex cursor-pointer items-center gap-1.5 text-small text-faint">
-                <input v-model="showHidden" type="checkbox" class="accent-[var(--vxs-accent)]" />
+                <input v-model="showHidden" type="checkbox" class="vxs-check" />
                 {{ t('project.open.showHidden') }}
               </label>
             </div>
@@ -275,14 +277,15 @@ async function openRecent(path: string) {
             <div class="rounded-md border border-line">
               <div class="flex items-center gap-2 border-b border-line-subtle px-2 py-1.5">
                 <button
-                  class="rounded p-1 text-muted hover:bg-hover hover:text-primary disabled:opacity-30"
+                  class="vxs-icon-btn vxs-icon-btn--compact"
                   :disabled="listing?.parent === null"
-                  :title="t('project.open.up')"
+                  :data-vxs-tooltip="t('project.open.up')"
+                  :aria-label="t('project.open.up')"
                   @click="navigate(listing?.parent ?? '')"
                 >
                   <CornerLeftUp class="size-4" />
                 </button>
-                <span class="truncate font-mono text-small text-muted" :title="listing?.path">
+                <span class="truncate font-mono text-small text-muted" :data-vxs-tooltip="listing?.path">
                   {{ listing?.path || listing?.name }}
                 </span>
                 <Loader2 v-if="browsing" class="size-3.5 animate-spin text-faint" />
@@ -291,7 +294,7 @@ async function openRecent(path: string) {
               <ul class="max-h-40 overflow-y-auto">
                 <li v-for="entry in visibleEntries" :key="entry.path">
                   <button
-                    class="vxs-row flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-hover"
+                    class="vxs-list-action vxs-row flex w-full items-center gap-2 text-left"
                     @click="navigate(entry.path)"
                   >
                     <HardDrive v-if="listing?.parent === null" class="size-4 shrink-0 text-faint" />
@@ -327,7 +330,7 @@ async function openRecent(path: string) {
               v-model="pathDraft"
               spellcheck="false"
               placeholder="D:\Games\MyProject"
-              class="w-full rounded-md border border-line bg-inset px-3 py-2 font-mono outline-none focus:border-accent"
+              class="vxs-field w-full font-mono"
               @keydown.enter.prevent="applyDraft"
               @change="applyDraft"
             />
@@ -350,14 +353,14 @@ async function openRecent(path: string) {
             </span>
           </p>
           <button
-            class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-40"
+            class="vxs-btn vxs-btn--outlined"
             :disabled="waitingForDialog || session.switching"
             @click="emit('close')"
           >
             {{ t('common.cancel') }}
           </button>
           <button
-            class="vxs-btn-primary flex items-center gap-2 px-3 py-1.5 font-medium disabled:opacity-50"
+            class="vxs-btn vxs-btn--filled"
             :disabled="!canConfirm"
             @click="confirm"
           >

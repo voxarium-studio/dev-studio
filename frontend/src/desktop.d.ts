@@ -147,6 +147,7 @@ declare global {
     voxariumStartup?: {
       getState(): Promise<{ supported: boolean; enabled: boolean }>
       setEnabled(enabled: boolean): Promise<{ supported: boolean; enabled: boolean }>
+      onStateChange(callback: (state: { supported: boolean; enabled: boolean }) => void): () => void
     }
     voxariumUpdates?: {
       getState(): Promise<DesktopUpdateStatus | null>
@@ -156,6 +157,8 @@ declare global {
       onStateChange(callback: (state: DesktopUpdateStatus) => void): () => void
     }
     voxariumWindow?: {
+      /** Renderer-local zoom: CSS pixels to native window DIPs. */
+      getZoomFactor?(): number
       getState(): Promise<DesktopWindowState>
       minimize(): Promise<DesktopWindowState>
       minimizeToTray?(): Promise<DesktopWindowState>

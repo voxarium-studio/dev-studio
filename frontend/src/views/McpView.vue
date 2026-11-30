@@ -145,6 +145,7 @@ function startEdit(server: McpServerEntry) {
 }
 
 async function submit() {
+  if (busy.value !== null) return
   const name = form.name.trim()
   if (!name) {
     error.value = t('mcp.form.nameRequired')
@@ -244,7 +245,7 @@ function openRaw() {
 <template>
   <div class="h-full overflow-auto">
     <header class="vxs-pane border-b border-pane bg-surface px-pane py-2">
-      <h1 class="text-title font-medium">{{ t('mcp.title') }}</h1>
+      <h1 class="vxs-type-headline">{{ t('mcp.title') }}</h1>
       <p class="truncate text-small text-faint">
         <template v-if="overview && !overview.exists">
           {{ t('mcp.notCreated', { path: overview.path }) }}
@@ -253,15 +254,15 @@ function openRaw() {
       </p>
     </header>
 
-    <p v-if="error" class="bg-danger-soft px-pane py-1 text-danger">{{ error }}</p>
+    <p v-if="error" class="bg-danger-soft px-pane py-1 wrap-anywhere text-danger">{{ error }}</p>
 
     <!-- The introduction and each section are the page's bands (`vxs-enter`, §7), arriving
          top-down. Not the add/edit form: it opens on a click, and a band waits its turn. -->
-    <div class="max-w-3xl space-y-6 p-pane">
+    <div class="@container/catalog vxs-page-list space-y-6 p-pane">
       <LoadingBars v-if="loading" />
 
       <template v-else>
-        <p class="vxs-enter text-muted">{{ t('mcp.intro') }}</p>
+        <p class="vxs-page-prose vxs-enter text-muted">{{ t('mcp.intro') }}</p>
 
         <!-- A document that will not parse: the form is withheld rather than made to
              overwrite it, and the raw editor is offered instead. -->
@@ -272,10 +273,10 @@ function openRaw() {
           <p class="flex items-center gap-2 font-medium text-danger">
             <AlertTriangle class="size-4 shrink-0" /> {{ t('mcp.parseError.title') }}
           </p>
-          <p class="mt-1 font-mono text-small text-danger">{{ overview.error }}</p>
-          <p class="mt-1 text-muted">{{ t('mcp.parseError.hint') }}</p>
+          <p class="mt-1 font-mono wrap-anywhere text-small text-danger">{{ overview.error }}</p>
+          <p class="vxs-page-prose mt-1 text-muted">{{ t('mcp.parseError.hint') }}</p>
           <button
-            class="mt-2 inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover"
+            class="vxs-btn vxs-btn--outlined vxs-compact mt-2 inline-flex items-center gap-1.5"
             @click="openRaw"
           >
             <FileJson class="size-3.5" /> {{ t('mcp.parseError.editFile') }}
@@ -284,10 +285,10 @@ function openRaw() {
 
         <template v-else>
           <section class="vxs-enter">
-            <div class="mb-2 flex items-center justify-between">
-              <h2 class="font-medium">{{ t('mcp.servers.title') }}</h2>
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <h2 class="vxs-type-title">{{ t('mcp.servers.title') }}</h2>
               <button
-                class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover"
+                class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
                 @click="startCreate"
               >
                 <Plus class="size-3.5" /> {{ t('mcp.servers.add') }}
@@ -304,12 +305,12 @@ function openRaw() {
                   server.enabled ? '' : 'opacity-60',
                 ]"
               >
-                <div class="flex items-start gap-3">
+                <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 @min-[34rem]/catalog:grid-cols-[auto_minmax(0,1fr)_auto]">
                   <Package v-if="server.builtin" class="mt-0.5 size-5 shrink-0 text-accent" />
                   <Plug v-else class="mt-0.5 size-5 shrink-0 text-accent" />
 
                   <div class="min-w-0 flex-1">
-                    <p class="flex items-baseline gap-2">
+                    <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span class="truncate font-medium">{{ server.name }}</span>
                       <span
                         class="rounded-sm px-1.5 font-mono text-small"
@@ -329,7 +330,7 @@ function openRaw() {
                       <template v-else>{{ server.url }}</template>
                     </p>
                     <p
-                      class="mt-1 text-small"
+                      class="mt-1 wrap-anywhere text-small"
                       :class="server.available === false ? 'text-danger' : 'text-faint'"
                     >
                       <template v-if="server.builtin">{{ t('mcp.servers.builtinDescription') }}</template>
@@ -353,22 +354,22 @@ function openRaw() {
                     </p>
                   </div>
 
-                  <div class="flex shrink-0 gap-2">
+                  <div class="col-span-2 flex min-w-0 flex-wrap gap-2 @min-[34rem]/catalog:col-span-1">
                     <!-- Edit and Delete are absent on the built-in entry, not disabled:
                          there is no `.mcp.json` entry behind it to edit or remove, and a
                          greyed button invites a click that can only ever be refused. -->
                     <button
                       v-if="!server.builtin"
-                      class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+                      class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
                       :disabled="busy === server.name"
                       @click="startEdit(server)"
                     >
                       <Pencil class="size-3.5" /> {{ t('common.edit') }}
                     </button>
                     <button
-                      class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+                      class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
                       :disabled="busy === server.name"
-                      :title="
+                      :data-vxs-tooltip="
                         server.builtin
                           ? server.enabled
                             ? t('mcp.servers.disableBuiltin')
@@ -382,11 +383,11 @@ function openRaw() {
                       <Power class="size-3.5" />
                       {{ server.enabled ? t('common.disable') : t('common.enable') }}
                     </button>
-                    <button
+                    <button :aria-label="t('mcp.servers.removeTitle')"
                       v-if="!server.builtin"
-                      class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+                      class="vxs-icon-btn vxs-icon-btn--compact items-center"
                       :disabled="busy === server.name"
-                      :title="t('mcp.servers.removeTitle')"
+                      :data-vxs-tooltip="t('mcp.servers.removeTitle')"
                       @click="remove(server)"
                     >
                       <Trash2 class="size-3.5" />
@@ -425,21 +426,21 @@ function openRaw() {
           </section>
 
           <!-- add / edit form -->
-          <section v-if="editing !== null" class="rounded-lg border border-line bg-surface p-3">
-            <h2 class="mb-3 font-medium">
+          <section v-if="editing !== null" class="vxs-page-form rounded-lg border border-line bg-surface p-3">
+            <h2 class="mb-3 vxs-type-title">
               {{ editing ? t('mcp.form.editTitle', { name: editing }) : t('mcp.form.addTitle') }}
             </h2>
 
-            <div class="space-y-3">
-              <label class="flex items-center gap-3">
-                <span class="w-24 shrink-0 text-muted">{{ t('mcp.form.name') }}</span>
+            <form class="space-y-3" @submit.prevent="submit">
+              <label class="form-row form-row--inline">
+                <span class="text-muted">{{ t('mcp.form.name') }}</span>
                 <input
                   v-model="form.name"
-                  class="flex-1 rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent"
+                  class="vxs-field vxs-compact min-w-0 font-mono"
                   placeholder="github"
                 />
               </label>
-              <p class="pl-27 text-small text-faint">
+              <p class="form-hint wrap-anywhere text-small text-faint">
                 <I18nT keypath="mcp.form.prefixHint">
                   <template #prefix>
                     <span class="font-mono">mcp__{{ form.name || 'name' }}__</span>
@@ -447,11 +448,11 @@ function openRaw() {
                 </I18nT>
               </p>
 
-              <label class="flex items-center gap-3">
-                <span class="w-24 shrink-0 text-muted">{{ t('mcp.form.transport') }}</span>
+              <label class="form-row form-row--inline">
+                <span class="text-muted">{{ t('mcp.form.transport') }}</span>
                 <select
                   v-model="form.type"
-                  class="rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+                  class="vxs-field vxs-compact min-w-0 @min-[30rem]/catalog:justify-self-start"
                 >
                   <option value="stdio">{{ t('mcp.form.transports.stdio') }}</option>
                   <option value="http">{{ t('mcp.form.transports.http') }}</option>
@@ -460,97 +461,98 @@ function openRaw() {
               </label>
 
               <template v-if="form.type === 'stdio'">
-                <label class="flex items-center gap-3">
-                  <span class="w-24 shrink-0 text-muted">{{ t('mcp.form.command') }}</span>
+                <label class="form-row form-row--inline">
+                  <span class="text-muted">{{ t('mcp.form.command') }}</span>
                   <input
                     v-model="form.command"
-                    class="flex-1 rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent"
+                    class="vxs-field vxs-compact min-w-0 font-mono"
                     placeholder="npx"
                   />
                 </label>
-                <label class="flex items-start gap-3">
-                  <span class="w-24 shrink-0 pt-1 text-muted">{{ t('mcp.form.arguments') }}</span>
+                <label class="form-row">
+                  <span class="text-muted @min-[30rem]/catalog:pt-1">{{ t('mcp.form.arguments') }}</span>
                   <textarea
                     v-model="form.args"
                     rows="3"
-                    class="flex-1 rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent"
+                    class="vxs-field min-w-0 font-mono"
                     placeholder="-y&#10;@modelcontextprotocol/server-filesystem"
                   />
                 </label>
-                <p class="pl-27 text-small text-faint">{{ t('mcp.form.argumentsHint') }}</p>
-                <label class="flex items-start gap-3">
-                  <span class="w-24 shrink-0 pt-1 text-muted">{{ t('mcp.form.environment') }}</span>
+                <p class="form-hint wrap-anywhere text-small text-faint">{{ t('mcp.form.argumentsHint') }}</p>
+                <label class="form-row">
+                  <span class="text-muted @min-[30rem]/catalog:pt-1">{{ t('mcp.form.environment') }}</span>
                   <textarea
                     v-model="form.env"
                     rows="2"
-                    class="flex-1 rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent"
+                    class="vxs-field min-w-0 font-mono"
                     placeholder="API_TOKEN=…"
                   />
                 </label>
               </template>
 
               <template v-else>
-                <label class="flex items-center gap-3">
-                  <span class="w-24 shrink-0 text-muted">URL</span>
+                <label class="form-row form-row--inline">
+                  <span class="text-muted">URL</span>
                   <input
                     v-model="form.url"
-                    class="flex-1 rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent"
+                    class="vxs-field vxs-compact min-w-0 font-mono"
                     placeholder="https://example.com/mcp"
                   />
                 </label>
-                <label class="flex items-start gap-3">
-                  <span class="w-24 shrink-0 pt-1 text-muted">{{ t('mcp.form.headers') }}</span>
+                <label class="form-row">
+                  <span class="text-muted @min-[30rem]/catalog:pt-1">{{ t('mcp.form.headers') }}</span>
                   <textarea
                     v-model="form.headers"
                     rows="2"
-                    class="flex-1 rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent"
+                    class="vxs-field min-w-0 font-mono"
                     placeholder="Authorization=Bearer …"
                   />
                 </label>
               </template>
 
-              <p class="pl-27 text-small text-faint">
+              <p class="form-hint wrap-anywhere text-small text-faint">
                 <I18nT keypath="mcp.form.keyValueHint">
                   <template #format><span class="font-mono">KEY=value</span></template>
                 </I18nT>
               </p>
 
-              <div class="flex gap-2 pl-27">
+              <div class="form-actions flex flex-wrap gap-2">
                 <button
-                  class="rounded-md border border-line bg-accent-soft px-3 py-1 hover:bg-hover disabled:opacity-50"
+                  type="submit"
+                  class="vxs-btn vxs-btn--filled vxs-compact"
                   :disabled="busy !== null"
-                  @click="submit"
                 >
                   {{ t('common.save') }}
                 </button>
                 <button
-                  class="rounded-md border border-line px-3 py-1 hover:bg-hover"
+                  type="button"
+                  class="vxs-btn vxs-btn--outlined vxs-compact"
                   @click="editing = null"
                 >
                   {{ t('common.cancel') }}
                 </button>
               </div>
-            </div>
+            </form>
           </section>
         </template>
 
         <section class="vxs-enter">
-          <h2 class="mb-2 font-medium">{{ t('mcp.agents.title') }}</h2>
+          <h2 class="mb-2 vxs-type-title">{{ t('mcp.agents.title') }}</h2>
           <div class="space-y-3 rounded-lg border border-line bg-surface p-3">
-            <label class="flex items-start gap-3">
+            <label class="vxs-choice flex items-start gap-3">
               <input
                 type="checkbox"
-                class="mt-1 accent-[var(--vxs-accent)]"
+                class="vxs-check mt-1"
                 :checked="overview?.strict ?? true"
                 :disabled="busy !== null"
                 @change="setStrict(($event.target as HTMLInputElement).checked)"
               />
               <span>
                 {{ t('mcp.agents.strict') }}
-                <span class="block text-small text-faint">{{ t('mcp.agents.strictHint') }}</span>
+                <span class="vxs-page-prose block text-small text-faint">{{ t('mcp.agents.strictHint') }}</span>
               </span>
             </label>
-            <p class="text-small text-faint">
+            <p class="vxs-page-prose text-small text-faint">
               <I18nT keypath="mcp.agents.autoAllowed">
                 <template #rule><span class="font-mono">mcp__&lt;name&gt;</span></template>
               </I18nT>
@@ -560,7 +562,7 @@ function openRaw() {
 
         <section class="vxs-enter">
           <button
-            class="inline-flex items-center gap-1.5 text-muted hover:text-primary"
+            class="vxs-btn vxs-btn--text vxs-compact inline-flex items-center gap-1.5"
             @click="showRaw ? (showRaw = false) : openRaw()"
           >
             <FileJson class="size-3.5" />
@@ -572,18 +574,18 @@ function openRaw() {
               v-model="rawDraft"
               rows="14"
               spellcheck="false"
-              class="w-full rounded-md border border-line bg-inset p-2 font-mono text-[12px] outline-none focus:border-accent"
+              class="vxs-field w-full font-mono text-[12px]"
             />
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button
-                class="rounded-md border border-line bg-accent-soft px-3 py-1 hover:bg-hover disabled:opacity-50"
+                class="vxs-btn vxs-btn--outlined vxs-compact"
                 :disabled="busy !== null || !rawDirty"
                 @click="saveRaw"
               >
                 {{ t('mcp.raw.save') }}
               </button>
               <button
-                class="rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
+                class="vxs-btn vxs-btn--outlined vxs-compact"
                 :disabled="!rawDirty"
                 @click="rawDraft = overview?.text ?? ''"
               >
@@ -597,3 +599,26 @@ function openRaw() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.form-row {
+  display: grid;
+  align-items: start;
+  gap: var(--vxs-space-1);
+}
+
+@container catalog (inline-size >= 30rem) {
+  .form-row {
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: var(--vxs-space-3);
+  }
+
+  .form-row--inline {
+    align-items: center;
+  }
+
+  .form-hint, .form-actions {
+    padding-inline-start: calc(8rem + var(--vxs-space-3));
+  }
+}
+</style>

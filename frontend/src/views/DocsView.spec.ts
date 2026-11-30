@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-/** Mounted Documents close/transfer invariants (dev spec §5.3, block-editor spec §8.2).
- * Real BlockEditor, ProseMirror, Yjs room and docs store; no native Electron transfer claim.
+/** Mounted Documents close/transfer invariants (dev spec §5.3, block-editor spec §8.2)
+ * and system motion preference. Real editor, Yjs room, docs store and graph simulation;
+ * no native Electron transfer or visual-motion claims.
  */
 import type { Editor } from '@tiptap/core'
 import { Slice } from '@tiptap/pm/model'
@@ -15,8 +16,11 @@ import { ProjectSession, rendererSession } from '@/session/project-session'
 import type { RemoteBindingChange } from '@/ws/events'
 import { ApiError } from '@/api/client'
 import { rendererCloseBarrier } from '@/desktop/close-barrier'
+import { t } from '@/i18n'
 import { seedUpdate } from '@/lib/collab/seed'
 import { CollabSession, toBase64, type OpenOptions, type SocketLike } from '@/lib/collab/session'
+import { outlineOf } from '@/lib/editor/outline'
+import { installPlainTooltips } from '@/lib/plain-tooltip'
 import BlockEditor from '@/components/docs/BlockEditor.vue'
 import { useDocsStore } from '@/stores/docs'
 import { useSyncStore } from '@/stores/sync'
@@ -74,16 +78,12 @@ vi.mock('@/lib/collab/session', async importOriginal => ({
   openSession: roomApi.open,
 }))
 
-// Keep the actual document/editor stack; unrelated navigation/panel furniture is inert.
-vi.mock('@/components/layout/SidePane.vue', async () => {
-  const { h, defineComponent } = await import('vue')
-  return { default: defineComponent({ setup: (_, { slots }) =>
-    () => h('aside', [slots.actions?.(), slots.top?.(), slots.default?.()]) }) }
-})
+// Keep the actual document/editor stack and list-detail shell; unrelated furniture is inert.
 vi.mock('@/components/docs/DocTree.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/docs/DocSidePanel.vue', () => ({ default: { render: () => null } }))
 
 const { default: DocsView } = await import('./DocsView.vue')
+const { default: DocsGraphView } = await import('./DocsGraphView.vue')
 const PATH = 'one.md'
 const SOURCE = '# Document\n\nA paragraph.\n'
 
@@ -108,6 +108,16 @@ let rooms: CollabSession[]
 let extraGuards: (() => void)[]
 let blockApps: App[]
 let extraPinia: Pinia[]
+const resizeCallbacks = new Map<Element, ResizeObserverCallback>()
+
+function resizeWorkspace(width: number) {
+  const target = root.querySelector('aside.vxs-pane')!.parentElement!
+  const callback = resizeCallbacks.get(target)
+  expect(callback).toBeDefined()
+  const box = [{ inlineSize: width, blockSize: 480 }]
+  callback!([{ target, contentRect: new DOMRect(0, 0, width, 480), borderBoxSize: box, contentBoxSize: box, devicePixelContentBoxSize: box }], {} as ResizeObserver)
+  return nextTick()
+}
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -128,6 +138,13 @@ beforeEach(() => {
   blockApps = []
   extraPinia = []
   vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+    observe(target: Element) { resizeCallbacks.set(target, this.callback) }
+    disconnect() {
+      for (const [target, callback] of resizeCallbacks) if (callback === this.callback) resizeCallbacks.delete(target)
+    }
+  })
 })
 
 afterEach(async () => {
@@ -191,6 +208,62 @@ function editor(): Editor {
 function edit(text = 'Edited ') {
   editor().commands.insertContentAt(1, text)
 }
+
+it('switches at the measured 599/600 boundary without replacing the dirty document editor', async () => {
+  const docs = await mount()
+  const instance = editor()
+  const editorNode = instance.view.dom
+  const pane = root.querySelector<HTMLElement>('aside.vxs-pane')!
+  const workspace = root.querySelector<HTMLElement>('.docs-workspace')!
+  const separator = () => root.querySelector('[role="separator"]')
+  const back = workspace.querySelector<HTMLButtonElement>('button')!
+  edit('Unsaved ')
+
+  await resizeWorkspace(600)
+  expect(separator()?.getAttribute('aria-label')).toBe(t('ui.resize.drag'))
+  expect(pane.style.display).not.toBe('none')
+  expect(workspace.style.display).not.toBe('none')
+
+  await resizeWorkspace(599)
+  expect(separator()).toBeNull()
+  expect(pane.style.display).toBe('none')
+  expect(back.textContent?.trim()).toBe(t('docs.title'))
+  back.click()
+  await flush()
+  expect(document.activeElement).toBe(pane.querySelector('[tabindex="-1"]'))
+  expect(workspace.style.display).toBe('none')
+  expect(docs.open?.path).toBe(PATH)
+  expect(docs.dirty).toBe(true)
+
+  const open = pane.querySelector<HTMLButtonElement>('button[aria-controls]')!
+  expect(open.textContent?.trim()).toContain(t('common.open'))
+  expect(open.getAttribute('aria-controls')).toBe(workspace.id)
+  open.click()
+  await flush()
+  expect(document.activeElement).toBe(back)
+  expect(workspace.style.display).not.toBe('none')
+  expect(editor()).toBe(instance)
+  expect(root.querySelector('.ProseMirror')).toBe(editorNode)
+  expect(editorNode.textContent).toContain('Unsaved ')
+  expect(api.saveDoc).not.toHaveBeenCalled()
+})
+
+it('keeps an existing live room connected while its editor is hidden and restored', async () => {
+  const { room, close } = liveRoom()
+  await mount(room)
+  const instance = editor()
+  const workspace = root.querySelector<HTMLElement>('.docs-workspace')!
+  await resizeWorkspace(320)
+  workspace.querySelector<HTMLButtonElement>('button')!.click()
+  await flush()
+  expect(workspace.style.display).toBe('none')
+  expect(close).not.toHaveBeenCalled()
+  await resizeWorkspace(600)
+  expect(workspace.style.display).not.toBe('none')
+  expect(editor()).toBe(instance)
+  expect(close).not.toHaveBeenCalled()
+  expect(roomApi.open).toHaveBeenCalledTimes(1)
+})
 function blur(relatedTarget: EventTarget | null = null) {
   editor().view.dom.dispatchEvent(new FocusEvent('blur', { relatedTarget }))
 }
@@ -225,6 +298,223 @@ async function mountedBlock(room?: CollabSession) {
   const instance = captured.editors.at(-1)!.value!
   return { exposed: exposed.value!, instance, dirty, change, host }
 }
+
+function motionPreference(initial = false) {
+  const query = Object.assign(new EventTarget(), { matches: initial })
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => (
+    media === '(prefers-reduced-motion: reduce)' ? query : new EventTarget()
+  )))
+  return {
+    query,
+    set(matches: boolean) {
+      query.matches = matches
+      query.dispatchEvent(Object.assign(new Event('change'), { matches }))
+    },
+  }
+}
+
+it('reads the system motion preference at every outline jump, without remounting the editor', async () => {
+  const motion = motionPreference()
+  const { exposed, instance } = await mountedBlock()
+  const [heading] = outlineOf(instance.state.doc)
+  const element = instance.view.dom.querySelector('h1')!
+  const scroll = vi.fn()
+  Object.defineProperty(element, 'scrollIntoView', { value: scroll })
+
+  exposed.scrollTo(heading)
+  motion.set(true)
+  exposed.scrollTo(heading)
+  motion.set(false)
+  exposed.scrollTo(heading)
+
+  expect(scroll.mock.calls).toEqual([
+    [{ block: 'start', behavior: 'smooth' }],
+    [{ block: 'start', behavior: 'instant' }],
+    [{ block: 'start', behavior: 'smooth' }],
+  ])
+})
+
+async function mountGraph() {
+  api.docsGraph.mockResolvedValue({
+    nodes: [
+      { path: PATH, title: 'Document', in_degree: 0, out_degree: 1 },
+      { path: 'two.md', title: 'Other', in_degree: 1, out_degree: 0 },
+    ],
+    edges: [{ source: PATH, target: 'two.md' }],
+  })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600))
+  const pending = new Map<number, FrameRequestCallback>()
+  let nextFrame = 0
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    pending.set(++nextFrame, callback)
+    return nextFrame
+  })
+  const cancel = vi.fn((id: number) => { pending.delete(id) })
+  vi.stubGlobal('cancelAnimationFrame', cancel)
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/docs/graph', name: 'docs-graph', component: DocsGraphView },
+  ] })
+  await router.push({ name: 'docs-graph' })
+  app = createApp({ render: () => h(RouterView) }).use(pinia).use(router)
+  app.mount(root)
+  await flush()
+  const svg = root.querySelector<SVGSVGElement>('svg[role="group"]')!
+  expect(svg).toBeTruthy()
+  Object.defineProperty(svg, 'setPointerCapture', { value: vi.fn() })
+  const world = svg.querySelector('g[transform]')!
+  const [node, otherNode] = world.querySelectorAll('[data-doc-node]')
+  return {
+    svg, node, otherNode, pending, cancel,
+    camera: () => world.getAttribute('transform'),
+    fit: () => root.querySelector<HTMLButtonElement>(`[aria-label="${t('docs.graphPage.fit')}"]`)!.click(),
+    pointer: (target: Element, type: string, clientX: number, clientY: number) =>
+      target.dispatchEvent(new MouseEvent(type, { clientX, clientY, button: 0, bubbles: true })),
+    drawFrame: async () => {
+      const callbacks = [...pending.values()]
+      pending.clear()
+      for (const callback of callbacks) callback(0)
+      await nextTick()
+    },
+  }
+}
+
+it('cancels the pending graph fit on a live reduce change and uses the current preference on later fits', async () => {
+  const motion = motionPreference()
+  const subscribe = vi.spyOn(motion.query, 'addEventListener')
+  const unsubscribe = vi.spyOn(motion.query, 'removeEventListener')
+  const graph = await mountGraph()
+  await graph.drawFrame()
+  expect(graph.pending.size).toBe(1)
+  const frameId = [...graph.pending.keys()][0]
+  const before = graph.camera()
+
+  motion.set(true)
+  await nextTick()
+  expect(graph.cancel).toHaveBeenCalledWith(frameId)
+  const settled = graph.camera()
+  expect(settled).not.toBe(before)
+  expect(graph.pending.size).toBe(0)
+  graph.svg.dispatchEvent(new WheelEvent('wheel', { clientX: 400, clientY: 300, deltaY: 150 }))
+  await nextTick()
+  expect(graph.camera()).not.toBe(settled)
+  graph.fit()
+  await nextTick()
+  expect(graph.camera()).toBe(settled)
+  expect(graph.pending.size).toBe(0)
+
+  motion.set(false)
+  expect(graph.pending.size).toBe(0)
+  graph.fit()
+  expect(graph.pending.size).toBe(1)
+  app!.unmount()
+  app = undefined
+  expect(graph.pending.size).toBe(0)
+  expect(subscribe).toHaveBeenCalledTimes(1)
+  expect(unsubscribe).toHaveBeenCalledWith('change', subscribe.mock.calls[0][1])
+})
+
+it('keeps the captured graph drag direct when reduce is enabled and does not auto-fit after release', async () => {
+  const motion = motionPreference()
+  const graph = await mountGraph()
+  const camera = graph.camera()
+  expect(camera).toBe('translate(400 300) scale(1)')
+  const otherPosition = graph.otherNode.getAttribute('transform')
+  graph.pointer(graph.node, 'pointerdown', 420, 330)
+  graph.pointer(graph.svg, 'pointermove', 440, 350)
+  expect(graph.pending.size).toBe(1)
+
+  motion.set(true)
+  await nextTick()
+  expect(graph.node.getAttribute('transform')).toBe('translate(40 50)')
+  expect(graph.camera()).toBe(camera)
+  expect(graph.pending.size).toBe(0)
+
+  graph.pointer(graph.svg, 'pointermove', 480, 390)
+  await nextTick()
+  expect(graph.node.getAttribute('transform')).toBe('translate(80 90)')
+  expect(graph.otherNode.getAttribute('transform')).toBe(otherPosition)
+  expect(graph.pending.size).toBe(0)
+
+  graph.pointer(graph.svg, 'pointerup', 480, 390)
+  await nextTick()
+  expect(graph.camera()).toBe(camera)
+  expect(graph.pending.size).toBe(0)
+  expect(api.doc).not.toHaveBeenCalled()
+})
+
+it('defers an interrupted graph settle through a held pan, without recentering on release', async () => {
+  const motion = motionPreference()
+  const graph = await mountGraph()
+  const start = graph.node.getAttribute('transform')
+  graph.pointer(graph.svg, 'pointerdown', 420, 330)
+  motion.set(true)
+  graph.pointer(graph.svg, 'pointermove', 440, 350)
+  await nextTick()
+  const panned = graph.camera()
+  expect(graph.node.getAttribute('transform')).toBe(start)
+  expect(graph.pending.size).toBe(0)
+
+  graph.pointer(graph.svg, 'pointerup', 440, 350)
+  await nextTick()
+  expect(graph.node.getAttribute('transform')).not.toBe(start)
+  expect(graph.camera()).toBe(panned)
+  expect(graph.pending.size).toBe(0)
+})
+
+it('dismisses the tooltip and then the selection toolbar; Alt+F10 reopens without reselecting', async () => {
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(500)
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(400)
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(180, 100, 32, 32))
+  extraGuards.push(installPlainTooltips(document))
+
+  const { instance } = await mountedBlock()
+  const { dom } = instance.view
+  vi.spyOn(instance.view, 'coordsAtPos').mockReturnValue({ top: 170, bottom: 190, left: 180, right: 210 })
+  const press = (key: string, altKey = false) =>
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, altKey, bubbles: true, cancelable: true }))
+  const toolbar = () => document.querySelector('[data-selection-toolbar]')
+  const tooltip = () => document.querySelector('.vxs-tooltip')
+
+  dom.focus()
+  instance.commands.setTextSelection({ from: 1, to: 4 })
+  const selected = instance.state.selection
+  await flush()
+  press('F10', true)
+  await flush()
+  const bold = toolbar()?.querySelector('button')
+  expect(bold).toBeTruthy()
+  expect(document.activeElement).toBe(bold)
+  expect(tooltip()).not.toBeNull()
+
+  press('Escape')
+  await flush()
+  expect(tooltip()).toBeNull()
+  expect(document.activeElement).toBe(bold)
+  expect(toolbar()).not.toBeNull()
+
+  press('Escape')
+  await vi.advanceTimersByTimeAsync(100)
+  await flush()
+  expect(document.activeElement).toBe(dom)
+  expect(instance.state.selection.eq(selected)).toBe(true)
+  expect(toolbar()).toBeNull()
+  instance.view.dispatch(instance.state.tr.setMeta('unrelated', true))
+  await flush()
+  expect(toolbar()).toBeNull()
+
+  press('F10', true)
+  await flush()
+  expect(document.activeElement).toBe(toolbar()?.querySelector('button'))
+  expect(instance.state.selection.eq(selected)).toBe(true)
+  press('Escape')
+  press('Escape')
+  await vi.advanceTimersByTimeAsync(100)
+  await flush()
+  expect(toolbar()).toBeNull()
+  instance.commands.setTextSelection({ from: 2, to: 5 })
+  await flush()
+  expect(toolbar()).not.toBeNull()
+})
 
 describe('I8 frozen materialization from real mounted BlockEditors', () => {
   it('materializes BOTH mounted peers after the final scribe save and ACKs only their own receipts', async () => {
@@ -999,12 +1289,12 @@ describe('I8 local mounted lease/flush handshake (production R3 remains closed)'
     api.doc.mockImplementation(async path => detail(path, api.saveDoc.mock.calls.at(-1)?.[1] ?? SOURCE))
     edit('Must survive rename ')
     await flush()
-    root.querySelector<HTMLButtonElement>('header button')!.click()
+    root.querySelector<HTMLButtonElement>('.docs-header button')!.click()
     await flush()
-    const input = root.querySelector<HTMLInputElement>('header input')!
+    const input = root.querySelector<HTMLInputElement>('.docs-header input')!
     input.value = 'moved.md'
     input.dispatchEvent(new Event('input', { bubbles: true }))
-    root.querySelector('header form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    root.querySelector('.docs-header form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await flush()
     expect(api.moveDoc).not.toHaveBeenCalled()
     expect(editor().getText()).toContain('Must survive rename ')

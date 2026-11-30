@@ -62,7 +62,6 @@ const props = withDefaults(
      * focus target there and moves a cursor between rows itself.
      */
     focusable?: boolean
-    title?: string
   }>(),
   {
     expanded: false,
@@ -75,7 +74,6 @@ const props = withDefaults(
     iconColor: null,
     vcsPath: null,
     focusable: false,
-    title: undefined,
   },
 )
 
@@ -128,43 +126,48 @@ const iconClass = computed(() => {
 })
 
 function onKeydown(event: KeyboardEvent): void {
-  if (!props.focusable || (event.key !== 'Enter' && event.key !== ' ')) return
-  event.preventDefault()
-  emit('click', event)
+  if (!props.focusable || event.target !== event.currentTarget) return
+  if (props.isDir && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+    event.preventDefault()
+    if (props.expanded !== (event.key === 'ArrowRight')) emit('toggle')
+  } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    event.preventDefault()
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    emit('context', new MouseEvent('contextmenu', { clientX: rect.left + 8, clientY: rect.bottom }))
+  } else if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    emit('click', event)
+  }
 }
 </script>
 
 <template>
-  <!-- `vxs-row`: under the pointer the row's content nudges 2px along while its fill stays put
-       (`base.css`, the motion section) — which is why the right padding is never under 2px. -->
   <div
-    class="vxs-row flex cursor-default items-center gap-1 rounded-sm pr-2 select-none"
-    :class="[
-      selected ? 'bg-accent-soft text-primary' : 'hover:bg-hover',
-      active && !selected ? 'bg-hover' : '',
-      dimmed ? 'opacity-50' : '',
-      focusable
-        ? 'outline-none focus-visible:ring-1 focus-visible:ring-accent focus-visible:ring-inset'
-        : '',
-    ]"
-    :style="{ paddingLeft: `${depth * 12 + 4}px`, height: 'var(--vxs-row-height)' }"
+    class="tree-row vxs-list-action flex cursor-default items-center gap-1 pr-2 select-none"
+    :class="{ 'opacity-50': dimmed }"
+    :data-selected="selected || active || undefined"
+    :style="{ paddingInlineStart: depth * 12 + 4 + 'px' }"
     :role="focusable ? 'button' : undefined"
     :tabindex="focusable ? 0 : undefined"
-    :title="title"
+    :aria-current="focusable && selected ? 'true' : undefined"
+    :aria-expanded="focusable && isDir ? expanded : undefined"
     @click="emit('click', $event)"
     @keydown="onKeydown"
     @contextmenu.prevent.stop="emit('context', $event)"
   >
     <button
       v-if="isDir"
-      class="grid size-4 shrink-0 place-items-center text-faint hover:text-primary"
+      type="button"
+      class="tree-disclosure vxs-icon-btn vxs-icon-btn--compact"
       :tabindex="focusable ? -1 : undefined"
+      :aria-expanded="expanded"
+      :aria-label="t(expanded ? 'ui.treeRow.collapse' : 'ui.treeRow.expand', { name })"
       @click.stop="emit('toggle')"
     >
       <!-- One chevron that turns (`vxs-chevron`, `base.css`), not two glyphs swapped. -->
       <ChevronRight class="vxs-chevron size-3.5" :class="expanded ? 'rotate-90' : ''" />
     </button>
-    <span v-else class="size-4 shrink-0" />
+    <span v-else class="tree-indent shrink-0" />
 
     <component
       :is="icon"
@@ -180,14 +183,26 @@ function onKeydown(event: KeyboardEvent): void {
       v-else-if="mark"
       class="ml-auto shrink-0 font-mono text-[10px]"
       :class="mark.class"
-      :title="mark.label"
+      :data-vxs-tooltip="mark.label"
       >{{ mark.letter }}</span
     >
     <span
       v-else-if="dirtyUnder"
       class="ml-auto shrink-0 text-[10px] text-warning"
-      :title="dirtyTitle"
+      :data-vxs-tooltip="dirtyTitle"
       >•</span
     >
   </div>
 </template>
+
+<style scoped>
+.tree-row { block-size: var(--vxs-row-height); }
+.tree-disclosure, .tree-indent { inline-size: 28px; }
+.tree-disclosure { min-block-size: 28px; }
+.tree-row:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) {
+  .tree-row { block-size: max(var(--vxs-row-height), var(--vxs-control-touch)); }
+  .tree-disclosure { inline-size: var(--vxs-control-touch); min-block-size: var(--vxs-control-touch); }
+  .tree-indent { inline-size: var(--vxs-control-touch); }
+}
+</style>

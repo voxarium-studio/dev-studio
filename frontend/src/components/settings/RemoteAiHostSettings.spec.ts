@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import { t } from '@/i18n'
 import RemoteAiAccessSettings from './RemoteAiAccessSettings.vue'
 
 vi.mock('@/api/client', () => ({ api: { projectRemote: vi.fn(async () => null) } }))
@@ -31,6 +32,11 @@ afterEach(() => {
 
 async function flush() {
   for (let index = 0; index < 28; index++) { await Promise.resolve(); await nextTick() }
+}
+function deferredResponse() {
+  let respond!: (response: Response) => void
+  const pending = new Promise<Response>(resolve => { respond = resolve })
+  return { pending, respond }
 }
 async function mount() {
   root = document.createElement('div')
@@ -109,4 +115,71 @@ it('reads back an ambiguous host write once without replaying it or opening Prod
   await click('host-toggle')
   expect(calls).toEqual([[path, 'GET', undefined], [path, 'PUT', { enabled: true }], [path, 'GET', undefined]])
   expect(root.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true')
+})
+
+it.each([
+  { result: 'still on', status: on, moveFocus: false },
+  { result: 'now off', status: off, moveFocus: true },
+  { result: 'unavailable', status: null, moveFocus: false },
+])('keeps the switch and focus stable through a 503 until readback ($result)', async ({ status, moveFocus }) => {
+  const write = deferredResponse()
+  const readback = deferredResponse()
+  const calls: [string, unknown][] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/ai-access/registrations') return Response.json({ registrations: [] })
+    if (url === '/api/ai-access/exports') return Response.json({ exports: [] })
+    expect(url).toBe(path)
+    const method = init?.method ?? 'GET'
+    calls.push([method, init?.body ? JSON.parse(String(init.body)) : undefined])
+    if (calls.length === 1) return Response.json(on)
+    return method === 'PUT' ? write.pending : readback.pending
+  }))
+  await mount()
+  const toggle = root.querySelector<HTMLButtonElement>('[role="switch"]')!
+  const track = toggle.querySelector('.vxs-switch-track')!
+  const handle = track.querySelector('.vxs-switch-thumb')
+  const statusText = () => root.querySelector('[role="status"]')?.textContent?.trim()
+  const expectPendingOn = () => {
+    expect(document.activeElement).toBe(toggle)
+    expect(toggle.disabled).toBe(false)
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(toggle.getAttribute('aria-disabled')).toBe('true')
+    expect(statusText()).toBe(t('aiAccess.owner.busy'))
+  }
+  expect(track.getAttribute('aria-hidden')).toBe('true')
+  expect(handle).not.toBeNull()
+  expect(toggle.getAttribute('aria-checked')).toBe('true')
+  expect(statusText()).toBe(t('aiAccess.host.on'))
+  toggle.focus()
+  toggle.click()
+  toggle.click()
+  await flush()
+  expectPendingOn()
+  toggle.click()
+  const mutation = ['PUT', { enabled: false }]
+  const get = ['GET', undefined]
+  expect(calls).toEqual([get, mutation])
+
+  write.respond(Response.json({ detail: { code: 'offline' } }, { status: 503 }))
+  await flush()
+  expectPendingOn()
+  toggle.click()
+  expect(calls).toEqual([get, mutation, get])
+
+  const nextFocus = moveFocus ? root.querySelector('summary')! : toggle
+  if (moveFocus) nextFocus.focus()
+  expect(document.activeElement).toBe(nextFocus)
+  readback.respond(status ? Response.json(status) : Response.json({}, { status: 503 }))
+  await flush()
+  expect(document.activeElement).toBe(nextFocus)
+  expect(toggle.getAttribute('aria-disabled')).toBe(String(!status))
+  // A failed read cannot establish "off": show the last confirmation, but report
+  // that we could not confirm current state and keep writes blocked.
+  expect(toggle.getAttribute('aria-checked')).toBe(String(status?.enabled ?? on.enabled))
+  expect(statusText()).toBe(t(status ? (status.enabled ? 'aiAccess.host.on' : 'aiAccess.host.off') : 'aiAccess.host.unconfirmed'))
+  expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe(t('aiAccess.host.offline'))
+  expect(toggle.querySelectorAll('.vxs-switch-thumb')).toHaveLength(1)
+  expect(toggle.querySelector('.vxs-switch-thumb')).toBe(handle)
+  if (!status) toggle.click()
+  expect(calls).toEqual([get, mutation, get])
 })

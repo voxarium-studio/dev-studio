@@ -132,17 +132,17 @@ async function remove(): Promise<void> {
       </div>
       <p v-if="error" role="alert" class="text-small text-danger">{{ t(error) }}</p>
       <div class="flex flex-wrap justify-end gap-2">
-        <button type="button" data-testid="remote-delete-cancel" class="rounded-md border border-line px-3 py-1.5 hover:bg-hover" @click="close">
+        <button type="button" data-testid="remote-delete-cancel" class="vxs-btn vxs-btn--outlined vxs-compact" @click="close">
           {{ t('settings.remoteServers.cancel') }}
         </button>
-        <button v-if="!confirming" type="button" data-testid="remote-delete-review" class="rounded-md border border-line px-3 py-1.5 text-danger hover:bg-hover disabled:opacity-50" :disabled="disabled" @click="proceed">
+        <button v-if="!confirming" type="button" data-testid="remote-delete-review" class="vxs-btn vxs-btn--text vxs-btn--danger vxs-compact" :disabled="disabled" @click="proceed">
           {{ t('settings.remoteServers.delete.continue') }}
         </button>
         <template v-else>
-          <button type="button" data-testid="remote-delete-back" class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50" :disabled="busy" @click="back">
+          <button type="button" data-testid="remote-delete-back" class="vxs-btn vxs-btn--outlined vxs-compact" :disabled="busy" @click="back">
             {{ t('settings.remoteServers.changeUrl.back') }}
           </button>
-          <button type="button" data-testid="remote-delete-confirm" class="flex items-center gap-2 rounded-md border border-line px-3 py-1.5 text-danger hover:bg-hover disabled:opacity-50" :disabled="disabled || !confirmed" @click="remove">
+          <button type="button" data-testid="remote-delete-confirm" class="vxs-btn vxs-btn--text vxs-btn--danger vxs-compact flex items-center gap-2" :disabled="disabled || !confirmed" @click="remove">
             <Loader2 v-if="busy" class="size-3.5 animate-spin" aria-hidden="true" />
             {{ t(busy ? 'settings.remoteServers.delete.deleting' : 'settings.remoteServers.delete.confirm') }}
           </button>

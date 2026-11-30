@@ -22,7 +22,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import ResizeHandle from '@/components/ui/ResizeHandle.vue'
-import { clampPaneWidth, paneWidth } from '@/lib/pane-width'
+import { clampPaneWidth, MIN_REMAINDER, paneWidth } from '@/lib/pane-width'
 
 // `inheritAttrs` is deliberately *left alone*. A two-root component cannot auto-inherit
 // attributes, and Vue warns about that in development — but only while `inheritAttrs` is
@@ -44,9 +44,12 @@ const props = withDefaults(
     defaultWidth: number
     min?: number
     max?: number
+    /** Only the detail is presented when there is not room for the split. */
+    detailActive?: boolean
   }>(),
   { min: 200, max: 560 },
 )
+const emit = defineEmits<{ 'update:compact': [compact: boolean] }>()
 
 /**
  * The width the user *picked* and the width that *fits* are two different numbers, and
@@ -84,12 +87,20 @@ let observer: ResizeObserver | undefined
 onMounted(() => {
   const parent = pane.value?.parentElement
   if (!parent) return
+  const initial = parent.clientWidth
+  if (initial) row.value = initial
+  if (typeof ResizeObserver === 'undefined') return
   observer = new ResizeObserver(([entry]) => (row.value = entry.contentRect.width))
   observer.observe(parent)
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-const width = computed(() => clampPaneWidth(chosen.value, props.min, props.max, row.value))
+// The 5px ResizeHandle is a separate flex item. Keep the actual detail at least
+// MIN_REMAINDER wide, not counting the seam or the Studio's variable rail (§7).
+const available = computed(() => row.value - 5)
+const compact = computed(() => row.value < 600 || available.value < props.min + MIN_REMAINDER)
+watch(compact, (value) => emit('update:compact', value), { immediate: true })
+const width = computed(() => clampPaneWidth(chosen.value, props.min, props.max, available.value))
 
 /**
  * A drag emits a width per frame and `localStorage.setItem` is synchronous, so the write
@@ -104,7 +115,7 @@ watch(chosen, (value) => {
   pending = setTimeout(() => window.localStorage.setItem(props.storageKey, String(value)), 250)
 })
 
-const style = computed(() => ({ width: `${width.value}px` }))
+const style = computed(() => ({ width: compact.value ? '100%' : `${width.value}px` }))
 </script>
 
 <template>
@@ -112,15 +123,18 @@ const style = computed(() => ({ width: `${width.value}px` }))
        pane — it is what actually scrolls. -->
   <aside
     ref="pane"
+    v-show="!compact || !detailActive"
     class="vxs-pane flex shrink-0 flex-col overflow-hidden rounded-lg bg-surface"
     :style="style"
   >
     <!-- Not `vxs-pane`: on a `<header>` that class names a *page* header. This one is the
          pane's own, on the page header's ground, with its title set as a caption — the tree
          under it is what the pane is about. -->
-    <header class="pane-head flex items-center gap-1 border-b border-pane px-3 py-2">
-      <span class="flex-1 truncate text-small tracking-wide text-muted uppercase">{{ title }}</span>
-      <slot name="actions" />
+    <header class="pane-head flex shrink-0 flex-wrap items-center gap-1 border-b border-pane px-3 py-2">
+      <h1 class="vxs-type-headline min-w-0 flex-1 basis-28 break-words">{{ title }}</h1>
+      <div v-if="$slots.actions" class="ml-auto flex max-w-full flex-wrap items-center gap-1">
+        <slot name="actions" />
+      </div>
     </header>
 
     <!-- Fixed strips between the header and the scroller — an error, a create form, a
@@ -143,13 +157,14 @@ const style = computed(() => ({ width: `${width.value}px` }))
        a computed, and the difference between the two is only ever the viewport ceiling, which
        the handle applies to its own emission anyway. -->
   <ResizeHandle
+    v-if="!compact"
     :model-value="width"
     side="right"
     :min="min"
     :max="max"
     :seam="false"
     :reset-to="defaultWidth"
-    :available="row"
+    :available="available"
     @update:model-value="chosen = $event"
   />
 </template>

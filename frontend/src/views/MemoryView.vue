@@ -420,47 +420,47 @@ async function reveal(path: string): Promise<void> {
 
 <template>
   <div class="h-full overflow-auto">
-    <header class="vxs-pane flex items-center gap-3 border-b border-pane bg-surface px-pane py-2">
-      <div class="min-w-0 flex-1">
-        <h1 class="text-title font-medium">{{ t('memory.title') }}</h1>
+    <header class="vxs-pane flex flex-wrap items-center gap-3 border-b border-pane bg-surface px-pane py-2">
+      <div class="min-w-0 grow basis-48">
+        <h1 class="vxs-type-headline">{{ t('memory.title') }}</h1>
         <p class="truncate text-small text-faint">{{ folder }}</p>
       </div>
       <button
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+        class="vxs-btn vxs-btn--outlined vxs-compact inline-flex shrink-0 items-center gap-1.5"
         :disabled="store.loading"
         @click="store.refresh()"
       >
         <RefreshCw class="size-3.5" :class="{ 'animate-spin': store.loading }" /> {{ t('common.refresh') }}
       </button>
       <button
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover"
-        :title="t('memory.openFolderTitle', { folder })"
+        class="vxs-btn vxs-btn--outlined vxs-compact inline-flex shrink-0 items-center gap-1.5"
+        :data-vxs-tooltip="t('memory.openFolderTitle', { folder })"
         @click="reveal(folder)"
       >
         <FolderOpen class="size-3.5" /> {{ t('memory.openFolder') }}
       </button>
     </header>
 
-    <p v-if="error ?? store.error" class="bg-danger-soft px-pane py-1 text-danger">
+    <p v-if="error ?? store.error" class="bg-danger-soft px-pane py-1 wrap-anywhere text-danger">
       {{ error ?? store.error }}
     </p>
 
     <p v-else-if="notice" class="bg-accent-soft px-pane py-1 text-primary">{{ notice }}</p>
 
-    <div class="max-w-3xl space-y-6 p-pane">
+    <div class="@container/catalog vxs-page-list space-y-6 p-pane">
       <LoadingBars v-if="store.loading && !overview" />
 
       <template v-else-if="overview">
-        <p class="vxs-enter text-muted">{{ t('memory.intro', { folder }) }}</p>
+        <p class="vxs-page-prose vxs-enter text-muted">{{ t('memory.intro', { folder }) }}</p>
 
         <!-- What agents are actually sent: the switch, the cap, and the index under it. -->
         <section class="vxs-enter">
-          <h2 class="mb-2 font-medium">{{ t('memory.sharing.title') }}</h2>
+          <h2 class="mb-2 vxs-type-title">{{ t('memory.sharing.title') }}</h2>
           <div class="space-y-3 rounded-lg border border-line bg-surface p-3">
-            <label class="flex items-start gap-2">
+            <label class="vxs-choice flex items-start gap-2">
               <input
                 type="checkbox"
-                class="mt-1 accent-[var(--vxs-accent)]"
+                class="vxs-check mt-1"
                 :checked="overview.enabled"
                 :disabled="busy !== null"
                 @change="toggleEnabled"
@@ -480,7 +480,7 @@ async function reveal(path: string): Promise<void> {
                   :min="CAP_MIN"
                   :max="CAP_MAX"
                   step="500"
-                  class="w-28 rounded-md border bg-inset px-2 py-1 outline-none focus:border-accent disabled:opacity-50"
+                  class="vxs-field vxs-compact w-28"
                   :class="capValid ? 'border-line' : 'border-danger'"
                   :disabled="busy !== null"
                   @change="commitCap"
@@ -520,7 +520,7 @@ async function reveal(path: string): Promise<void> {
               </div>
 
               <details class="pl-6">
-                <summary class="cursor-pointer text-small text-muted">{{ t('memory.sharing.preview') }}</summary>
+                <summary class="vxs-disclosure cursor-pointer text-small text-muted">{{ t('memory.sharing.preview') }}</summary>
                 <div v-if="overview.index.text" class="code-copy-block mt-2">
                   <pre class="memory-mono max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-inset p-2">{{ overview.index.text }}</pre>
                   <CodeCopyButton :text="overview.index.text" />
@@ -533,18 +533,18 @@ async function reveal(path: string): Promise<void> {
         </section>
 
         <section class="vxs-enter">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="font-medium">{{ t('memory.list.title') }}</h2>
-            <div class="flex gap-2">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 class="vxs-type-title">{{ t('memory.list.title') }}</h2>
+            <div class="flex flex-wrap gap-2">
               <button
-                class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover"
-                :title="t('memory.import.buttonTitle')"
+                class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
+                :data-vxs-tooltip="t('memory.import.buttonTitle')"
                 @click="importing = true"
               >
                 <Download class="size-3.5" /> {{ t('memory.import.button') }}
               </button>
               <button
-                class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover"
+                class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
                 @click="startCreate"
               >
                 <Plus class="size-3.5" /> {{ t('memory.create.button') }}
@@ -554,23 +554,23 @@ async function reveal(path: string): Promise<void> {
 
           <form
             v-if="creating"
-            class="mb-2 space-y-3 rounded-lg border border-line bg-surface p-3"
+            class="vxs-page-form mb-2 space-y-3 rounded-lg border border-line bg-surface p-3"
             @submit.prevent="create"
           >
-            <h3 class="font-medium">{{ t('memory.create.title') }}</h3>
-            <label class="flex items-center gap-3">
-              <span class="w-24 shrink-0 text-muted">{{ t('memory.create.name') }}</span>
+            <h3 class="vxs-type-title">{{ t('memory.create.title') }}</h3>
+            <label class="grid gap-1 @min-[30rem]/catalog:grid-cols-[8rem_minmax(0,1fr)] @min-[30rem]/catalog:items-center @min-[30rem]/catalog:gap-3">
+              <span class="text-muted">{{ t('memory.create.name') }}</span>
               <input
                 ref="nameField"
                 v-model="draft.name"
-                class="memory-mono flex-1 rounded-md border bg-inset px-2 py-1 outline-none focus:border-accent"
+                class="vxs-field vxs-compact memory-mono min-w-0"
                 :class="draftNameInvalid ? 'border-danger' : 'border-line'"
                 placeholder="build-uses-ue-5-4"
                 spellcheck="false"
                 @blur="tidyName"
               />
             </label>
-            <p class="pl-27 text-small" :class="draftNameInvalid ? 'text-danger' : 'text-faint'">
+            <p class="wrap-anywhere text-small @min-[30rem]/catalog:pl-35" :class="draftNameInvalid ? 'text-danger' : 'text-faint'">
               <template v-if="draftNameInvalid">{{ t('memory.create.nameInvalid') }}</template>
               <I18nT v-else keypath="memory.create.nameHint">
                 <template #path>
@@ -578,40 +578,40 @@ async function reveal(path: string): Promise<void> {
                 </template>
               </I18nT>
             </p>
-            <label class="flex items-start gap-3">
-              <span class="w-24 shrink-0 pt-1 text-muted">{{ t('memory.create.description') }}</span>
+            <label class="grid items-start gap-1 @min-[30rem]/catalog:grid-cols-[8rem_minmax(0,1fr)] @min-[30rem]/catalog:gap-3">
+              <span class="text-muted @min-[30rem]/catalog:pt-1">{{ t('memory.create.description') }}</span>
               <textarea
                 v-model="draft.description"
                 rows="2"
                 :maxlength="MEMORY_DESCRIPTION_MAX"
-                class="flex-1 rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+                class="vxs-field min-w-0"
                 :placeholder="t('memory.create.descriptionPlaceholder')"
               />
             </label>
-            <p class="pl-27 text-small text-faint">
+            <p class="wrap-anywhere text-small @min-[30rem]/catalog:pl-35 text-faint">
               {{ t('memory.create.descriptionHint', { max: formatNumber(MEMORY_DESCRIPTION_MAX) }) }}
             </p>
-            <label class="flex items-start gap-3">
-              <span class="w-24 shrink-0 pt-1 text-muted">{{ t('memory.create.content') }}</span>
+            <label class="grid items-start gap-1 @min-[30rem]/catalog:grid-cols-[8rem_minmax(0,1fr)] @min-[30rem]/catalog:gap-3">
+              <span class="text-muted @min-[30rem]/catalog:pt-1">{{ t('memory.create.content') }}</span>
               <textarea
                 v-model="draft.content"
                 rows="4"
                 :maxlength="MEMORY_CONTENT_MAX"
-                class="flex-1 rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+                class="vxs-field min-w-0"
                 :placeholder="t('memory.create.contentPlaceholder')"
               />
             </label>
-            <div class="flex gap-2 pl-27">
+            <div class="flex flex-wrap gap-2 @min-[30rem]/catalog:pl-35">
               <button
                 type="submit"
-                class="vxs-btn-primary px-3 py-1 disabled:opacity-50"
+                class="vxs-btn vxs-btn--filled"
                 :disabled="busy !== null || !draftName || !draft.description.trim()"
               >
                 {{ t('common.create') }}
               </button>
               <button
                 type="button"
-                class="rounded-md border border-line px-3 py-1 hover:bg-hover"
+                class="vxs-btn vxs-btn--outlined vxs-compact"
                 @click="creating = false"
               >
                 {{ t('common.cancel') }}
@@ -625,7 +625,7 @@ async function reveal(path: string): Promise<void> {
             type="search"
             :placeholder="t('memory.search')"
             :aria-label="t('memory.search')"
-            class="mb-3 w-full rounded-md border border-line bg-inset px-3 py-1.5 outline-none focus:border-accent"
+            class="vxs-field vxs-field--search vxs-compact mb-3 w-full"
           />
           <p v-if="entries.length && !filtered.length" class="py-3 text-muted">{{ t('memory.noMatches') }}</p>
 
@@ -636,11 +636,11 @@ async function reveal(path: string): Promise<void> {
               class="rounded-lg border bg-surface"
               :class="editor?.name === entry.name ? 'border-accent-border' : 'border-line'"
             >
-              <div class="flex items-start gap-3 p-3">
+              <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-3 @min-[34rem]/catalog:grid-cols-[auto_minmax(0,1fr)_auto]">
                 <Brain class="mt-0.5 size-5 shrink-0" style="color: var(--vxs-nav-memory)" />
                 <div class="min-w-0 flex-1">
-                  <p class="memory-mono truncate font-medium" :title="`${folder}/${entry.name}.md`">{{ entry.name }}</p>
-                  <p v-if="entry.description" class="text-muted">{{ entry.description }}</p>
+                  <p class="memory-mono truncate font-medium" :data-vxs-tooltip="`${folder}/${entry.name}.md`">{{ entry.name }}</p>
+                  <p v-if="entry.description" class="vxs-page-prose wrap-anywhere text-muted">{{ entry.description }}</p>
                   <p v-if="entry.warning" class="mt-0.5 flex items-start gap-1.5 text-small text-warning">
                     <AlertTriangle class="mt-0.5 size-3.5 shrink-0" /> {{ entry.warning }}
                   </p>
@@ -656,19 +656,19 @@ async function reveal(path: string): Promise<void> {
                     </template>
                   </p>
                 </div>
-                <div class="flex shrink-0 gap-2">
+                <div class="col-span-2 flex min-w-0 flex-wrap gap-2 @min-[34rem]/catalog:col-span-1">
                   <button
-                    class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+                    class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
                     :disabled="busy === entry.name || editor?.name === entry.name"
-                    :title="t('memory.list.editTitle')"
+                    :data-vxs-tooltip="t('memory.list.editTitle')"
                     @click="openEditor(entry.name)"
                   >
                     <Pencil class="size-3.5" /> {{ t('common.edit') }}
                   </button>
-                  <button
-                    class="inline-flex items-center rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+                  <button :aria-label="t('memory.list.deleteTitle')"
+                    class="vxs-icon-btn vxs-icon-btn--compact items-center"
                     :disabled="busy === entry.name"
-                    :title="t('memory.list.deleteTitle')"
+                    :data-vxs-tooltip="t('memory.list.deleteTitle')"
                     @click="deleting = entry"
                   >
                     <Trash2 class="size-3.5" />
@@ -677,7 +677,7 @@ async function reveal(path: string): Promise<void> {
               </div>
 
               <div v-if="editor?.name === entry.name" class="space-y-2 border-t border-line p-3" @keydown="onEditorKey">
-                <p class="flex items-center gap-1.5 text-small text-faint">
+                <p class="flex flex-wrap items-center gap-1.5 wrap-anywhere text-small text-faint">
                   <span class="font-mono">{{ folder }}/{{ entry.name }}.md</span>
                   <span v-if="editorDirty" class="text-warning">· {{ t('memory.editor.unsaved') }}</span>
                 </p>
@@ -686,7 +686,7 @@ async function reveal(path: string): Promise<void> {
                   {{ t('memory.editor.deletedOnDisk', { name: editor.name }) }}
                 </p>
                 <label class="block">
-                  <span class="mb-1 flex justify-between text-small text-muted">
+                  <span class="mb-1 flex flex-wrap justify-between gap-1 text-small text-muted">
                     <span>{{ t('memory.create.description') }}</span>
                     <span class="text-faint">
                       {{ t('memory.editor.length', { length: formatNumber(editor.description.length), max: formatNumber(MEMORY_DESCRIPTION_MAX) }) }}
@@ -696,7 +696,7 @@ async function reveal(path: string): Promise<void> {
                     v-model="editor.description"
                     rows="2"
                     :maxlength="MEMORY_DESCRIPTION_MAX"
-                    class="w-full rounded-md border border-line bg-inset p-2 outline-none focus:border-accent"
+                    class="vxs-field w-full"
                   />
                 </label>
                 <label class="block">
@@ -705,7 +705,7 @@ async function reveal(path: string): Promise<void> {
                     v-model="editor.content"
                     rows="10"
                     :maxlength="MEMORY_CONTENT_MAX"
-                    class="memory-mono w-full rounded-md border border-line bg-inset p-2 outline-none focus:border-accent"
+                    class="vxs-field memory-mono w-full"
                   />
                 </label>
 
@@ -716,13 +716,13 @@ async function reveal(path: string): Promise<void> {
                   <AlertTriangle class="size-3.5 shrink-0" />
                   <span class="flex-1">{{ t('memory.editor.changedOnDisk') }}</span>
                   <button
-                    class="rounded-md border border-line bg-surface px-2 py-0.5 text-primary hover:bg-hover"
+                    class="vxs-btn vxs-btn--outlined vxs-compact"
                     @click="reload"
                   >
                     {{ t('common.reload') }}
                   </button>
                   <button
-                    class="rounded-md border border-line bg-surface px-2 py-0.5 text-primary hover:bg-hover disabled:opacity-50"
+                    class="vxs-btn vxs-btn--outlined vxs-compact"
                     :disabled="busy !== null"
                     @click="save(true)"
                   >
@@ -730,22 +730,22 @@ async function reveal(path: string): Promise<void> {
                   </button>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <button
-                    class="vxs-btn-primary px-3 py-1 disabled:opacity-50"
+                    class="vxs-btn vxs-btn--filled"
                     :disabled="busy !== null || !editorDirty || !editor.description.trim()"
                     @click="save()"
                   >
                     {{ t('common.save') }}
                   </button>
                   <button
-                    class="rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
+                    class="vxs-btn vxs-btn--outlined vxs-compact"
                     :disabled="!editorDirty"
                     @click="revertEdits"
                   >
                     {{ t('memory.editor.revert') }}
                   </button>
-                  <button class="rounded-md border border-line px-3 py-1 hover:bg-hover" @click="closeEditor">
+                  <button class="vxs-btn vxs-btn--outlined vxs-compact" @click="closeEditor">
                     {{ t('common.close') }}
                   </button>
                   <span class="text-small text-faint">{{ t('memory.editor.shortcutHint') }}</span>
@@ -764,7 +764,7 @@ async function reveal(path: string): Promise<void> {
 
           <!-- Files in the folder agents are not shown, named rather than hidden. -->
           <div v-if="overview.invalid.length" class="mt-3">
-            <h3 class="mb-1 text-small font-medium text-muted">{{ t('memory.invalid.title') }}</h3>
+            <h3 class="mb-1 text-small vxs-type-title text-muted">{{ t('memory.invalid.title') }}</h3>
             <ul class="space-y-1">
               <li
                 v-for="item in overview.invalid"
@@ -775,9 +775,9 @@ async function reveal(path: string): Promise<void> {
                   <span class="font-mono font-medium">{{ item.file }}</span>
                   <span class="text-warning"> — {{ item.error }}</span>
                 </span>
-                <button
-                  class="inline-flex shrink-0 items-center rounded-md border border-line px-2 py-0.5 hover:bg-hover"
-                  :title="t('memory.invalid.revealTitle')"
+                <button :aria-label="t('memory.invalid.revealTitle')"
+                  class="vxs-icon-btn vxs-icon-btn--compact shrink-0 items-center"
+                  :data-vxs-tooltip="t('memory.invalid.revealTitle')"
                   @click="reveal(`${folder}/${item.file}`)"
                 >
                   <FolderOpen class="size-3.5" />
@@ -788,16 +788,16 @@ async function reveal(path: string): Promise<void> {
         </section>
 
         <section class="vxs-enter">
-          <h2 class="mb-2 font-medium">{{ t('memory.usage.title') }}</h2>
+          <h2 class="mb-2 vxs-type-title">{{ t('memory.usage.title') }}</h2>
           <div class="space-y-2 rounded-lg border border-line bg-surface p-3 text-muted">
-            <p>
+            <p class="vxs-page-prose">
               <I18nT keypath="memory.usage.body">
                 <template #recall><span class="font-mono">recall</span></template>
                 <template #remember><span class="font-mono">remember</span></template>
                 <template #forget><span class="font-mono">forget</span></template>
               </I18nT>
             </p>
-            <p class="text-small text-faint">
+            <p class="vxs-page-prose text-small text-faint">
               <I18nT
                 keypath="memory.usage.note"
                 :params="{ settings: t('teams.settings.title'), section: t('agentPrompts.title') }"

@@ -23,12 +23,13 @@ from ...core.api_backends import ApiBackendConfig
 from ...core.paths import ProjectPaths
 from ..backend_usage import record_token_speed
 from ..context_openai_api import api_history_io
+from ..genui.native import NATIVE_TOOL_NAME, native_tool_parameters
 from .base import AgentEvent, AgentRunRequest
 from .api_context import (ContextBudgetError, ContextOverflow, ContextUsage, bounded_text, compact_history, context_diagnostic,
                           emergency_handoff, estimate_tokens, is_context_overflow)
 from .api_tpm import connection_window
 from .mcp_bridge import bridge_servers
-from .api_responses import ResponseStream, request_body as responses_body
+from .api_responses import NATIVE_REPLAY, ResponseStream, request_body as responses_body
 
 
 def _function(name, description, properties, required):
@@ -45,6 +46,33 @@ class ApiRunError(ValueError):
 
 class TransientStreamError(ApiRunError):
     """A provider interruption that can be retried before executing any tools."""
+
+
+class NativeGenUIUnavailable(ApiRunError):
+    """A request was rejected before streaming specifically for the optional tool."""
+
+
+# Verified Responses, function calling and Structured Outputs in the model docs.
+# Do not infer support from a model-name prefix or a compatible API's protocol.
+_GENUI_MODELS = frozenset({
+    "gpt-6.2-astra", "gpt-6.2-sol",
+    "gpt-5.4", "gpt-5.4-2026-03-05", "gpt-5.4-mini", "gpt-5.4-mini-2026-03-17",
+    "gpt-4.1", "gpt-4.1-2025-04-14", "gpt-4.1-mini", "gpt-4.1-mini-2025-04-14",
+})
+
+
+def _without_native_replay(messages):
+    return [{k: v for k, v in message.items() if k != NATIVE_REPLAY} for message in messages]
+
+
+def _native_tool_rejected(provider_error, native_index):
+    if re.search(rf"\b{NATIVE_TOOL_NAME}\b", provider_error):
+        return True
+    try:
+        param = json.loads(provider_error)["error"].get("param")
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return False
+    return isinstance(param, str) and bool(re.match(rf"tools(?:\[{native_index}\]|\.{native_index})(?:\.|\[|$)", param))
 
 
 _TRANSIENT_STREAM_CODES = {"server_error", "internal_server_error", "rate_limit_exceeded",
@@ -160,7 +188,8 @@ class OpenAIApiBackend:
                 raise ContextOverflow()  # Legacy oversized sessions recover without hundreds of summary calls.
             async with asyncio.timeout(None if self.window else 60):
                 compacted = await compact_history(client, self.connection.base_url + "/chat/completions",
-                                                 headers, model, messages, window, request.max_message_bytes, usage,
+                                                 headers, model, _without_native_replay(messages), window,
+                                                 request.max_message_bytes, usage,
                                                  summary_token_limit=max(128, available // 2),
                                                  api_mode=self.connection.effective_api_mode,
                                                  token_window=self.window, tpm=self.connection.tpm)
@@ -175,7 +204,7 @@ class OpenAIApiBackend:
             self._save(archive, messages, context)
             # One UTF-8 byte per token is a conservative bound even for base64/minified
             # text; calibration from normal prose must not enlarge this budget.
-            compacted = emergency_handoff(messages, max(256, available // 2), str(archive))
+            compacted = emergency_handoff(_without_native_replay(messages), max(256, available // 2), str(archive))
             after_estimate = estimate_tokens(request.system_prompt, compacted, schemas)
             after = context.tokens(after_estimate)
             if after * 10 >= window * 9:
@@ -370,17 +399,24 @@ class OpenAIApiBackend:
             raise ValueError("OpenAI API supports at most 128 tools; disable unneeded MCP servers")
         return schemas, handlers
 
-    def _wire_body(self, body):
+    def _supports_native_genui(self, model):
+        return (self.connection.effective_api_mode == "responses"
+                and self.connection.base_url == "https://api.openai.com/v1"
+                and model in _GENUI_MODELS)
+
+    def _wire_body(self, body, *, replay_native=False):
         if self.connection.effective_api_mode == "responses":
-            return responses_body(body)
+            return responses_body(body, replay_native=replay_native)
         # A connection may change protocols while retaining its local history.
-        return {**body, "messages": [{k: v for k, v in m.items() if k != "responses_output"}
+        return {**body, "messages": [{k: v for k, v in m.items() if k not in {"responses_output", NATIVE_REPLAY}}
                                      for m in body["messages"]]}
 
-    async def _completion_chunks(self, client, body, headers, max_message_bytes):
+    async def _completion_chunks(self, client, body, headers, max_message_bytes, *, native_ids=None, native_fences=None):
         responses = self.connection.effective_api_mode == "responses"
         endpoint = "/responses" if responses else "/chat/completions"
-        decoder = ResponseStream()
+        native_index = next((i for i, tool in enumerate(body.get("tools", []))
+                             if tool.get("name") == NATIVE_TOOL_NAME), None) if responses else None
+        decoder = ResponseStream(genui=native_index is not None, native_ids=native_ids, native_fences=native_fences)
         async with client.stream("POST", self.connection.base_url + endpoint, json=body, headers=headers) as response:
             if response.status_code >= 300:
                 error_body = bytearray()
@@ -391,6 +427,9 @@ class OpenAIApiBackend:
                 provider_error = error_body.decode("utf-8", errors="replace")
                 if response.status_code in {400, 413, 422, 500} and is_context_overflow(provider_error):
                     raise ContextOverflow()
+                if (native_index is not None and response.status_code in {400, 422}
+                        and _native_tool_rejected(provider_error, native_index)):
+                    raise NativeGenUIUnavailable("Provider rejected optional GenUI tool")
                 if self.window and response.status_code == 429 and "rate_limit_exceeded" in provider_error:
                     self.window.cooldown()
                     raise TransientStreamError("OpenAI API returned HTTP 429 (rate_limit_exceeded)")
@@ -474,6 +513,24 @@ class OpenAIApiBackend:
             yield AgentEvent("system", "OpenAI API session started", session_id=session_id)
             async with AsyncExitStack() as stack:
                 schemas, handlers = await self._tools(request, stack)
+                # §10.6, GenUI v1: this passive display is optional, not a local/MCP
+                # action or a request-wide response format. Preserve the tool limit.
+                native_enabled = self._supports_native_genui(model) and request.chat_genui and not request.text_only
+                native_enabled = native_enabled and len(schemas) < 128
+                if native_enabled:
+                    schemas.append({"type": "function", "function": {
+                        "name": NATIVE_TOOL_NAME, "strict": True, "parameters": native_tool_parameters(),
+                        "description": (
+                            "Optional passive GenUI display. At a Markdown block boundary, use this instead of "
+                            "a GenUI fence when the document fits this schema and genuinely helps the user. "
+                            "Keep surrounding prose as ordinary assistant text. Do not duplicate the display "
+                            "as text or another call. This does not execute actions."
+                        ),
+                    }})
+                native_ids = {ack["call_id"] for message in messages for ack in
+                              (message.get(NATIVE_REPLAY) or {}).get("acknowledgments", [])}
+                native_fences = set()
+                replay_native = native_enabled
                 # §10.4: persist the retained history and its actual run settings together.
                 if identity is not None:
                     viewer = {"owner": identity, "system": request.system_prompt, "tools": schemas,
@@ -522,17 +579,22 @@ class OpenAIApiBackend:
                             response_id = uuid4().hex
                             thinking = ""
                             responses_output = None
+                            native_replay = None
+                            display_tail = []
                             if viewer is not None:
                                 viewer.pop("reported_tokens", None)
                             output_tokens = None
                             observed_usage = False
-                            body = self._wire_body(body)
+                            body = self._wire_body(body, replay_native=replay_native)
                             if self.window:
                                 reservation = await self.window.reserve_request(body, self.connection.tpm, output_limit)
                             response_started = time.monotonic()
-                            async for chunk in self._completion_chunks(client, body, headers, request.max_message_bytes):
+                            async for chunk in self._completion_chunks(client, body, headers, request.max_message_bytes,
+                                                                       native_ids=native_ids, native_fences=native_fences):
                                 if "responses_output" in chunk:
                                     responses_output = chunk["responses_output"]
+                                    native_replay = chunk.get(NATIVE_REPLAY)
+                                    display_tail = chunk.get("display_tail", [])
                                 stats = chunk.get("usage")
                                 if stats:
                                     observed_usage = True
@@ -585,6 +647,11 @@ class OpenAIApiBackend:
                             if report_estimate and not observed_usage:
                                 yield usage_event(context.tokens(request_estimate))
                             break
+                        except NativeGenUIUnavailable:
+                            # HTTP rejected the request before any streaming or tools.
+                            # Keep the universal fenced guidance and ordinary tools.
+                            schemas.pop()  # the optional strict declaration is last
+                            replay_native = False
                         except ContextOverflow:
                             if context_retries == 6 or effective_window <= 1024:
                                 raise ContextBudgetError("The provider still rejects the context after recovery. Check the configured context window or reduce the current instruction and enabled tools; history is preserved.") from None
@@ -614,18 +681,38 @@ class OpenAIApiBackend:
                                              data={"subtype": "api_stream_retry", "attempt": stream_retries}, session_id=session_id)
                             await asyncio.sleep(2 ** (stream_retries - 1))
                     record_token_speed(request.runtime_key, self.name, output_tokens, time.monotonic() - response_started)
+                    # Reserve the name even if a compatible/chat endpoint unexpectedly
+                    # emits it. Such calls are neither rendered, exposed nor executed.
+                    calls = {i: call for i, call in calls.items() if call["function"]["name"] != NATIVE_TOOL_NAME}
+                    text_tail = "".join(text for _, text in display_tail)
+                    answer += text_tail
                     assistant = {"role": "assistant", "content": answer or None}
                     if responses_output is not None:
                         assistant["responses_output"] = responses_output
+                    if native_replay:
+                        assistant[NATIVE_REPLAY] = native_replay
                     if calls:
                         assistant["tool_calls"] = list(calls.values())
                     messages.append(assistant)
                     self._save(history_path, messages, context, viewer=viewer)
-                    if not calls:
+                    if any(is_display for is_display, _ in display_tail):
+                        # Each native fence is a top-level Markdown item. Hold no
+                        # provider-specific marker in the Studio transcript.
+                        for _, text in display_tail:
+                            yield AgentEvent("text", text, session_id=session_id)
+                    elif text_tail:
+                        yield AgentEvent("text", text_tail, data={"stream_id": response_id,
+                                         "stream_text": answer}, session_id=session_id)
+                    # On the last permitted round a passive display needn't spend
+                    # another model turn. Its acknowledgment is retained for resume.
+                    if not calls and (not native_replay or turns == (request.max_turns or 40)):
                         async for event in self._compact_if_needed(client, request, model, messages, schemas,
                                                                    usage, context, history_path, session_id, window=effective_window, viewer=viewer):
                             yield event
-                        yield AgentEvent("result", answer, data={"is_error": False, "num_turns": turns, "usage": usage,
+                        # The display is already in the assistant text row; don't
+                        # duplicate it in the separate, system-role result row.
+                        yield AgentEvent("result", "" if native_replay else answer,
+                                         data={"is_error": False, "num_turns": turns, "usage": usage,
                                          "total_tokens": sum(usage.values()), "cost_unavailable": True,
                                          "model": model, "stop_reason": finish}, session_id=session_id, is_final=True)
                         return

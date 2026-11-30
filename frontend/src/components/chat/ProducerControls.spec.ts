@@ -59,11 +59,15 @@ function markup(toolbar = true): Promise<string> {
   return renderToString(createSSRApp(ProducerControls, { toolbar }))
 }
 
-function button(html: string, label: string): { disabled: boolean; pressed: boolean } {
+function button(html: string, label: string): { disabled: boolean; selected: boolean; tabIndex: number } {
   const found = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].find(match =>
     match[2]!.replace(/<[^>]*>/g, '').trim() === label)
   expect(found, `button ${label}`).toBeDefined()
-  return { disabled: /\bdisabled(?:\s|=|$)/.test(found![1]!), pressed: found![1]!.includes('aria-pressed="true"') }
+  return {
+    disabled: /(?:^|\s)disabled(?:\s|=|$)/.test(found![1]!),
+    selected: found![1]!.includes('aria-checked="true"'),
+    tabIndex: Number(found![1]!.match(/tabindex="(-?\d+)"/)?.[1] ?? 0),
+  }
 }
 
 interface ControlsState {
@@ -120,7 +124,8 @@ describe('Producer controls before the first message', () => {
     await nextTick()
     expect(mocks.chat.setProducerPolicy).toHaveBeenLastCalledWith('independent')
     html = await markup(toolbar)
-    expect(button(html, 'chat.producer.policies.independent').pressed).toBe(true)
+    expect(button(html, 'chat.producer.policies.independent')).toMatchObject({ selected: true, tabIndex: 0 })
+    expect(button(html, 'chat.producer.policies.careful')).toMatchObject({ selected: false, tabIndex: -1 })
     state.changePolicy('careful')
     await nextTick()
     expect(mocks.chat.setProducerPolicy).toHaveBeenLastCalledWith('careful')
@@ -149,6 +154,17 @@ describe('Producer controls before the first message', () => {
     expect(button(html, 'chat.producer.policies.careful').disabled).toBe(true)
     expect(button(html, 'chat.producer.policies.independent').disabled).toBe(true)
     expect(button(html, 'chat.producer.pause').disabled).toBe(false)
+  })
+
+  it('locks policy edits without native disabling while a request is pending', async () => {
+    const state = mount()
+    mocks.chat.busy = true
+    const html = await markup()
+    expect(html).toMatch(/role="radiogroup"[^>]*aria-busy="true"/)
+    expect(html).toMatch(/role="radio"[^>]*aria-disabled="true"/)
+    expect(button(html, 'chat.producer.policies.careful')).toMatchObject({ disabled: false, tabIndex: 0 })
+    state.changePolicy('independent')
+    expect(mocks.chat.setProducerPolicy).not.toHaveBeenCalled()
   })
 
   it('defaults effort to Agent and saves Auto without starting the conversation', async () => {

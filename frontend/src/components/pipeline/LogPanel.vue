@@ -1,18 +1,21 @@
 <script setup lang="ts">
 /** Bottom log dock: stdout/stderr streamed per node while a run is in flight. */
 import { ChevronDown } from 'lucide-vue-next'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import { t } from '@/i18n'
 import { statusColor } from '@/lib/status'
 import { useRunsStore } from '@/stores/runs'
 
-const props = defineProps<{ nodeLabels: Record<string, string> }>()
+const props = defineProps<{ nodeLabels: Record<string, string>; compact?: boolean }>()
 
 const runs = useRunsStore()
 const collapsed = ref(false)
 const scroller = ref<HTMLElement | null>(null)
 const follow = ref(true)
+const tablist = ref<HTMLElement | null>(null)
+const panelId = useId()
+const tabId = (id: string) => `${panelId}-${encodeURIComponent(id)}`
 
 /**
  * A node the user clicked, versus the one the run is currently on. Kept apart because
@@ -22,18 +25,36 @@ const follow = ref(true)
 const pinnedNode = ref<string | null>(null)
 const followedNode = ref<string | null>(null)
 
-/** Nodes that have produced output, plus whichever one is currently running. */
-const nodeIds = computed(() => {
-  const ids = new Set(Object.keys(runs.logs))
+/** Nodes that have reached a non-pending state or already produced output. */
+const availableNodes = computed(() => {
+  const ids = new Set<string>()
   for (const [id, status] of Object.entries(runs.nodeStatus)) {
     if (status !== 'pending') ids.add(id)
   }
+  for (const id of Object.keys(runs.logs)) ids.add(id)
   return [...ids]
 })
 
-const selected = computed(
-  () => pinnedNode.value ?? followedNode.value ?? nodeIds.value[0] ?? null,
+const nodeIds = ref<string[]>([])
+watch(
+  [() => runs.trackedRunId, availableNodes],
+  ([runId, ids], [previousRunId]) => {
+    // Never move a mounted tab when its lazy read completes or a live node first logs.
+    // Reparenting a keyed button can blur it in Chromium, besides changing arrow order.
+    const available = new Set(ids)
+    const ordered = runId === previousRunId
+      ? nodeIds.value.filter((id) => available.delete(id))
+      : []
+    if (ordered.length !== nodeIds.value.length || available.size) {
+      nodeIds.value = [...ordered, ...available]
+    }
+  },
+  { immediate: true },
 )
+const selected = computed(() => {
+  const preferred = pinnedNode.value ?? followedNode.value
+  return preferred && nodeIds.value.includes(preferred) ? preferred : nodeIds.value[0] ?? null
+})
 const lines = computed(() => (selected.value ? (runs.logs[selected.value] ?? []) : []))
 
 // Follow the tail unless the user has scrolled up to read something.
@@ -84,28 +105,58 @@ async function selectNode(nodeId: string) {
   // Historical runs have no buffered lines in memory — pull the file from the backend.
   if (!runs.logs[nodeId]?.length) await runs.fetchNodeLog(nodeId)
 }
+
+function moveTab(event: KeyboardEvent) {
+  const tabs = [...(tablist.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])]
+  const index = tabs.indexOf(event.target as HTMLButtonElement)
+  if (!tabs.length || index < 0) return
+  const diff = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+  const target = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+    : diff ? (index + diff + tabs.length) % tabs.length : -1
+  if (target < 0) return
+  event.preventDefault()
+  tabs[target].focus()
+  void selectNode(nodeIds.value[target])
+}
 </script>
 
 <template>
   <section
-    class="flex shrink-0 flex-col border-t border-line bg-surface"
-    :style="{ height: collapsed ? 'auto' : '220px' }"
+    class="pipeline-logs flex shrink-0 flex-col border-t border-line bg-surface"
+    :class="{ 'pipeline-logs--expanded': !collapsed, 'pipeline-logs--compact': compact }"
   >
-    <header class="flex items-center gap-1 border-b border-line px-2 py-1">
-      <span class="mr-2 shrink-0 font-medium">{{ t('pipelines.logs.title') }}</span>
+    <header
+      class="flex items-center gap-1 border-b border-line px-2 py-1"
+      :class="{ 'pipeline-log-header--collapsed': collapsed }"
+    >
+      <button type="button"
+        class="vxs-btn vxs-btn--text vxs-compact shrink-0"
+        :aria-expanded="!collapsed"
+        :aria-controls="panelId"
+        @click="collapsed = !collapsed"
+      >
+        {{ t('pipelines.logs.title') }}
+        <ChevronDown class="vxs-chevron size-3.5" :class="collapsed ? 'rotate-180' : ''" aria-hidden="true" />
+      </button>
       <!-- One line of tabs that scrolls sideways. A pipeline has as many tabs as nodes, and
-           squeezed into the header's width they broke their labels over two lines and pushed
-           the fold button off the edge. No scrollbar: at this height it would be the strip. -->
-      <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]!">
-        <button
+           squeezed into the header's width they broke their labels over two lines.
+           No scrollbar: at this height it would be the strip. -->
+      <div
+        ref="tablist"
+        class="pipeline-log-tabs flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]!"
+        role="tablist"
+        :aria-label="t('pipelines.logs.title')"
+        @keydown="moveTab"
+      >
+        <button type="button"
           v-for="nodeId in nodeIds"
           :key="nodeId"
-          class="flex shrink-0 items-center gap-1.5 rounded-sm px-2 py-0.5 whitespace-nowrap"
-          :class="
-            selected === nodeId
-              ? 'bg-accent-soft text-primary'
-              : 'text-muted hover:bg-hover hover:text-primary'
-          "
+          :id="tabId(nodeId)"
+          class="vxs-tab inline-flex shrink-0 items-center gap-1.5 px-2 whitespace-nowrap"
+          role="tab"
+          :aria-selected="selected === nodeId"
+          :aria-controls="panelId"
+          :tabindex="selected === nodeId ? 0 : -1"
           @click="selectNode(nodeId)"
         >
           <span
@@ -115,17 +166,14 @@ async function selectNode(nodeId: string) {
           {{ label(nodeId) }}
         </button>
       </div>
-      <button
-        class="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-        @click="collapsed = !collapsed"
-      >
-        <ChevronDown class="vxs-chevron size-3.5" :class="collapsed ? 'rotate-180' : ''" />
-      </button>
     </header>
 
     <div
-      v-if="!collapsed"
+      v-show="!collapsed"
       ref="scroller"
+      :id="panelId"
+      :role="selected ? 'tabpanel' : undefined"
+      :aria-labelledby="selected ? tabId(selected) : undefined"
       class="min-h-0 flex-1 overflow-auto bg-inset p-2 font-mono text-[12px] leading-relaxed"
       @scroll="onScroll"
     >
@@ -141,3 +189,25 @@ async function selectNode(nodeId: string) {
     </div>
   </section>
 </template>
+
+<style scoped>
+.pipeline-logs--expanded {
+  block-size: 220px;
+}
+
+.pipeline-logs--compact.pipeline-logs--expanded {
+  block-size: clamp(100px, 32%, 220px);
+}
+
+/* The scrollport clips external outlines. Inset the shared 2px ring by 1px
+   beyond its width so fractional horizontal scroll positions don't clip it. */
+.pipeline-log-tabs .vxs-tab:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The shell's corner launchers can overlap a folded log dock. The disclosure
+   is at the start of the strip; leave the corner free of tab targets too. */
+.pipeline-log-header--collapsed {
+  padding-inline-end: 128px;
+}
+</style>

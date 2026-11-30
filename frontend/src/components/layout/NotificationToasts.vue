@@ -29,6 +29,19 @@ function open(toast: Toast): void {
   notifications.dismiss(toast.id)
   if (route) void router.push(route)
 }
+
+// Keep the clock stopped while either input modality is still on the card.
+// In particular, Tab from the message to Dismiss must not start a new timer.
+function onFocusOut(id: number, event: FocusEvent): void {
+  const card = event.currentTarget as HTMLElement
+  if (!card.contains(event.relatedTarget as Node | null) && !card.matches(':hover')) {
+    notifications.release(id)
+  }
+}
+
+function onMouseLeave(id: number, event: MouseEvent): void {
+  if (!(event.currentTarget as HTMLElement).contains(document.activeElement)) notifications.release(id)
+}
 </script>
 
 <template>
@@ -48,26 +61,31 @@ function open(toast: Toast): void {
       class="pointer-events-none fixed right-4 top-4 z-[60] w-80 max-w-[calc(100vw-2rem)] space-y-2"
       role="status"
       aria-live="polite"
+      aria-atomic="false"
+      aria-relevant="additions"
     >
       <div
         v-for="toast in notifications.toasts"
         :key="toast.id"
-        class="vxs-card pointer-events-auto flex items-start gap-1 rounded-lg border border-card bg-surface"
+        class="pointer-events-auto flex items-start gap-1 rounded-lg border border-line bg-elevated shadow-md"
         @mouseenter="notifications.hold(toast.id)"
-        @mouseleave="notifications.release(toast.id)"
+        @mouseleave="onMouseLeave(toast.id, $event)"
+        @focusin="notifications.hold(toast.id)"
+        @focusout="onFocusOut(toast.id, $event)"
       >
         <component
           :is="toast.notification.route ? 'button' : 'div'"
-          class="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg p-3 text-left"
-          :class="toast.notification.route ? 'hover:bg-hover' : ''"
+          class="flex min-w-0 flex-1 items-start gap-2.5 p-3 text-left"
+          :class="toast.notification.route ? 'vxs-list-action' : undefined"
+          :type="toast.notification.route ? 'button' : undefined"
           @click="toast.notification.route ? open(toast) : undefined"
         >
           <BellRing class="mt-0.5 size-4 shrink-0 text-[var(--vxs-nav-automations)]" />
           <span class="min-w-0 flex-1">
-            <span class="block break-words font-medium">{{ notificationText(toast.notification).title }}</span>
+            <span class="vxs-type-label block wrap-anywhere">{{ notificationText(toast.notification).title }}</span>
             <span
               v-if="notificationText(toast.notification).message"
-              class="mt-0.5 line-clamp-3 block whitespace-pre-line break-words text-small text-muted"
+              class="vxs-type-body mt-0.5 line-clamp-3 whitespace-pre-line wrap-anywhere text-muted"
             >
               {{ notificationText(toast.notification).message }}
             </span>
@@ -77,8 +95,8 @@ function open(toast: Toast): void {
           </span>
         </component>
         <button
-          class="m-1.5 shrink-0 rounded-md p-1 text-faint hover:bg-hover hover:text-primary"
-          :title="t('common.close')"
+          class="vxs-icon-btn vxs-icon-btn--compact m-1.5 shrink-0"
+          :data-vxs-tooltip="t('common.close')"
           :aria-label="t('common.close')"
           @click="notifications.dismiss(toast.id)"
         >

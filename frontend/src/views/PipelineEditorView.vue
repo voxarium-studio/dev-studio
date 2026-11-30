@@ -10,7 +10,6 @@
  * selection.
  */
 import { Background, BackgroundVariant } from '@vue-flow/background'
-import { Controls } from '@vue-flow/controls'
 import {
   VueFlow,
   useVueFlow,
@@ -19,7 +18,8 @@ import {
   type NodeTypesObject,
 } from '@vue-flow/core'
 import { MiniMap } from '@vue-flow/minimap'
-import { ArrowLeft, Ban, History, Play, Save, SkipForward } from 'lucide-vue-next'
+import { useElementSize } from '@vueuse/core'
+import { ArrowLeft, Ban, Play, Save, Shapes, SkipForward, SlidersHorizontal } from 'lucide-vue-next'
 import {
   computed,
   markRaw,
@@ -27,12 +27,14 @@ import {
   onMounted,
   ref,
   shallowRef,
+  useId,
   watch,
   type Ref,
 } from 'vue'
 import { useRouter } from 'vue-router'
 
 import type { NodeInstance, NodeTypeSchema, PipelineDefinition, PipelineEdge } from '@/api/types'
+import CanvasControls from '@/components/pipeline/CanvasControls.vue'
 import LogPanel from '@/components/pipeline/LogPanel.vue'
 import RunHistory from '@/components/pipeline/RunHistory.vue'
 import NodePalette from '@/components/pipeline/NodePalette.vue'
@@ -51,22 +53,21 @@ import {
   toFlowNodes,
   type FlowNode,
 } from '@/lib/graph'
+import { clampPaneWidth } from '@/lib/pane-width'
 import NodeConfigPanel from '@/node-renderer/NodeConfigPanel.vue'
 import GenericNode from '@/node-renderer/GenericNode.vue'
 import { pluginComponent } from '@/plugin-runtime/loader'
 import { provideNodeParamWriter } from '@/plugin-runtime/node-params'
 import { usePipelinesStore } from '@/stores/pipelines'
 import { useRunsStore } from '@/stores/runs'
-import { useThemeStore } from '@/stores/theme'
 
 const props = defineProps<{ id: string }>()
 
 const router = useRouter()
 const pipelines = usePipelinesStore()
 const runs = useRunsStore()
-const theme = useThemeStore()
 
-const { onConnect, onNodeClick, onPaneClick, screenToFlowCoordinate, fitView, getViewport } =
+const { onConnect, onNodeClick, onPaneClick, screenToFlowCoordinate, fitView, getViewport, vueFlowRef } =
   useVueFlow()
 
 const definition = shallowRef<PipelineDefinition | null>(null)
@@ -76,13 +77,23 @@ const instances = ref<NodeInstance[]>([])
 const nodes = ref([]) as Ref<FlowNode[]>
 const edges = ref([]) as Ref<Edge[]>
 const selectedNodeId = ref<string | null>(null)
-const historyOpen = ref(false)
 // Rail widths live here rather than in the panels, because it is the canvas between them
 // that gives the pixels up. They are session state on purpose: a width is a way of looking
 // at one pipeline for a minute, not a property of the project, and appearance that outlives
 // the visit belongs in `config.yaml` with the theme or nowhere at all.
 const paletteWidth = ref(256)
 const configWidth = ref(320)
+const workspace = ref<HTMLElement | null>(null)
+const { width: workspaceWidth } = useElementSize(workspace)
+const compact = computed(() => workspaceWidth.value > 0 && workspaceWidth.value < 900)
+const minimapHeight = computed(() => compact.value ? (workspaceWidth.value < 600 ? 64 : 84) : 150)
+const compactPane = ref<'palette' | 'config' | null>(null)
+const paletteId = useId()
+const configId = useId()
+function togglePane(pane: 'palette' | 'config') {
+  compactPane.value = compactPane.value === pane ? null : pane
+}
+
 const dirty = ref(false)
 const saving = ref(false)
 const loadError = ref<string | null>(null)
@@ -125,6 +136,18 @@ const selectedInstance = computed(
 const selectedSchema = computed(() =>
   selectedInstance.value ? (pipelines.nodeTypeById.get(selectedInstance.value.type) ?? null) : null,
 )
+
+// Pay for both rails (and their 5px seams) from the measured workspace, not the
+// window. Keep the preferred widths while a narrower workspace caps either rail.
+const railSpace = computed(() => workspaceWidth.value - (selectedInstance.value ? 10 : 5))
+const visiblePalette = computed(() =>
+  clampPaneWidth(paletteWidth.value, 180, 480, railSpace.value - (selectedInstance.value ? 240 : 0)),
+)
+const visibleConfig = computed(() =>
+  clampPaneWidth(configWidth.value, 240, 640, railSpace.value - visiblePalette.value),
+)
+const paletteAvailable = computed(() => railSpace.value - (selectedInstance.value ? visibleConfig.value : 0))
+const configAvailable = computed(() => railSpace.value - visiblePalette.value)
 
 const nodeLabels = computed(() =>
   Object.fromEntries(instances.value.map((node) => [node.id, node.label ?? node.type])),
@@ -296,18 +319,22 @@ onConnect((connection) => {
 
 onNodeClick(({ node }) => {
   selectedNodeId.value = node.id
+  compactPane.value = 'config'
 })
 
 onPaneClick(() => {
   selectedNodeId.value = null
+  if (compactPane.value === 'config') compactPane.value = null
 })
 
 function addNode(schema: NodeTypeSchema) {
   const id = nextNodeId(instances.value)
   // Drop new nodes into the middle of the current view, not at the origin.
+  const canvas = vueFlowRef.value?.getBoundingClientRect()
+  if (!canvas) return
   const position = screenToFlowCoordinate({
-    x: window.innerWidth / 2,
-    y: window.innerHeight / 2,
+    x: canvas.left + canvas.width / 2,
+    y: canvas.top + canvas.height / 2,
   })
   const instance: NodeInstance = {
     id,
@@ -417,11 +444,6 @@ async function run(startNodeId: string | null = null) {
   await runs.start(props.id, { startNodeId })
 }
 
-async function openRun(runId: string) {
-  historyOpen.value = false
-  await runs.openRun(runId)
-}
-
 /**
  * Delete removes the selected node.
  *
@@ -446,7 +468,8 @@ function isTypingInto(target: EventTarget | null): boolean {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Delete') return
+  if (event.key !== 'Delete' || event.defaultPrevented) return
+  if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="menu"]')) return
   if (isTypingInto(event.target)) return
   if (!selectedNodeId.value) return
   event.preventDefault()
@@ -475,97 +498,122 @@ onBeforeUnmount(withdrawParamWriter)
 </script>
 
 <template>
-  <div class="flex h-full flex-col">
-    <header class="vxs-pane flex shrink-0 items-center gap-2 border-b border-pane bg-surface px-2 py-1.5">
-      <button
-        class="grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-primary"
-        :title="t('pipelines.editor.back')"
+  <div class="pipeline-editor flex h-full min-w-0 flex-col" :class="{ 'pipeline-editor--compact': compact }">
+    <header class="pipeline-toolbar vxs-pane relative flex shrink-0 flex-wrap items-center gap-2 border-b border-pane bg-surface px-2 py-1.5">
+      <button type="button"
+        class="vxs-icon-btn vxs-icon-btn--compact"
+        :data-vxs-tooltip="t('pipelines.editor.back')"
+        :aria-label="t('pipelines.editor.back')"
         @click="router.push('/pipelines')"
       >
         <ArrowLeft class="size-4" />
       </button>
 
-      <div class="min-w-0">
-        <p class="truncate font-medium">{{ definition?.name ?? props.id }}</p>
-        <p class="truncate text-small text-faint">
+      <div class="pipeline-heading min-w-0">
+        <h1 class="vxs-type-headline [overflow-wrap:anywhere]">{{ definition?.name ?? props.id }}</h1>
+        <p class="vxs-type-label text-muted">
           {{ t('pipelines.counts.nodes', { count: instances.length }) }} ·
           {{ t('pipelines.counts.edges', { count: edges.length }) }}
           <span v-if="dirty" class="text-warning">· {{ t('pipelines.editor.unsaved') }}</span>
         </p>
       </div>
 
-      <div class="mx-2 flex-1">
+      <div class="pipeline-actions ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
         <StatusBadge v-if="runs.currentRun" :status="runs.currentRun.status" />
-      </div>
-
-      <div class="relative">
-        <button class="toolbar-button" @click="historyOpen = !historyOpen">
-          <History class="size-3.5" /> {{ t('pipelines.editor.history') }}
+        <RunHistory :runs="runs.history" :compact="compact" @select="runs.openRun" />
+        <button type="button" class="pipeline-save vxs-btn vxs-btn--outlined vxs-compact" :disabled="!dirty || saving"
+          :aria-label="saving ? t('common.saving') : t('common.save')"
+          :data-vxs-tooltip="compact ? (saving ? t('common.saving') : t('common.save')) : undefined"
+          @click="save"
+        >
+          <Save class="size-3.5" aria-hidden="true" /> <span>{{ saving ? t('common.saving') : t('common.save') }}</span>
         </button>
-        <RunHistory
-          v-if="historyOpen"
-          :runs="runs.history"
-          @select="openRun"
-          @close="historyOpen = false"
-        />
+
+        <button type="button"
+          v-if="runs.isPaused"
+          class="vxs-btn vxs-btn--filled vxs-compact"
+          :data-vxs-tooltip="
+            runs.pausedNodes.length
+              ? t('pipelines.editor.pausedAt', {
+                  nodes: runs.pausedNodes.map((id) => nodeLabels[id] ?? id).join(', '),
+                })
+              : undefined
+          "
+          :aria-label="
+            runs.pausedNodes.length
+              ? t('pipelines.editor.pausedAt', {
+                  nodes: runs.pausedNodes.map((id) => nodeLabels[id] ?? id).join(', '),
+                })
+              : undefined
+          "
+          @click="runs.resume()"
+        >
+          <SkipForward class="size-3.5" /> {{ t('pipelines.editor.continue') }}
+        </button>
+        <button type="button"
+          v-if="runs.isRunning"
+          class="vxs-btn vxs-btn--danger vxs-compact"
+          @click="runs.cancel()"
+        >
+          <Ban class="size-3.5" /> {{ t('pipelines.editor.cancelRun') }}
+        </button>
+        <button type="button"
+          v-else
+          class="vxs-btn vxs-btn--filled vxs-compact"
+          :disabled="runs.starting || !instances.length"
+          @click="run()"
+        >
+          <Play class="size-3.5" /> {{ t('pipelines.editor.run') }}
+        </button>
       </div>
-
-      <button class="toolbar-button" :disabled="!dirty || saving" @click="save">
-        <Save class="size-3.5" /> {{ saving ? t('common.saving') : t('common.save') }}
-      </button>
-
-      <button
-        v-if="runs.isPaused"
-        class="toolbar-button toolbar-button-primary"
-        :title="
-          runs.pausedNodes.length
-            ? t('pipelines.editor.pausedAt', {
-                nodes: runs.pausedNodes.map((id) => nodeLabels[id] ?? id).join(', '),
-              })
-            : undefined
-        "
-        @click="runs.resume()"
-      >
-        <SkipForward class="size-3.5" /> {{ t('pipelines.editor.continue') }}
-      </button>
-      <button
-        v-if="runs.isRunning"
-        class="toolbar-button text-danger"
-        @click="runs.cancel()"
-      >
-        <Ban class="size-3.5" /> {{ t('pipelines.editor.cancelRun') }}
-      </button>
-      <button
-        v-else
-        class="toolbar-button toolbar-button-primary"
-        :disabled="runs.starting || !instances.length"
-        @click="run()"
-      >
-        <Play class="size-3.5" /> {{ t('pipelines.editor.run') }}
-      </button>
     </header>
 
-    <p v-if="loadError" class="shrink-0 bg-danger-soft px-pane py-1 text-danger">
-      {{ loadError }}
-    </p>
-    <p v-if="runs.error" class="shrink-0 bg-danger-soft px-pane py-1 text-danger">
-      {{ runs.error }}
-    </p>
-    <p
-      v-for="issue in pipelines.issues"
-      :key="issue.message"
-      class="shrink-0 bg-warning-soft px-pane py-1 text-warning"
-    >
-      {{ issue.node_id ? `${issue.node_id}: ` : '' }}{{ issue.message }}
-    </p>
+    <div v-if="loadError || runs.error || pipelines.issues.length"
+      class="pipeline-messages shrink-0 overflow-auto [overflow-wrap:anywhere]" aria-live="polite">
+      <p v-if="loadError" class="bg-danger-soft px-pane py-1 text-danger">{{ loadError }}</p>
+      <p v-if="runs.error" class="bg-danger-soft px-pane py-1 text-danger">{{ runs.error }}</p>
+      <p v-for="issue in pipelines.issues" :key="issue.message" class="bg-warning-soft px-pane py-1 text-warning">
+        {{ issue.node_id ? `${issue.node_id}: ` : '' }}{{ issue.message }}
+      </p>
+    </div>
 
-    <div class="flex min-h-0 flex-1">
-      <NodePalette :style="{ width: `${paletteWidth}px` }" @add="addNode" />
-      <ResizeHandle v-model="paletteWidth" side="right" :min="180" :max="480" />
+    <div v-if="compact" class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-2 py-1">
+      <button type="button" class="pipeline-pane-trigger vxs-btn vxs-btn--outlined vxs-compact"
+        :aria-label="t('pipelines.palette.title')" :data-vxs-tooltip="t('pipelines.palette.title')"
+        :aria-expanded="compactPane === 'palette'" :aria-controls="paletteId"
+        @click="togglePane('palette')"
+      >
+        <Shapes class="size-3.5" aria-hidden="true" /> <span>{{ t('pipelines.palette.title') }}</span>
+      </button>
+      <button type="button" class="pipeline-pane-trigger vxs-btn vxs-btn--outlined vxs-compact"
+        :aria-label="t('pipelines.config.title')" :data-vxs-tooltip="t('pipelines.config.title')"
+        :aria-expanded="compactPane === 'config' && !!selectedInstance" :aria-controls="configId"
+        :disabled="!selectedInstance" @click="togglePane('config')"
+      >
+        <SlidersHorizontal class="size-3.5" aria-hidden="true" /> <span>{{ t('pipelines.config.title') }}</span>
+      </button>
+    </div>
+
+    <div ref="workspace" class="pipeline-workspace flex min-h-0 min-w-0 flex-1"
+      :class="{ 'pipeline-workspace--with-pane': compactPane === 'palette' || (compactPane === 'config' && !!selectedInstance) }">
+      <section
+        v-show="!compact || compactPane === 'palette'"
+        :id="paletteId"
+        :aria-label="t('pipelines.palette.title')"
+        class="pipeline-palette pipeline-rail"
+        :style="{ '--rail-width': `${visiblePalette}px` }"
+      >
+        <NodePalette @add="addNode" />
+      </section>
+      <ResizeHandle v-if="!compact"
+        :model-value="visiblePalette" @update:model-value="paletteWidth = $event"
+        side="right" :min="180" :max="clampPaneWidth(480, 180, 480, paletteAvailable)"
+        :available="paletteAvailable"
+      />
 
       <!-- The canvas is the page's one band (`vxs-enter`, §7); the palette and the config panel
            beside it are panes and stay still. -->
-      <div class="vxs-enter relative min-w-0 flex-1">
+      <div class="pipeline-canvas vxs-enter relative min-h-0 min-w-0 flex-1" :style="{ '--minimap-height': `${minimapHeight}px` }">
         <VueFlow
           v-model:nodes="nodes"
           v-model:edges="edges"
@@ -576,73 +624,132 @@ onBeforeUnmount(withdrawParamWriter)
           :delete-key-code="null"
           @nodes-change="onNodesChange"
         >
-          <Background v-if="theme.canvasGrid !== 'none'" :variant="theme.canvasGrid === 'lines' ? BackgroundVariant.Lines : BackgroundVariant.Dots" pattern-color="var(--vxs-canvas-dot)" :gap="18" />
-          <Controls />
-          <MiniMap pannable zoomable />
+          <Background :variant="BackgroundVariant.Dots" pattern-color="var(--vxs-canvas-dot)" :gap="18" />
+          <CanvasControls :compact="compact" />
+          <MiniMap
+            pannable zoomable :width="compact ? 112 : 200" :height="minimapHeight"
+            :aria-label="t('pipelines.editor.minimap')"
+          />
         </VueFlow>
 
-        <button
-          v-if="instances.length"
-          class="absolute right-3 bottom-3 rounded-md border border-line bg-surface px-2 py-1 text-small shadow-md hover:bg-hover"
+        <button type="button"
+          v-if="instances.length && !compact"
+          class="pipeline-fit vxs-btn vxs-btn--elevated vxs-compact"
           @click="fitView()"
         >
           {{ t('pipelines.editor.fitView') }}
         </button>
       </div>
 
-      <template v-if="selectedInstance">
-        <ResizeHandle v-model="configWidth" side="left" :min="240" :max="640" />
-        <aside class="shrink-0" :style="{ width: `${configWidth}px` }">
-          <NodeConfigPanel
-            :node="selectedInstance"
-            :schema="selectedSchema"
-            :edges="pipelineEdges"
-            :status="runs.nodeStatus[selectedInstance.id]"
-            :error="runs.nodeError[selectedInstance.id]"
-            @update="updateNode"
-            @remove="removeNode"
-            @disconnect="disconnectPort"
-            @run-from="run(selectedInstance.id)"
-          />
-        </aside>
-      </template>
+      <ResizeHandle v-if="selectedInstance && !compact"
+        :model-value="visibleConfig" @update:model-value="configWidth = $event"
+        side="left" :min="240" :max="clampPaneWidth(640, 240, 640, configAvailable)"
+        :available="configAvailable"
+      />
+      <aside v-show="selectedInstance && (!compact || compactPane === 'config')"
+        :id="configId" :aria-label="t('pipelines.config.title')"
+        class="pipeline-config pipeline-rail" :style="{ '--rail-width': `${visibleConfig}px` }"
+      >
+        <NodeConfigPanel
+          v-if="selectedInstance"
+          :node="selectedInstance"
+          :schema="selectedSchema"
+          :edges="pipelineEdges"
+          :status="runs.nodeStatus[selectedInstance.id]"
+          :error="runs.nodeError[selectedInstance.id]"
+          @update="updateNode"
+          @remove="removeNode"
+          @disconnect="disconnectPort"
+          @run-from="run(selectedInstance.id)"
+        />
+      </aside>
     </div>
 
-    <LogPanel :node-labels="nodeLabels" />
+    <LogPanel :node-labels="nodeLabels" :compact="compact" />
   </div>
 </template>
 
 <style scoped>
-.toolbar-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--vxs-border);
-  border-radius: var(--vxs-radius-md);
-  white-space: nowrap;
+.pipeline-toolbar {
+  z-index: 6;
 }
 
-/* Under the pointer the fill and the edge each step up, as a secondary button's do (§7). */
-.toolbar-button:hover:not(:disabled) {
-  background: var(--vxs-bg-hover);
-  border-color: var(--vxs-border-strong);
+.pipeline-editor {
+  container: pipeline / inline-size;
 }
 
-.toolbar-button:disabled {
-  opacity: 0.5;
+.pipeline-heading {
+  flex: 1 1 8rem;
 }
 
-/* Run and Continue: the primary action's grey with a lit edge (`.vxs-btn-primary` in
-   `base.css`), in the toolbar's own shape — its edge's step included. */
-.toolbar-button-primary {
-  background: var(--vxs-accent-gradient);
-  border-color: var(--vxs-border-strong);
-  color: var(--vxs-text-primary);
+.pipeline-messages { max-block-size: 24vh; }
+
+.pipeline-rail {
+  flex: none;
+  min-inline-size: 0;
+  inline-size: var(--rail-width);
 }
 
-.toolbar-button-primary:hover:not(:disabled) {
-  background: var(--vxs-accent-gradient-hover);
-  border-color: color-mix(in oklab, var(--vxs-border-strong), var(--vxs-text-primary) 12%);
+/* Only one rail at a time on a compact workspace; it never takes half the canvas. */
+.pipeline-editor--compact .pipeline-rail {
+  inline-size: min(20rem, 48%);
+}
+
+.pipeline-editor--compact .pipeline-palette {
+  border-inline-end: 1px solid var(--vxs-border);
+}
+
+.pipeline-editor--compact .pipeline-config {
+  border-inline-start: 1px solid var(--vxs-border);
+}
+
+/* §6.3: at compact size the supporting pane uses the full readable width, but
+   leaves the live canvas mounted and visible. It no longer crowds the node labels
+   or overlays the canvas navigation. */
+@container pipeline (width < 600px) {
+  .pipeline-actions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .pipeline-workspace {
+    --pipeline-compact-panel: clamp(8rem, 34vh, 16rem);
+    flex-direction: column;
+    min-block-size: min(19rem, 54vh);
+  }
+
+  .pipeline-workspace--with-pane {
+    min-block-size: max(min(19rem, 54vh), calc(var(--pipeline-compact-panel) + 10rem));
+  }
+
+  .pipeline-editor--compact .pipeline-rail {
+    inline-size: 100%;
+    block-size: var(--pipeline-compact-panel);
+    border-inline: 0;
+    border-block: 1px solid var(--vxs-border);
+  }
+
+  .pipeline-canvas { min-block-size: 10rem; }
+
+  /* The shell's floating launchers occupy the trailing corner. */
+  .pipeline-canvas :deep(.vue-flow__minimap) {
+    inset-inline: 0 auto;
+    margin-block-end: 8px;
+  }
+}
+
+.pipeline-editor--compact { overflow: auto; }
+
+@container pipeline (width < 420px) {
+  :is(.pipeline-save, .pipeline-pane-trigger) > span { display: none; }
+  :is(.pipeline-save, .pipeline-pane-trigger) { min-inline-size: var(--vxs-control-compact); }
+}
+
+.pipeline-fit {
+  position: absolute;
+  z-index: 5;
+  /* Above the map rather than underneath its pointer surface. */
+  inset-block-end: calc(var(--minimap-height) + 25px);
+  inset-inline-end: 15px;
 }
 </style>

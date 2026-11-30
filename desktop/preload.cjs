@@ -1,6 +1,7 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 // Deliberately no general IPC or Node access in the renderer (dev spec §2.7).
 contextBridge.exposeInMainWorld('voxariumWindow', {
+  getZoomFactor: () => webFrame.getZoomFactor(),
   getState: () => ipcRenderer.invoke('studio:window', 'state'),
   minimize: () => ipcRenderer.invoke('studio:window', 'minimize'),
   minimizeToTray: () => ipcRenderer.invoke('studio:window', 'minimize-to-tray'),
@@ -35,6 +36,11 @@ contextBridge.exposeInMainWorld('voxariumNotifications', Object.freeze({
 contextBridge.exposeInMainWorld('voxariumStartup', {
   getState: () => ipcRenderer.invoke('studio:startup'),
   setEnabled: enabled => ipcRenderer.invoke('studio:startup', enabled),
+  onStateChange: callback => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('studio:startup-state', listener);
+    return () => ipcRenderer.removeListener('studio:startup-state', listener);
+  },
 });
 
 // Fixed operations only (dev spec §5.3.4). Main derives role/project/owner from

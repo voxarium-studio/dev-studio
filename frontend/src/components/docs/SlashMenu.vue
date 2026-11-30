@@ -58,7 +58,7 @@ watch(
   <Teleport to="body">
     <div
       v-if="state.open && position"
-      class="slash-menu"
+      class="slash-menu vxs-menu"
       :style="position"
       role="listbox"
       :aria-label="t('editor.slash.label')"
@@ -71,11 +71,12 @@ watch(
             :key="item.id"
             type="button"
             data-slash-item
-            class="slash-menu-item"
+            class="slash-menu-item vxs-menu-item"
             :class="flat.indexOf(item) === state.index && 'is-active'"
             role="option"
             :aria-selected="flat.indexOf(item) === state.index"
-            @mousedown.prevent="state.select(item)"
+            @mousedown.prevent
+            @click="state.select(item)"
           >
             <component :is="item.icon" class="slash-menu-icon" />
             <span class="slash-menu-label">{{ slashItemLabel(item) }}</span>

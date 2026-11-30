@@ -25,10 +25,10 @@ const label = computed(() => t('taskDetail.header.contextWindow', {
 </script>
 
 <template>
-  <button ref="trigger" type="button" class="context-usage" :class="{ 'context-usage--unknown': fraction === null }"
+  <button ref="trigger" type="button" class="context-usage vxs-btn vxs-btn--text vxs-compact" :class="{ 'context-usage--unknown': fraction === null }"
     :style="{ '--context-fill': `${(fraction ?? 0) * 100}%`, '--context-hue': 130 * (1 - (fraction ?? 0)) }"
     :aria-label="`${t('contextViewer.open')}: ${label}`" aria-haspopup="dialog" :aria-expanded="open"
-    :title="t('contextViewer.open')" @click.stop="open = true">
+    :data-vxs-tooltip="t('contextViewer.open')" @click.stop="open = true">
     <span class="context-usage__value" aria-hidden="true">{{ label }}</span>
     <span class="context-usage__track" aria-hidden="true"><span class="context-usage__fill" /></span>
   </button>
@@ -38,7 +38,7 @@ const label = computed(() => t('taskDetail.header.contextWindow', {
 <style scoped>
 .context-usage {
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--vxs-radius-sm);
   padding: 2px 4px;
   display: inline-flex;
   flex: 0 0 112px;
@@ -50,8 +50,6 @@ const label = computed(() => t('taskDetail.header.contextWindow', {
   vertical-align: middle;
   color: hsl(var(--context-hue) 65% 57%);
 }
-.context-usage:hover { background: var(--vxs-bg-hover); }
-.context-usage:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .context-usage__value {
   font-size: 11px;
   font-weight: 700;
@@ -74,6 +72,9 @@ const label = computed(() => t('taskDetail.header.contextWindow', {
 }
 [data-theme='light'] .context-usage { color: hsl(var(--context-hue) 70% 35%); }
 .context-usage.context-usage--unknown { color: var(--vxs-text-faint); }
+@media (pointer: coarse) {
+  .context-usage { min-block-size: var(--vxs-control-touch); }
+}
 @media (forced-colors: active) {
   .context-usage { color: CanvasText; }
   .context-usage__track { border: 1px solid CanvasText; }

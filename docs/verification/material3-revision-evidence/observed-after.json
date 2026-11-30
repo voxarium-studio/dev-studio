@@ -1,0 +1,330 @@
+{
+  "samples": [
+    {
+      "surface": [
+        32,
+        32,
+        32
+      ],
+      "high": [
+        42,
+        42,
+        42
+      ],
+      "md": [
+        32,
+        32,
+        32
+      ],
+      "faintOnSelected": 4.633,
+      "statusOnSelected": {
+        "success": 6.17,
+        "warning": 5.814,
+        "danger": 5.156,
+        "info": 5.677
+      },
+      "primary": [
+        231,
+        227,
+        249
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 1248,
+      "viewport": 1440,
+      "mainTitle": "Settings",
+      "body": "14px",
+      "caption": "calc(14px * 12 / 14)",
+      "overflow": [
+        1440,
+        1440
+      ],
+      "routesReady": true,
+      "id": "1440-dark-settings",
+      "preferences": {
+        "faintHigh": 8.226,
+        "spinner": "none",
+        "forced": {
+          "forced": true,
+          "border": "solid"
+        }
+      }
+    },
+    {
+      "surface": [
+        238,
+        238,
+        238
+      ],
+      "high": [
+        231,
+        231,
+        231
+      ],
+      "md": [
+        238,
+        238,
+        238
+      ],
+      "faintOnSelected": 4.728,
+      "statusOnSelected": {
+        "success": 5.091,
+        "warning": 5.508,
+        "danger": 5.78,
+        "info": 5.517
+      },
+      "primary": [
+        0,
+        45,
+        39
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 832,
+      "viewport": 1024,
+      "mainTitle": "Graph",
+      "body": "14px",
+      "caption": "calc(14px * 12 / 14)",
+      "overflow": [
+        1024,
+        1024
+      ],
+      "routesReady": true,
+      "id": "1024-light-documents-graph"
+    },
+    {
+      "surface": [
+        238,
+        238,
+        238
+      ],
+      "high": [
+        231,
+        231,
+        231
+      ],
+      "md": [
+        238,
+        238,
+        238
+      ],
+      "faintOnSelected": 4.728,
+      "statusOnSelected": {
+        "success": 5.091,
+        "warning": 5.508,
+        "danger": 5.78,
+        "info": 5.517
+      },
+      "primary": [
+        0,
+        45,
+        39
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 360,
+      "viewport": 360,
+      "mainTitle": "Файлы проекта",
+      "body": "18px",
+      "caption": "calc(18px * 12 / 14)",
+      "overflow": [
+        360,
+        360
+      ],
+      "routesReady": true,
+      "id": "360-light-explorer",
+      "globalActions": {
+        "bounds": [
+          {
+            "x": 8,
+            "y": 44,
+            "width": 146.21875,
+            "height": 48
+          },
+          {
+            "x": 248,
+            "y": 44,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "x": 304,
+            "y": 44,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "x": 0,
+            "y": 92,
+            "width": 360,
+            "height": 567.953125
+          }
+        ],
+        "panel": {
+          "x": 21.760009765625,
+          "y": 96,
+          "width": 330.239990234375,
+          "height": 541.3949584960938
+        },
+        "escapeRestored": true
+      }
+    },
+    {
+      "surface": [
+        32,
+        32,
+        32
+      ],
+      "high": [
+        42,
+        42,
+        42
+      ],
+      "md": [
+        32,
+        32,
+        32
+      ],
+      "faintOnSelected": 4.633,
+      "statusOnSelected": {
+        "success": 6.17,
+        "warning": 5.814,
+        "danger": 5.156,
+        "info": 5.677
+      },
+      "primary": [
+        231,
+        227,
+        249
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 320,
+      "viewport": 320,
+      "mainTitle": "Файлы проекта",
+      "body": "22px",
+      "caption": "calc(22px * 12 / 14)",
+      "overflow": [
+        320,
+        320
+      ],
+      "routesReady": true,
+      "id": "320-dark-explorer",
+      "globalActions": {
+        "bounds": [
+          {
+            "x": 8,
+            "y": 44,
+            "width": 166.703125,
+            "height": 48
+          },
+          {
+            "x": 208,
+            "y": 44,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "x": 264,
+            "y": 44,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "x": 0,
+            "y": 92,
+            "width": 320,
+            "height": 313.1875
+          }
+        ],
+        "panel": {
+          "x": 20.160003662109375,
+          "y": 96,
+          "width": 291.8399963378906,
+          "height": 296.82000732421875
+        },
+        "escapeRestored": true
+      }
+    },
+    {
+      "surface": [
+        238,
+        238,
+        238
+      ],
+      "high": [
+        231,
+        231,
+        231
+      ],
+      "md": [
+        238,
+        238,
+        238
+      ],
+      "faintOnSelected": 4.728,
+      "statusOnSelected": {
+        "success": 5.091,
+        "warning": 5.508,
+        "danger": 5.78,
+        "info": 5.517
+      },
+      "primary": [
+        0,
+        45,
+        39
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 408,
+      "viewport": 600,
+      "mainTitle": "Документы",
+      "body": "18px",
+      "caption": "calc(18px * 12 / 14)",
+      "overflow": [
+        600,
+        600
+      ],
+      "routesReady": true,
+      "id": "600-light-documents"
+    },
+    {
+      "surface": [
+        238,
+        238,
+        238
+      ],
+      "high": [
+        231,
+        231,
+        231
+      ],
+      "md": [
+        238,
+        238,
+        238
+      ],
+      "faintOnSelected": 4.728,
+      "statusOnSelected": {
+        "success": 5.091,
+        "warning": 5.508,
+        "danger": 5.78,
+        "info": 5.517
+      },
+      "primary": [
+        0,
+        45,
+        39
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 568,
+      "viewport": 760,
+      "mainTitle": "Граф",
+      "body": "18px",
+      "caption": "calc(18px * 12 / 14)",
+      "overflow": [
+        760,
+        760
+      ],
+      "routesReady": true,
+      "id": "760-light-documents-graph"
+    }
+  ],
+  "errors": [],
+  "unmocked": []
+}

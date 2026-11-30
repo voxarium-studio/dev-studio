@@ -88,7 +88,7 @@ function serverDot(server: SessionMcpServer): string {
       <div data-status-skills>
         <button
           type="button"
-          class="flex w-full items-center gap-1.5 rounded-sm py-0.5 text-small font-medium text-faint hover:bg-hover hover:text-primary"
+          class="vxs-disclosure flex w-full items-center gap-1.5 text-small"
           :aria-expanded="skillsOpen"
           @click="skillsOpen = !skillsOpen"
         >
@@ -103,7 +103,7 @@ function serverDot(server: SessionMcpServer): string {
             v-for="skill in skills"
             :key="skill.name"
             class="flex items-baseline gap-2 py-0.5 pl-4.5"
-            :title="skill.name === skill.label ? t(SKILL_HINTS[skill.state]) : `${skill.name} · ${t(SKILL_HINTS[skill.state])}`"
+            :data-vxs-tooltip="skill.name === skill.label ? t(SKILL_HINTS[skill.state]) : `${skill.name} · ${t(SKILL_HINTS[skill.state])}`"
           >
             <span
               class="min-w-0 flex-1 truncate"
@@ -124,7 +124,7 @@ function serverDot(server: SessionMcpServer): string {
       <div data-status-mcp>
         <button
           type="button"
-          class="flex w-full items-center gap-1.5 rounded-sm py-0.5 text-small font-medium text-faint hover:bg-hover hover:text-primary"
+          class="vxs-disclosure flex w-full items-center gap-1.5 text-small"
           :aria-expanded="mcpOpen"
           @click="mcpOpen = !mcpOpen"
         >
@@ -139,7 +139,7 @@ function serverDot(server: SessionMcpServer): string {
             v-for="server in servers"
             :key="server.name"
             class="flex items-center gap-2 py-0.5 pl-4.5"
-            :title="server.calls ? t('taskDetail.status.mcp.calls', { count: server.calls }) : serverState(server)"
+            :data-vxs-tooltip="server.calls ? t('taskDetail.status.mcp.calls', { count: server.calls }) : serverState(server)"
           >
             <span class="size-1.5 shrink-0 rounded-full" :class="serverDot(server)" />
             <span class="min-w-0 flex-1 truncate font-mono text-small">{{ server.name }}</span>
@@ -157,7 +157,7 @@ function serverDot(server: SessionMcpServer): string {
       <div v-if="writePaths" data-status-write-paths>
         <button
           type="button"
-          class="flex w-full items-center gap-1.5 rounded-sm py-0.5 text-small font-medium text-faint hover:bg-hover hover:text-primary"
+          class="vxs-disclosure flex w-full items-center gap-1.5 text-small"
           :aria-expanded="writePathsOpen"
           @click="writePathsOpen = !writePathsOpen"
         >

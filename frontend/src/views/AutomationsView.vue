@@ -126,7 +126,7 @@ function runName(run: AutomationRun): string {
   <div class="h-full overflow-auto">
     <header class="vxs-pane flex items-center gap-3 border-b border-pane bg-surface px-pane py-2">
       <div class="min-w-0 flex-1">
-        <h1 class="text-title font-medium">{{ t('automations.title') }}</h1>
+        <h1 class="vxs-type-headline">{{ t('automations.title') }}</h1>
         <p class="truncate text-small text-faint">
           <template v-if="overview && !overview.exists">
             {{ t('automations.notCreated', { path: overview.path }) }}
@@ -136,247 +136,251 @@ function runName(run: AutomationRun): string {
       </div>
     </header>
 
-    <p v-if="store.error" class="bg-danger-soft px-pane py-1 text-danger">{{ store.error }}</p>
+    <p v-if="store.error" class="bg-danger-soft px-pane py-1 wrap-anywhere text-danger">{{ store.error }}</p>
 
     <!-- The introduction and each section are the page's bands (`vxs-enter`, §7). -->
-    <div class="max-w-3xl space-y-6 p-pane">
+    <div class="automation-page vxs-page-catalog vxs-page-compare space-y-6 p-pane">
       <LoadingBars v-if="store.loading && !overview" />
 
       <template v-else-if="overview">
-        <p class="vxs-enter text-muted">{{ t('automations.intro') }}</p>
+        <p class="vxs-page-prose vxs-enter text-muted">{{ t('automations.intro') }}</p>
 
-        <!-- A document that will not parse: no form is offered over it. -->
-        <section
-          v-if="overview.error"
-          class="vxs-enter rounded-lg border border-danger-soft bg-danger-soft p-3"
-        >
-          <p class="flex items-center gap-2 font-medium text-danger">
-            <AlertTriangle class="size-4 shrink-0" /> {{ t('automations.parseError.title') }}
-          </p>
-          <p class="mt-1 font-mono text-small text-danger">{{ overview.error }}</p>
-          <p class="mt-1 text-muted">
-            <I18nT keypath="automations.parseError.hint">
-              <template #file><code class="font-mono">{{ overview.path }}</code></template>
-            </I18nT>
-          </p>
-        </section>
-
-        <section v-else class="vxs-enter">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="font-medium">{{ t('automations.list.title') }}</h2>
-            <button
-              class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover"
-              @click="openDialog('new')"
+        <div class="vxs-page-compare-grid" :class="{ 'has-supporting-pane': store.runs.length }">
+          <div class="@container/catalog min-w-0 space-y-6">
+            <!-- A document that will not parse: no form is offered over it. -->
+            <section
+              v-if="overview.error"
+              class="vxs-enter rounded-lg border border-danger-soft bg-danger-soft p-3"
             >
-              <Plus class="size-3.5" /> {{ t('automations.list.add') }}
-            </button>
-          </div>
-
-          <ul class="space-y-2">
-            <li
-              v-for="automation in store.automations"
-              :key="automation.id"
-              class="rounded-lg border border-line bg-surface p-3"
-              :class="automation.enabled ? '' : 'opacity-60'"
-            >
-              <div class="flex items-start gap-3">
-                <Zap class="mt-0.5 size-5 shrink-0 text-[var(--vxs-nav-automations)]" />
-
-                <div class="min-w-0 flex-1">
-                  <p v-if="automation.name" class="flex items-baseline gap-2">
-                    <span class="truncate font-medium">{{ automation.name }}</span>
-                    <span v-if="!automation.enabled" class="shrink-0 text-small text-faint">
-                      {{ t('automations.list.disabled') }}
-                    </span>
-                  </p>
-                  <!-- The sentence. Named automations carry it as their second line; unnamed
-                       ones have it for a name. -->
-                  <p
-                    class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
-                    :class="automation.name ? 'text-small text-muted' : 'font-medium'"
-                  >
-                    <!-- An arrow travels with the part it introduces, so a wrapped sentence
-                         never leaves one dangling at the end of a line. -->
-                    <span
-                      v-for="(part, index) in sentence(automation, catalogue)"
-                      :key="index"
-                      class="inline-flex min-w-0 items-center gap-1.5"
-                    >
-                      <ArrowRight v-if="index" class="size-3 shrink-0 text-faint" />
-                      <span class="min-w-0 break-words" :class="index === 0 ? 'text-muted' : ''">{{ part }}</span>
-                    </span>
-                    <span v-if="!automation.name && !automation.enabled" class="text-small font-normal text-faint">
-                      · {{ t('automations.list.disabled') }}
-                    </span>
-                  </p>
-
-                  <p v-if="automation.problem" class="mt-1 flex items-center gap-1.5 text-small text-danger">
-                    <AlertTriangle class="size-3.5 shrink-0" />
-                    {{ automation.problem }}
-                  </p>
-                  <p v-else class="mt-1 truncate text-small text-faint">
-                    <!-- Its latest firing, and whether that one's work is still going: a graph
-                         update started a minute ago is not "last ran". -->
-                    <template v-if="store.lastRun.get(automation.id)">
-                      {{
-                        t(
-                          store.lastRun.get(automation.id)!.status === 'running'
-                            ? 'automations.list.running'
-                            : 'automations.list.lastRun',
-                          {
-                            when: when(store.lastRun.get(automation.id)!),
-                            cause: runCause(store.lastRun.get(automation.id)!),
-                          },
-                        )
-                      }}
-                    </template>
-                    <template v-else>{{ t('automations.list.neverRan') }}</template>
-                  </p>
-                </div>
-
-                <div class="flex shrink-0 gap-2">
-                  <button
-                    class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
-                    :disabled="store.busy === automation.id"
-                    :title="t('automations.list.runNowTitle')"
-                    @click="store.runNow(automation.id)"
-                  >
-                    <Play class="size-3.5" /> {{ t('automations.list.runNow') }}
-                  </button>
-                  <button
-                    class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
-                    :disabled="store.busy === automation.id"
-                    :title="t('common.edit')"
-                    :aria-label="t('common.edit')"
-                    @click="openDialog(automation)"
-                  >
-                    <Pencil class="size-3.5" />
-                  </button>
-                  <button
-                    class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
-                    :disabled="store.busy === automation.id"
-                    :title="automation.enabled ? t('common.disable') : t('common.enable')"
-                    :aria-label="automation.enabled ? t('common.disable') : t('common.enable')"
-                    :aria-pressed="automation.enabled"
-                    @click="store.setEnabled(automation.id, !automation.enabled)"
-                  >
-                    <Power class="size-3.5" :class="automation.enabled ? 'text-success' : ''" />
-                  </button>
-                  <button
-                    class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 disabled:opacity-50"
-                    :class="
-                      confirmingDelete === automation.id
-                        ? 'border-danger-soft bg-danger-soft text-danger'
-                        : 'border-line hover:bg-hover'
-                    "
-                    :disabled="store.busy === automation.id"
-                    :title="t('common.delete')"
-                    :aria-label="t('common.delete')"
-                    @click="remove(automation)"
-                    @blur="confirmingDelete = null"
-                  >
-                    <Trash2 class="size-3.5" />
-                    <span v-if="confirmingDelete === automation.id">{{ t('automations.list.confirmDelete') }}</span>
-                  </button>
-                </div>
-              </div>
-            </li>
-          </ul>
-
-          <EmptyState
-            v-if="!store.automations.length"
-            :title="t('automations.list.emptyTitle')"
-            :hint="t('automations.list.emptyHint')"
-          >
-            <template #icon><Zap class="mx-auto mb-3 size-8 text-faint" /></template>
-          </EmptyState>
-
-          <!-- Entries the file has and the Studio cannot read: shown, kept by every save, and
-               run by nothing. -->
-          <ul v-if="overview.invalid.length" class="mt-2 space-y-1">
-            <li
-              v-for="entry in overview.invalid"
-              :key="entry.index"
-              class="rounded-md border border-line bg-inset p-2 text-small"
-            >
-              <span class="font-medium">{{ entry.id ?? t('automations.list.entryNumber', { index: entry.index + 1 }) }}</span>
-              <span class="text-danger"> — {{ entry.error }}</span>
-              <span class="text-faint"> · {{ t('automations.list.notRun') }}</span>
-            </li>
-          </ul>
-        </section>
-
-        <section class="vxs-enter">
-          <h2 class="mb-2 font-medium">{{ t('automations.notifications.title') }}</h2>
-          <div class="flex items-start gap-3 rounded-lg border border-line bg-surface p-3">
-            <BellRing class="mt-0.5 size-5 shrink-0 text-faint" />
-            <div class="min-w-0 flex-1">
-              <p>{{ t('automations.notifications.inApp') }}</p>
-              <p class="mt-1 text-small text-faint">
-                <template v-if="notifications.permission === 'unsupported'">
-                  {{ t('automations.notifications.unsupported') }}
-                </template>
-                <template v-else-if="notifications.permission === 'denied'">
-                  {{ t('automations.notifications.denied') }}
-                </template>
-                <template v-else>{{ t('automations.notifications.desktopHint') }}</template>
+              <p class="flex items-center gap-2 font-medium text-danger">
+                <AlertTriangle class="size-4 shrink-0" /> {{ t('automations.parseError.title') }}
               </p>
-            </div>
-            <label
-              v-if="notifications.permission !== 'unsupported'"
-              class="inline-flex shrink-0 items-center gap-1.5"
-            >
-              <input
-                type="checkbox"
-                :checked="notifications.desktop && notifications.permission === 'granted'"
-                :disabled="notifications.permission === 'denied'"
-                @change="
-                  ($event.target as HTMLInputElement).checked
-                    ? notifications.enableDesktop()
-                    : notifications.setDesktop(false)
-                "
-              />
-              {{ t('automations.notifications.desktop') }}
-            </label>
-          </div>
-        </section>
-
-        <section class="vxs-enter">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="font-medium">{{ t('automations.log.title') }}</h2>
-            <button
-              v-if="store.runs.length"
-              class="text-small text-muted hover:text-primary"
-              @click="store.clearRuns()"
-            >
-              {{ t('automations.log.clear') }}
-            </button>
-          </div>
-          <p v-if="!store.runs.length" class="text-small text-faint">{{ t('automations.log.empty') }}</p>
-          <ul v-else class="divide-y divide-line rounded-lg border border-line bg-surface">
-            <li v-for="run in store.runs" :key="run.id" class="px-3 py-2">
-              <p class="flex items-center gap-2">
-                <span class="shrink-0 font-mono text-small text-faint">{{ when(run) }}</span>
-                <span class="min-w-0 flex-1 truncate">{{ runName(run) }}</span>
-                <!-- The app's status pill (§7): in progress breathes until the work ends, and the
-                     same row settling to done flashes once — the row is replaced in place. -->
-                <StatusBadge class="shrink-0" :status="runBadge(run)" />
+              <p class="mt-1 font-mono wrap-anywhere text-small text-danger">{{ overview.error }}</p>
+              <p class="vxs-page-prose mt-1 text-muted">
+                <I18nT keypath="automations.parseError.hint">
+                  <template #file><code class="font-mono">{{ overview.path }}</code></template>
+                </I18nT>
               </p>
-              <p class="truncate text-small text-muted" :title="runDetail(run, catalogue)">
-                <span class="text-faint">{{ runCause(run) }}</span>
-                <template v-if="runDetail(run, catalogue)"> — </template>
+            </section>
+
+            <section v-else class="vxs-enter">
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <h2 class="vxs-type-title">{{ t('automations.list.title') }}</h2>
                 <button
-                  v-if="run.data.pipeline_id"
-                  class="underline decoration-dotted underline-offset-2 hover:text-primary"
-                  @click="openRun(run)"
+                  class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
+                  @click="openDialog('new')"
                 >
-                  {{ runDetail(run, catalogue) }}
+                  <Plus class="size-3.5" /> {{ t('automations.list.add') }}
                 </button>
-                <template v-else>{{ runDetail(run, catalogue) }}</template>
-              </p>
-            </li>
-          </ul>
-        </section>
+              </div>
+
+              <ul class="space-y-2">
+                <li
+                  v-for="automation in store.automations"
+                  :key="automation.id"
+                  class="rounded-lg border border-line bg-surface p-3"
+                  :class="automation.enabled ? '' : 'opacity-60'"
+                >
+                  <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 @min-[34rem]/catalog:grid-cols-[auto_minmax(0,1fr)_auto]">
+                    <Zap class="mt-0.5 size-5 shrink-0 text-[var(--vxs-nav-automations)]" />
+
+                    <div class="min-w-0 flex-1">
+                      <p v-if="automation.name" class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span class="truncate font-medium">{{ automation.name }}</span>
+                        <span v-if="!automation.enabled" class="shrink-0 text-small text-faint">
+                          {{ t('automations.list.disabled') }}
+                        </span>
+                      </p>
+                      <!-- The sentence. Named automations carry it as their second line; unnamed
+                           ones have it for a name. -->
+                      <p
+                        class="vxs-page-prose flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+                        :class="automation.name ? 'text-small text-muted' : 'font-medium'"
+                      >
+                        <!-- An arrow travels with the part it introduces, so a wrapped sentence
+                             never leaves one dangling at the end of a line. -->
+                        <span
+                          v-for="(part, index) in sentence(automation, catalogue)"
+                          :key="index"
+                          class="inline-flex min-w-0 items-center gap-1.5"
+                        >
+                          <ArrowRight v-if="index" class="size-3 shrink-0 text-faint" />
+                          <span class="min-w-0 break-words" :class="index === 0 ? 'text-muted' : ''">{{ part }}</span>
+                        </span>
+                        <span v-if="!automation.name && !automation.enabled" class="text-small font-normal text-faint">
+                          · {{ t('automations.list.disabled') }}
+                        </span>
+                      </p>
+
+                      <p v-if="automation.problem" class="mt-1 flex items-center gap-1.5 text-small text-danger">
+                        <AlertTriangle class="size-3.5 shrink-0" />
+                        {{ automation.problem }}
+                      </p>
+                      <p v-else class="mt-1 truncate text-small text-faint">
+                        <!-- Its latest firing, and whether that one's work is still going: a graph
+                             update started a minute ago is not "last ran". -->
+                        <template v-if="store.lastRun.get(automation.id)">
+                          {{
+                            t(
+                              store.lastRun.get(automation.id)!.status === 'running'
+                                ? 'automations.list.running'
+                                : 'automations.list.lastRun',
+                              {
+                                when: when(store.lastRun.get(automation.id)!),
+                                cause: runCause(store.lastRun.get(automation.id)!),
+                              },
+                            )
+                          }}
+                        </template>
+                        <template v-else>{{ t('automations.list.neverRan') }}</template>
+                      </p>
+                    </div>
+
+                    <div class="col-span-2 flex min-w-0 flex-wrap gap-2 @min-[34rem]/catalog:col-span-1">
+                      <button
+                        class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
+                        :disabled="store.busy === automation.id"
+                        :data-vxs-tooltip="t('automations.list.runNowTitle')"
+                        @click="store.runNow(automation.id)"
+                      >
+                        <Play class="size-3.5" /> {{ t('automations.list.runNow') }}
+                      </button>
+                      <button
+                        class="vxs-icon-btn vxs-icon-btn--compact items-center"
+                        :disabled="store.busy === automation.id"
+                        :data-vxs-tooltip="t('common.edit')"
+                        :aria-label="t('common.edit')"
+                        @click="openDialog(automation)"
+                      >
+                        <Pencil class="size-3.5" />
+                      </button>
+                      <button
+                        class="vxs-icon-btn vxs-icon-btn--compact items-center"
+                        :disabled="store.busy === automation.id"
+                        :data-vxs-tooltip="automation.enabled ? t('common.disable') : t('common.enable')"
+                        :aria-label="automation.enabled ? t('common.disable') : t('common.enable')"
+                        :aria-pressed="automation.enabled"
+                        @click="store.setEnabled(automation.id, !automation.enabled)"
+                      >
+                        <Power class="size-3.5" :class="automation.enabled ? 'text-success' : ''" />
+                      </button>
+                      <button
+                        class="vxs-btn vxs-btn--text vxs-btn--danger vxs-compact inline-flex items-center gap-1.5"
+                        :class="
+                          confirmingDelete === automation.id
+                            ? 'border-danger-soft bg-danger-soft text-danger'
+                            : 'border-line hover:bg-hover'
+                        "
+                        :disabled="store.busy === automation.id"
+                        :data-vxs-tooltip="t('common.delete')"
+                        :aria-label="t('common.delete')"
+                        @click="remove(automation)"
+                        @blur="confirmingDelete = null"
+                      >
+                        <Trash2 class="size-3.5" />
+                        <span v-if="confirmingDelete === automation.id">{{ t('automations.list.confirmDelete') }}</span>
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              </ul>
+
+              <EmptyState
+                v-if="!store.automations.length"
+                :title="t('automations.list.emptyTitle')"
+                :hint="t('automations.list.emptyHint')"
+              >
+                <template #icon><Zap class="mx-auto mb-3 size-8 text-faint" /></template>
+              </EmptyState>
+
+              <!-- Entries the file has and the Studio cannot read: shown, kept by every save, and
+                   run by nothing. -->
+              <ul v-if="overview.invalid.length" class="mt-2 space-y-1">
+                <li
+                  v-for="entry in overview.invalid"
+                  :key="entry.index"
+                  class="rounded-md border border-line bg-inset p-2 text-small"
+                >
+                  <span class="font-medium">{{ entry.id ?? t('automations.list.entryNumber', { index: entry.index + 1 }) }}</span>
+                  <span class="text-danger"> — {{ entry.error }}</span>
+                  <span class="text-faint"> · {{ t('automations.list.notRun') }}</span>
+                </li>
+              </ul>
+            </section>
+
+            <section class="vxs-enter">
+              <h2 class="mb-2 vxs-type-title">{{ t('automations.notifications.title') }}</h2>
+              <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-line bg-surface p-3 @min-[34rem]/catalog:grid-cols-[auto_minmax(0,1fr)_auto]">
+                <BellRing class="mt-0.5 size-5 shrink-0 text-faint" />
+                <div class="min-w-0 flex-1">
+                  <p>{{ t('automations.notifications.inApp') }}</p>
+                  <p class="vxs-page-prose mt-1 text-small text-faint">
+                    <template v-if="notifications.permission === 'unsupported'">
+                      {{ t('automations.notifications.unsupported') }}
+                    </template>
+                    <template v-else-if="notifications.permission === 'denied'">
+                      {{ t('automations.notifications.denied') }}
+                    </template>
+                    <template v-else>{{ t('automations.notifications.desktopHint') }}</template>
+                  </p>
+                </div>
+                <label
+                  v-if="notifications.permission !== 'unsupported'"
+                  class="vxs-choice col-span-2 inline-flex items-start gap-1.5 @min-[34rem]/catalog:col-span-1"
+                >
+                  <input class="vxs-check"
+                    type="checkbox"
+                    :checked="notifications.desktop && notifications.permission === 'granted'"
+                    :disabled="notifications.permission === 'denied'"
+                    @change="
+                      ($event.target as HTMLInputElement).checked
+                        ? notifications.enableDesktop()
+                        : notifications.setDesktop(false)
+                    "
+                  />
+                  {{ t('automations.notifications.desktop') }}
+                </label>
+              </div>
+            </section>
+          </div>
+
+          <section class="vxs-enter min-w-0">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <h2 class="vxs-type-title">{{ t('automations.log.title') }}</h2>
+              <button
+                v-if="store.runs.length"
+                class="vxs-btn vxs-btn--text vxs-compact text-small"
+                @click="store.clearRuns()"
+              >
+                {{ t('automations.log.clear') }}
+              </button>
+            </div>
+            <p v-if="!store.runs.length" class="text-small text-faint">{{ t('automations.log.empty') }}</p>
+            <ul v-else class="divide-y divide-line rounded-lg border border-line bg-surface">
+              <li v-for="run in store.runs" :key="run.id" class="px-3 py-2">
+                <p class="flex flex-wrap items-center gap-2">
+                  <span class="shrink-0 font-mono text-small text-faint">{{ when(run) }}</span>
+                  <span class="min-w-0 grow basis-32 wrap-anywhere">{{ runName(run) }}</span>
+                  <!-- The app's status pill (§7): in progress breathes until the work ends, and the
+                       same row settling to done flashes once — the row is replaced in place. -->
+                  <StatusBadge class="shrink-0" :status="runBadge(run)" />
+                </p>
+                <p class="vxs-page-prose wrap-anywhere text-small text-muted" :data-vxs-tooltip="runDetail(run, catalogue)">
+                  <span class="text-faint">{{ runCause(run) }}</span>
+                  <template v-if="runDetail(run, catalogue)"> — </template>
+                  <button
+                    v-if="run.data.pipeline_id"
+                    class="vxs-btn vxs-btn--text vxs-compact max-w-full text-start wrap-anywhere decoration-dotted underline-offset-2"
+                    @click="openRun(run)"
+                  >
+                    {{ runDetail(run, catalogue) }}
+                  </button>
+                  <template v-else>{{ runDetail(run, catalogue) }}</template>
+                </p>
+              </li>
+            </ul>
+          </section>
+        </div>
       </template>
     </div>
 
@@ -398,3 +402,12 @@ function runName(run: AutomationRun): string {
     </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+.automation-page { --vxs-catalog-default-max: 48rem; }
+
+@media (width >= 1600px) {
+  /* With no activity there is no second working pane to reserve. */
+  .automation-page:not(:has(.has-supporting-pane)) { max-inline-size: var(--vxs-page-list-max); }
+}
+</style>

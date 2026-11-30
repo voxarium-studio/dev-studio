@@ -56,6 +56,7 @@ async function onClick(event: MouseEvent | KeyboardEvent): Promise<void> {
 
 <template>
   <TreeRow
+    :data-explorer-path="entry.path"
     :name="entry.name"
     :is-dir="entry.is_dir"
     :depth="depth"

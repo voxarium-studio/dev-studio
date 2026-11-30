@@ -1,16 +1,17 @@
 ﻿<script setup lang="ts">
 /** Global capability-to-model mapping, never saved to project settings (§10.11). */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api } from '@/api/client'
 import type { MemberOptions, OrchestratorModels } from '@/api/types'
 import ModelSelector from '@/components/ui/ModelSelector.vue'
 import { t } from '@/i18n'
 import { useSessionStore } from '@/stores/session'
+import { useApplicationSettingsStore } from '@/stores/application-settings'
 import { apiConnections } from '@/lib/api-backends'
 
 const session = useSessionStore()
+const application = useApplicationSettingsStore()
 const options = ref<MemberOptions | null>(null)
-const draft = ref<OrchestratorModels>({})
 const saving = ref(false)
 const error = ref('')
 const strengths = ['1', '2', '3'] as const
@@ -20,12 +21,20 @@ const saved = computed(() => ({
   ])),
   ...session.project?.config.orchestrator_models ?? {},
 }))
-watch(saved, value => { draft.value = JSON.parse(JSON.stringify(value)) }, { immediate: true })
+type CellPatch = Record<string, Partial<OrchestratorModels[string]>>
+const edits = ref<CellPatch>({})
+const draft = computed(() => {
+  const columns = { ...saved.value }
+  for (const [backend, cells] of Object.entries(edits.value)) {
+    columns[backend] = { ...(columns[backend] ?? { '1': '', '2': '', '3': '' }), ...cells }
+  }
+  return columns
+})
 const backends = computed(() => [...new Set([
   ...Object.keys(options.value?.agent_backends ?? {}).filter(id => !id.startsWith('openai_api:')),
   ...apiConnections.value.map(c => `openai_api:${c.id}`),
 ])])
-const dirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(saved.value))
+const dirty = computed(() => Object.keys(edits.value).length > 0)
 const valid = computed(() => backends.value.length > 0 && backends.value.every(backend =>
   strengths.every(strength => {
     const value = draft.value[backend]?.[strength]?.trim()
@@ -34,7 +43,13 @@ const valid = computed(() => backends.value.length > 0 && backends.value.every(b
 ))
 
 function choose(backend: string, strength: typeof strengths[number], model: string | null) {
-  draft.value[backend] = { ...draft.value[backend] ?? { '1': '', '2': '', '3': '' }, [strength]: model?.trim() ?? '' }
+  const value = model?.trim() ?? ''
+  if (value === (saved.value[backend]?.[strength] ?? '')) {
+    delete edits.value[backend]?.[strength]
+    if (!Object.keys(edits.value[backend] ?? {}).length) delete edits.value[backend]
+  } else {
+    edits.value[backend] = { ...edits.value[backend], [strength]: value }
+  }
 }
 
 onMounted(async () => {
@@ -47,8 +62,8 @@ async function save() {
   saving.value = true
   error.value = ''
   try {
-    const config = await api.updateApplicationSettings({ orchestrator_models: JSON.parse(JSON.stringify(draft.value)) })
-    if (session.project) session.project = { ...session.project, config }
+    await application.update({ orchestrator_models_patch: JSON.parse(JSON.stringify(edits.value)) })
+    edits.value = {}
   } catch (cause) { error.value = String(cause) }
   finally { saving.value = false }
 }
@@ -74,7 +89,7 @@ async function save() {
         </tr></tbody>
       </table>
     </div>
-    <button class="vxs-btn-primary" :disabled="saving || !dirty || !valid" @click="save">
+    <button class="vxs-btn vxs-btn--filled" :disabled="saving || !dirty || !valid" @click="save">
       {{ t(saving ? 'common.saving' : 'common.save') }}
     </button>
     <p v-if="error" role="alert" class="text-small text-danger">{{ error }}</p>

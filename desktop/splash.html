@@ -1,10 +1,56 @@
-<!doctype html>
-<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'"><title>Voxarium Studio</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#17191e;color:#eceef2;font:14px 'Segoe UI',sans-serif;user-select:none;-webkit-app-region:drag}
-main{height:300px;padding:42px;display:flex;flex-direction:column;justify-content:center;border:1px solid #30333b}
-.mark{width:64px;height:64px;object-fit:contain;margin-bottom:16px}
-h1{font-size:24px;font-weight:600;letter-spacing:-.5px;margin:0 0 8px}p{color:#9a9faa;margin:0;font-size:13px}
-.track{height:2px;background:#30333b;overflow:hidden;margin-top:32px}.track::after{content:'';display:block;height:100%;width:35%;background:#b0cba4;animation:load 1.4s ease-in-out infinite}
-@keyframes load{from{transform:translateX(-100%)}to{transform:translateX(390%)}}@media(prefers-reduced-motion:reduce){.track::after{animation:none;width:100%}}
-</style></head><body><main><img class="mark" src="assets/logo.png" alt="" aria-hidden="true"><h1>Voxarium Studio</h1><p id="status" role="status"></p><div class="track" aria-hidden="true"></div></main><script src="splash.js"></script></body></html>
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'">
+  <title>Voxarium Studio</title>
+  <style>
+    /* §7: standalone startup roles. Neither the SPA nor the project accent is loaded yet. */
+    :root {
+      color-scheme: dark;
+      --surface: #17191e;
+      --on-surface: #eceef2;
+      --on-surface-variant: #b5bac4;
+      --outline: #454953;
+      --progress-track: #384733;
+      --progress-indicator: #c3ddb7;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        color-scheme: light;
+        --surface: #f8f9fc;
+        --on-surface: #17191e;
+        --on-surface-variant: #434752;
+        --outline: #b7bcc7;
+        --progress-track: #d8e8d2;
+        --progress-indicator: #40613b;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--surface); color: var(--on-surface); font: 14px 'Segoe UI', sans-serif; user-select: none; -webkit-app-region: drag; }
+    main { min-height: 100vh; padding: 42px; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--outline); }
+    .mark { width: 64px; height: 64px; object-fit: contain; margin-bottom: 16px; }
+    h1 { font-size: 24px; font-weight: 600; letter-spacing: -.5px; margin: 0 0 8px; }
+    p { color: var(--on-surface-variant); margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+    .track { block-size: 4px; border-radius: 999px; background: var(--progress-track); overflow: hidden; margin-block-start: 32px; }
+    .track::after { content: ''; display: block; block-size: 100%; inline-size: 36%; border-radius: inherit; background: var(--progress-indicator); animation: load 1.4s ease-in-out infinite; }
+    @keyframes load { from { transform: translateX(-100%); } to { transform: translateX(285%); } }
+    @media (prefers-reduced-motion: reduce) {
+      .track::after { animation: none; margin-inline: auto; }
+    }
+    @media (forced-colors: active) {
+      .track { forced-color-adjust: none; background: Canvas; outline: 1px solid CanvasText; }
+      .track::after { background: Highlight; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="mark" src="assets/logo.png" alt="">
+    <h1>Voxarium Studio</h1>
+    <p id="status" role="status"></p>
+    <div class="track" aria-hidden="true"></div>
+  </main>
+  <script src="splash.js"></script>
+</body>
+</html>

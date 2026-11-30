@@ -41,12 +41,10 @@ import MemberNode from '@/components/teams/MemberNode.vue'
 import { t } from '@/i18n'
 import { layoutOrgTree, type Point } from '@/lib/org-layout'
 import { useTeamsStore } from '@/stores/teams'
-import { useThemeStore } from '@/stores/theme'
 
-const emit = defineEmits<{ configure: [string] }>()
+const emit = defineEmits<{ configure: [string]; delete: [string] }>()
 
 const teams = useTeamsStore()
-const theme = useThemeStore()
 const { onConnect, onEdgeClick, onNodeClick, onNodeDragStop, onPaneClick, fitView } = useVueFlow()
 
 // Vue Flow types custom nodes against its own `NodeProps`, which a plain SFC's inferred
@@ -84,7 +82,7 @@ function build(): void {
       waiting: 0,
       editing: true,
       routesToAnyone: (member.can_assign_to ?? []).includes('*'),
-      onConfigure: (memberId: string) => emit('configure', memberId),
+      onDelete: (memberId: string) => emit('delete', memberId),
     },
   }))
   paintCounts()
@@ -272,7 +270,7 @@ async function tidy(): Promise<void> {
       :connection-radius="30"
       fit-view-on-init
     >
-      <Background v-if="theme.canvasGrid !== 'none'" :variant="theme.canvasGrid === 'lines' ? BackgroundVariant.Lines : BackgroundVariant.Dots" pattern-color="var(--vxs-canvas-dot)" :gap="18" />
+      <Background :variant="BackgroundVariant.Dots" pattern-color="var(--vxs-canvas-dot)" :gap="18" />
       <!-- The Team page is always editable; the canvas does not offer a separate lock. -->
       <Controls :show-interactive="false" />
 
@@ -292,8 +290,8 @@ async function tidy(): Promise<void> {
 
       <Panel position="top-right">
         <button
-          class="flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-small shadow-md hover:bg-hover"
-          :title="t('teams.chart.tidyTitle')"
+          class="vxs-btn vxs-btn--elevated vxs-compact text-small"
+          :data-vxs-tooltip="t('teams.chart.tidyTitle')"
           @click="tidy"
         >
           <LayoutGrid class="size-3.5" /> {{ t('teams.chart.tidy') }}
@@ -306,7 +304,7 @@ async function tidy(): Promise<void> {
         >
           <span class="truncate">{{ selectedEdgeLabel }}</span>
           <button
-            class="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-danger hover:bg-danger-soft disabled:opacity-50"
+            class="vxs-btn vxs-btn--danger vxs-compact"
             :disabled="teams.busy"
             @click="disconnect"
           >

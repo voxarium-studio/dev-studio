@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({ apiBackends: vi.fn().mockResolvedValue([]), me
 vi.mock('@/api/client', () => ({ api: mocks }))
 const session = reactive({ project: { config: {} as AppConfig } })
 vi.mock('@/stores/session', () => ({ useSessionStore: () => session }))
+vi.mock('@/stores/application-settings', () => ({ useApplicationSettingsStore: () => ({ update: mocks.updateApplicationSettings }) }))
 vi.mock('@/i18n', () => ({ t: (key: string) => key }))
 
 const mapping: OrchestratorModels = {
@@ -44,7 +45,14 @@ beforeEach(() => {
   vi.clearAllMocks()
   session.project.config = { orchestrator_models: JSON.parse(JSON.stringify(mapping)) } as AppConfig
   mocks.memberOptions.mockResolvedValue(options)
-  mocks.updateApplicationSettings.mockImplementation(async (patch: Partial<AppConfig>) => ({ ...session.project.config, ...patch }))
+  mocks.updateApplicationSettings.mockImplementation(async (patch: {
+    orchestrator_models_patch: Record<string, Partial<OrchestratorModels[string]>>
+  }) => {
+    const saved = session.project.config.orchestrator_models!
+    for (const [backend, cells] of Object.entries(patch.orchestrator_models_patch)) {
+      Object.assign(saved[backend]!, cells)
+    }
+  })
 })
 afterEach(() => { app?.unmount() })
 
@@ -70,12 +78,15 @@ describe('global Orchestrator model mapping', () => {
     const state = await mount()
     state.choose('codex', '2', 'future-sol')
     expect(session.project.config.orchestrator_models?.codex?.['2']).toBe('sol')
+    session.project.config.orchestrator_models!.codex!['3'] = 'changed-in-another-tab'
+    expect(state.draft.codex).toMatchObject({ '2': 'future-sol', '3': 'changed-in-another-tab' })
     await state.save()
     expect(mocks.updateApplicationSettings).toHaveBeenCalledExactlyOnceWith({
-      orchestrator_models: { ...mapping, codex: { ...mapping.codex, '2': 'future-sol' } },
+      orchestrator_models_patch: { codex: { '2': 'future-sol' } },
     })
     expect(mocks.updateSettings).not.toHaveBeenCalled()
     expect(session.project.config.orchestrator_models?.codex?.['2']).toBe('future-sol')
+    expect(session.project.config.orchestrator_models?.codex?.['3']).toBe('changed-in-another-tab')
     expect(state.dirty).toBe(false)
   })
 

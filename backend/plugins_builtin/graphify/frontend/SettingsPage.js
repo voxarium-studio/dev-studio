@@ -3,9 +3,8 @@
  *
  * Plain ES module loaded at runtime: `vue`, the API client, `action`, `onEvent` and the
  * Studio's own `ModelSelector` come through the factory, and it is one file because the host appends `?token=` to this URL
- * (a relative import from here would resolve without it). Styling goes through the
- * `--vxs-*` properties rather than utility classes, which is what a plugin outside the
- * wheel would have to do.
+ * (a relative import from here would resolve without it). Controls use the public
+ * Material 3 CSS classes (§7).
  *
  * Everything on the page comes from the plugin's own backend through two actions —
  * `status` for the picture, `index` / `cancel` to change it — and the `plugin.event`
@@ -53,15 +52,17 @@ const MESSAGES = {
       },
       documentsModel: {
         label: 'Documents backend and model',
+        backend: 'Documents backend',
+        model: 'Documents model ID',
         hint:
           'The agent CLI that reads them and its model. Claude Code defaults to haiku; Codex and Qwen Code use the model ' +
           'their CLI is configured with. Something else… takes any model id',
       },
       documentsLanguage: {
         label: 'Labels language',
-        hint: 'What the model names things in — search finds a document by the words it is written in',
-        source: 'as written — a Russian document gets Russian labels, an English one English',
-        english: 'English — every label translated, the original kept in parentheses',
+        hint: 'Use the document’s language or translate labels into English and keep the originals in parentheses.',
+        source: 'Document language',
+        english: 'English',
       },
     },
     index: {
@@ -115,6 +116,7 @@ const MESSAGES = {
       indexNow: 'Index now',
       indexing: 'Indexing…',
       indexingPercent: 'Indexing… {percent}%',
+      progressUnknown: 'Progress is unknown.',
       cancel: 'Cancel',
       rebuildAll: 'Rebuild all',
       refresh: 'Refresh',
@@ -176,15 +178,17 @@ const MESSAGES = {
       },
       documentsModel: {
         label: 'Бэкенд и модель для документов',
+        backend: 'Бэкенд для документов',
+        model: 'Идентификатор модели для документов',
         hint:
           'Агентский CLI, который их читает, и его модель. У Claude Code по умолчанию haiku; Codex и Qwen Code берут модель ' +
           'из настроек своего CLI. «Другая…» принимает любой идентификатор',
       },
       documentsLanguage: {
         label: 'Язык меток',
-        hint: 'На каком языке модель называет сущности — поиск находит документ по словам того языка, на котором он написан',
-        source: 'как в оригинале — у русского документа русские метки, у английского английские',
-        english: 'английский — все метки переведены, оригинал сохранён в скобках',
+        hint: 'Использовать язык документа или перевести метки на английский, сохранив оригиналы в скобках.',
+        source: 'Язык документа',
+        english: 'Английский',
       },
     },
     index: {
@@ -247,6 +251,7 @@ const MESSAGES = {
       indexNow: 'Индексировать',
       indexing: 'Индексация…',
       indexingPercent: 'Индексация… {percent}%',
+      progressUnknown: 'Степень готовности неизвестна.',
       cancel: 'Отменить',
       rebuildAll: 'Перестроить всё',
       refresh: 'Обновить',
@@ -325,7 +330,7 @@ const LANGUAGES = [
 ]
 
 export default function ({ vue, api, action, onEvent, settings, i18n, components }) {
-  const { defineComponent, h, computed, onMounted, onBeforeUnmount, ref } = vue
+  const { defineComponent, h, computed, nextTick, onMounted, onBeforeUnmount, ref } = vue
   const t = i18n.translator(MESSAGES)
 
   return defineComponent({
@@ -345,34 +350,81 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
       /** `api.memberOptions()` — the picker's model list; null until it arrives, or if it fails. */
       const modelOptions = ref(null)
       const loading = ref(true)
+      const settingsReady = ref(false)
       const saving = ref(false)
       /** When the last save landed — formatted while rendering, in the language on screen. */
       const savedAt = ref(null)
       const error = ref(null)
+      const statusError = ref(null)
       const busy = ref(false)
+      const refreshing = ref(false)
+      const retryStatusButton = ref(null)
+      const refreshButton = ref(null)
       /** The reset's warning is showing; the second click is the one that resets. */
       const confirmingReset = ref(false)
+      const resetButton = ref(null)
+      const resetCancel = ref(null)
 
-      async function refresh() {
+      async function openReset() {
+        confirmingReset.value = true
+        await nextTick()
+        resetCancel.value?.focus()
+      }
+
+      async function closeReset() {
+        confirmingReset.value = false
+        await nextTick()
+        resetButton.value?.focus()
+      }
+
+      async function confirmReset() {
+        confirmingReset.value = false
+        const pending = invoke('reset')
+        await nextTick()
+        // The trigger is still focusable while the request is in flight.
+        resetButton.value?.focus({ preventScroll: true })
+        await pending
+      }
+
+      async function refresh(restoreRetryFocus = false) {
+        if (refreshing.value) return
+        refreshing.value = true
+        statusError.value = null
         try {
-          status.value = await action('status')
-          error.value = null
+          // Don't expose defaults as saved settings if the first read fails.
+          // A status-only retry after a successful settings read keeps the loaded values.
+          if (!settingsReady.value) {
+            const stored = await settings.get()
+            values.value = { ...values.value, ...stored }
+            settingsReady.value = true
+          }
+          const snapshot = await action('status')
+          const retry = retryStatusButton.value
+          const moveFocus = restoreRetryFocus && retry && retry.ownerDocument.activeElement === retry
+          status.value = snapshot
+          return { moveFocus }
         } catch (cause) {
-          error.value = cause instanceof Error ? cause.message : String(cause)
+          statusError.value = cause instanceof Error ? cause.message : String(cause)
+        } finally {
+          refreshing.value = false
+        }
+      }
+
+      async function refreshFromButton() {
+        const previousError = error.value
+        const result = await refresh(true)
+        if (result && error.value === previousError) error.value = null
+        // On success the Index card replaces the initial retry button.
+        if (result?.moveFocus) {
+          await nextTick()
+          refreshButton.value?.focus({ preventScroll: true })
         }
       }
 
       let stop = null
       onMounted(async () => {
-        try {
-          const stored = await settings.get()
-          values.value = { ...values.value, ...stored }
-          await refresh()
-        } catch (cause) {
-          error.value = cause instanceof Error ? cause.message : String(cause)
-        } finally {
-          loading.value = false
-        }
+        await refresh()
+        loading.value = false
         // Without the list the picker still offers the default and a typed id — not worth an error.
         api.memberOptions().then(
           (options) => (modelOptions.value = options),
@@ -391,6 +443,7 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
       })
 
       async function save() {
+        if (saving.value) return
         saving.value = true
         error.value = null
         try {
@@ -412,6 +465,7 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
       }
 
       async function invoke(name, payload) {
+        if (busy.value) return
         busy.value = true
         try {
           const indexer = await action(name, payload)
@@ -432,28 +486,24 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
       // ---- pieces --------------------------------------------------------------
 
       const card = (title, children) =>
-        h(
-          'section',
-          {
-            class: 'vxs-card',
-            style: {
-              maxWidth: '46rem',
-              marginBottom: 'var(--vxs-space-5)',
-              padding: 'var(--vxs-space-4)',
-              borderRadius: 'var(--vxs-radius-lg)',
-              border: '1px solid var(--vxs-card-border)',
-              background: 'var(--vxs-bg-surface)',
-              boxShadow: 'var(--vxs-card-shadow)',
-            },
+        h('section', { class: 'vxs-card rounded-lg p-4' }, [
+          h('h2', { class: 'vxs-type-title mb-3' }, title),
+          ...children,
+        ])
+
+      const supporting = (text, attrs = {}) =>
+        h('div', { ...attrs, class: 'vxs-type-body text-muted' }, text)
+
+      const badge = (label, tone = 'muted') =>
+        h('span', {
+          class: 'vxs-badge vxs-type-label',
+          style: {
+            display: 'inline-block',
+            padding: '2px 8px',
+            borderRadius: 'var(--vxs-radius-pill)',
+            color: tone === 'error' ? 'var(--vxs-control-error)' : 'var(--vxs-text-muted)',
           },
-          [h('h2', { style: { fontWeight: 500, marginBottom: 'var(--vxs-space-3)' } }, title), ...children],
-        )
-
-      const muted = (text, extra = {}) =>
-        h('div', { style: { color: 'var(--vxs-text-muted)', ...extra } }, text)
-
-      const faint = (text) =>
-        h('div', { style: { fontSize: 'var(--vxs-text-small)', color: 'var(--vxs-text-faint)' } }, text)
+        }, label)
 
       const mono = (text) =>
         h(
@@ -461,139 +511,70 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
           {
             style: {
               fontFamily: 'var(--vxs-font-mono)',
-              fontSize: '12px',
               color: 'var(--vxs-text-primary)',
-              wordBreak: 'break-all',
             },
           },
           text,
         )
 
       const row = (label, content) =>
-        h('div', { style: { display: 'flex', gap: 'var(--vxs-space-4)', padding: '5px 0' } }, [
-          h('div', { style: { width: '11rem', flexShrink: '0', color: 'var(--vxs-text-muted)' } }, label),
-          h('div', { style: { minWidth: '0', flex: '1' } }, content),
+        h('div', { class: 'flex flex-wrap gap-x-4 gap-y-2 py-2' }, [
+          h('div', { class: 'vxs-type-label min-w-0', style: { flex: '0 1 11rem' } }, label),
+          h('div', { style: { minWidth: '0', flex: '1 1 15rem' } }, content),
         ])
 
-      /**
-       * `progress` (0–100, or null) turns the primary button into its own progress bar
-       * while a run is on: a fill grows across it under the label. It is then inert but
-       * not `disabled` — the app dims a disabled primary button, and a run in progress
-       * is not a control that does nothing; `aria-busy` says what it is instead.
-       *
-       * `danger` is the destructive button — filled with the danger colour, the way the
-       * app's own confirmations paint the one button that deletes.
-       */
-      const button = (
-        label,
-        onClick,
-        { primary = false, danger = false, disabled = false, progress = null, style: extra = {} } = {},
-      ) => {
-        const filling = primary && progress !== null && progress !== undefined
-        return h(
+      const button = (label, onClick, variant, attrs = {}) =>
+        h(
           'button',
           {
-            class: primary ? 'vxs-btn-primary' : undefined,
-            disabled: disabled && !filling,
-            'aria-busy': filling ? 'true' : undefined,
-            'aria-disabled': filling ? 'true' : undefined,
-            onClick: filling ? undefined : onClick,
-            style: primary
-              ? {
-                  position: 'relative',
-                  overflow: 'hidden',
-                  minWidth: '9.5rem',
-                  padding: '6px 14px',
-                  cursor: disabled || filling ? 'default' : 'pointer',
-                  opacity: disabled && !filling ? 0.5 : 1,
-                  ...extra,
-                }
-              : danger
-                ? {
-                    padding: '6px 12px',
-                    borderRadius: 'var(--vxs-radius-md)',
-                    border: '1px solid var(--vxs-danger)',
-                    background: 'var(--vxs-danger)',
-                    color: 'var(--vxs-white)',
-                    fontWeight: 500,
-                    cursor: disabled ? 'default' : 'pointer',
-                    opacity: disabled ? 0.5 : 1,
-                    ...extra,
-                  }
-                : {
-                    padding: '6px 12px',
-                    borderRadius: 'var(--vxs-radius-md)',
-                    border: '1px solid var(--vxs-border)',
-                    background: 'transparent',
-                    color: 'var(--vxs-text-primary)',
-                    cursor: disabled ? 'default' : 'pointer',
-                    opacity: disabled ? 0.5 : 1,
-                    ...extra,
-                  },
+            type: 'button',
+            class: `vxs-btn min-w-0 max-w-full ${variant}`,
+            ...attrs,
+            onClick: attrs['aria-disabled'] ? undefined : onClick,
           },
-          filling
-            ? [
-                h('span', {
-                  'aria-hidden': 'true',
-                  style: {
-                    position: 'absolute',
-                    top: '0',
-                    bottom: '0',
-                    left: '0',
-                    width: `${Math.max(0, Math.min(100, progress))}%`,
-                    background: 'color-mix(in oklab, var(--vxs-text-on-accent) 30%, transparent)',
-                    transition: 'width 300ms ease',
-                    pointerEvents: 'none',
-                  },
-                }),
-                h('span', { style: { position: 'relative' } }, label),
-              ]
-            : label,
+          label,
         )
+
+      const actionRowStyle = {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 'var(--vxs-space-3)',
+        marginTop: 'var(--vxs-space-3)',
       }
 
       /** What the primary button says: the percent while a run is on, the verb otherwise. */
-      const indexLabel = (run) => {
-        if (!run || !run.running) return t('index.indexNow')
-        const pct = run.progress ? run.progress.percent : null
-        return pct === null || pct === undefined
+      const indexLabel = (running, progress) => {
+        if (!running) return t('index.indexNow')
+        return progress === undefined
           ? t('index.indexing')
-          : t('index.indexingPercent', { percent: Math.round(pct) })
+          : t('index.indexingPercent', { percent: progress })
       }
 
-      const input = (key, placeholder) =>
+      const input = (key, placeholder, attrs) =>
         h('input', {
+          ...attrs,
+          type: 'text',
+          class: 'vxs-field',
           value: values.value[key] ?? '',
           placeholder,
           spellcheck: 'false',
           onInput: (event) => (values.value = { ...values.value, [key]: event.target.value }),
-          style: {
-            flex: '1',
-            minWidth: '0',
-            padding: '4px 8px',
-            borderRadius: 'var(--vxs-radius-md)',
-            border: '1px solid var(--vxs-border)',
-            background: 'var(--vxs-bg-inset)',
-            color: 'var(--vxs-text-primary)',
-            fontFamily: 'var(--vxs-font-mono)',
-            fontSize: '12px',
-          },
+          style: { width: '100%', minWidth: '0', fontFamily: 'var(--vxs-font-mono)' },
         })
 
-      const field = (spec) =>
-        h('label', { style: { display: 'flex', gap: 'var(--vxs-space-4)', padding: '6px 0' } }, [
-          h('div', { style: { width: '11rem', flexShrink: '0' } }, [h('div', t(spec.label)), faint(t(spec.hint))]),
-          input(spec.key, spec.placeholder),
-        ])
+      // §7: stack the field below its help when the plugin column, not the viewport, is narrow.
+      const fieldRow = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-center gap-x-4 gap-y-2 py-2'
 
-      const selectStyle = {
-        flex: '1',
-        minWidth: '0',
-        padding: '4px 8px',
-        borderRadius: 'var(--vxs-radius-md)',
-        border: '1px solid var(--vxs-border)',
-        background: 'var(--vxs-bg-inset)',
-        color: 'var(--vxs-text-primary)',
+      const field = (key, label, hint, control) => {
+        const id = `graphify-setting-${key}`
+        return h('div', { class: fieldRow }, [
+          h('div', [
+            h('label', { for: id, class: 'vxs-type-label' }, t(label)),
+            supporting(t(hint), { id: `${id}-hint` }),
+          ]),
+          control({ id, 'aria-describedby': `${id}-hint` }),
+        ])
       }
 
       /** The picker emits ('codex', '') on a backend switch, so a Claude model id is not carried over. */
@@ -602,51 +583,73 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
 
       /** The documents backend and model, in the picker members, tasks and chats use; '' is the default. */
       const modelField = () =>
-        h('div', { style: { display: 'flex', gap: 'var(--vxs-space-4)', alignItems: 'flex-start', padding: '6px 0' } }, [
-          h('div', { style: { width: '11rem', flexShrink: '0' } }, [
-            h('div', t('fields.documentsModel.label')),
-            faint(t('fields.documentsModel.hint')),
+        h('div', { class: fieldRow }, [
+          h('div', [
+            h('div', { class: 'vxs-type-label' }, t('fields.documentsModel.label')),
+            supporting(t('fields.documentsModel.hint'), { id: 'graphify-documents-model-hint' }),
           ]),
           // A Studio older than `runtime.components` (this file is served from disk, the SPA is
           // built) gets the plain id field rather than a page that fails to render.
           !components || !components.ModelSelector
-            ? h('div', { style: { display: 'flex', gap: 'var(--vxs-space-2)', flex: '1', minWidth: '0' } }, [
+            ? h('div', { style: {
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 9rem), 1fr))',
+                gap: 'var(--vxs-space-2)',
+                minWidth: '0',
+              } }, [
                 h(
                   'select',
                   {
+                    class: 'vxs-field',
+                    'aria-label': t('fields.documentsModel.backend'),
+                    'aria-describedby': 'graphify-documents-model-hint',
                     value: values.value.documents_backend || 'claude_code',
                     disabled: saving.value,
                     onChange: (event) => chooseBackend(event.target.value, ''),
-                    style: { ...selectStyle, flex: '0 0 auto' },
+                    style: { maxWidth: '100%' },
                   },
                   DOCUMENT_BACKENDS.map((id) => h('option', { value: id }, BACKEND_LABELS[id])),
                 ),
-                input('documents_model', (values.value.documents_backend || 'claude_code') === 'claude_code' ? 'haiku' : ''),
+                input('documents_model', (values.value.documents_backend || 'claude_code') === 'claude_code' ? 'haiku' : '', {
+                  'aria-label': t('fields.documentsModel.model'),
+                  'aria-describedby': 'graphify-documents-model-hint',
+                }),
               ])
-            : h(components.ModelSelector, {
-                style: { flex: '1', minWidth: '0' },
-                backend: values.value.documents_backend || 'claude_code',
-                model: String(values.value.documents_model ?? ''),
-                options: modelOptions.value,
-                backends: DOCUMENT_BACKENDS,
-                label: t('fields.documentsModel.label'),
-                disabled: saving.value,
-                onChange: chooseBackend,
-              }),
+            : h('div', {
+                role: 'group',
+                'aria-label': t('fields.documentsModel.label'),
+                'aria-describedby': 'graphify-documents-model-hint',
+                style: { minWidth: '0' },
+              }, [
+                h(components.ModelSelector, {
+                  backend: values.value.documents_backend || 'claude_code',
+                  model: String(values.value.documents_model ?? ''),
+                  options: modelOptions.value,
+                  backends: DOCUMENT_BACKENDS,
+                  label: t('fields.documentsModel.label'),
+                  disabled: saving.value,
+                  onChange: chooseBackend,
+                }),
+              ]),
         ])
 
       const toggle = (spec) =>
         h(
           'label',
-          { style: { display: 'flex', gap: 'var(--vxs-space-3)', alignItems: 'flex-start', padding: '6px 0', cursor: 'pointer' } },
+          { class: 'vxs-choice flex cursor-pointer items-start gap-3 py-2' },
           [
             h('input', {
               type: 'checkbox',
+              'aria-labelledby': `graphify-${spec.key}-label`,
+              'aria-describedby': `graphify-${spec.key}-hint`,
               checked: values.value[spec.key] !== false,
-              style: { marginTop: '3px' },
+              class: 'vxs-check mt-0.5',
               onChange: (event) => (values.value = { ...values.value, [spec.key]: event.target.checked }),
             }),
-            h('div', [h('div', t(spec.label)), faint(t(spec.hint))]),
+            h('div', [
+              h('div', { id: `graphify-${spec.key}-label`, class: 'vxs-type-label' }, t(spec.label)),
+              supporting(t(spec.hint), { id: `graphify-${spec.key}-hint` }),
+            ]),
           ],
         )
 
@@ -658,12 +661,30 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
 
       // ---- the status card ---------------------------------------------------
 
+      const statusFailure = () =>
+        statusError.value === null
+          ? null
+          : h('p', { role: 'alert', style: { color: 'var(--vxs-control-error)', overflowWrap: 'anywhere' } }, statusError.value)
+
       const statusCard = () => {
         const s = status.value
-        if (!s) return card(t('index.title'), [muted(t('loading'))])
+        if (!s) {
+          return card(t('index.title'), [
+            refreshing.value ? supporting(t('loading'), { role: 'status' }) : null,
+            statusFailure(),
+            h('div', { style: actionRowStyle }, [
+              button(t('index.refresh'), refreshFromButton, 'vxs-btn--outlined', {
+                ref: retryStatusButton,
+                'aria-disabled': refreshing.value || undefined,
+                'aria-busy': refreshing.value || undefined,
+              }),
+            ]),
+          ])
+        }
         const g = graph.value
         const run = indexer.value
         const children = []
+        children.push(statusFailure())
 
         children.push(
           row(
@@ -671,13 +692,13 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
             installed.value
               ? [mono(s.resolved)]
               : [
-                  h('div', { style: { color: 'var(--vxs-danger)' } }, t('index.notOnPath', { executable: s.executable })),
-                  faint(t('index.install', { command: s.install_hint })),
+                  h('div', { style: { color: 'var(--vxs-control-error)' } }, t('index.notOnPath', { executable: s.executable })),
+                  supporting(t('index.install', { command: s.install_hint })),
                 ],
           ),
         )
-        children.push(row(t('index.launchRoot'), [mono(s.launch_root), faint(t('index.launchRootWhere'))]))
-        children.push(row(t('index.code'), [mono(s.command.join(' ')), faint(t('index.codeHow'))]))
+        children.push(row(t('index.launchRoot'), [mono(s.launch_root), supporting(t('index.launchRootWhere'))]))
+        children.push(row(t('index.code'), [mono(s.command.join(' ')), supporting(t('index.codeHow'))]))
         if (s.documents) {
           // An older backend reports Claude Code alone, under `claude` / `claude_hint`.
           const fresh = 'documents_cli' in s
@@ -686,9 +707,9 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
           children.push(
             row(t('index.documents'), [
               mono(s.documents_command.join(' ')),
-              faint(t('index.documentsWhat', { dir: s.documents_dir })),
+              supporting(t('index.documentsWhat', { dir: s.documents_dir })),
               cli
-                ? faint(
+                ? supporting(
                     t(s.documents_language === 'english' ? 'index.documentsReadEnglish' : 'index.documentsReadSource', {
                       backend: s.documents_backend_label || BACKEND_LABELS[backendId] || backendId,
                       cli,
@@ -701,17 +722,17 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
                   )
                 : h(
                     'div',
-                    { style: { color: 'var(--vxs-danger)' } },
+                    { style: { color: 'var(--vxs-control-error)' } },
                     t('index.cliMissing', {
                       command: (fresh && s.documents_cli_command) || 'claude',
                       hint: (fresh ? s.documents_cli_hint : s.claude_hint) || '',
                     }),
                   ),
-              s.documents_extra_hint ? faint(t('index.extraNeeded', { command: s.documents_extra_hint })) : null,
+              s.documents_extra_hint ? supporting(t('index.extraNeeded', { command: s.documents_extra_hint })) : null,
             ]),
           )
         } else {
-          children.push(row(t('index.documents'), [muted(t('index.documentsOff'))]))
+          children.push(row(t('index.documents'), [supporting(t('index.documentsOff'))]))
         }
 
         if (g && g.exists) {
@@ -734,10 +755,10 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
           children.push(
             row(t('index.graph'), [
               mono(g.path),
-              g.merged ? faint(t('index.merged')) : null,
+              g.merged ? supporting(t('index.merged')) : null,
               parts.length ? h('div', { style: { marginTop: '2px' } }, parts.join(' ')) : null,
-              kinds ? faint(kinds) : null,
-              faint(
+              kinds ? supporting(kinds) : null,
+              supporting(
                 g.built_at_commit
                   ? t('index.writtenAtCommit', { time: when(g.modified_at), commit: g.built_at_commit.slice(0, 7) })
                   : t('index.written', { time: when(g.modified_at) }),
@@ -745,7 +766,7 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
             ]),
           )
         } else {
-          children.push(row(t('index.graph'), [muted(t('index.notBuilt')), faint(g ? g.path : '')]))
+          children.push(row(t('index.graph'), [supporting(t('index.notBuilt')), supporting(g ? g.path : '')]))
         }
 
         if (run) {
@@ -756,17 +777,17 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
                 ? t('index.failed', { time: when(run.finished_at) })
                 : t('index.finished', { time: when(run.finished_at), reason: run.reason })
               : t('index.neverRan')
-          const bits = [h('div', state)]
+          const bits = [h('div', [badge(state, run.error && !run.running ? 'error' : 'muted')])]
           if (run.running && run.progress && run.progress.stage) {
-            bits.push(faint(run.progress.detail ? `${run.progress.stage} — ${run.progress.detail}` : run.progress.stage))
+            bits.push(supporting(run.progress.detail ? `${run.progress.stage} — ${run.progress.detail}` : run.progress.stage))
           }
-          if (run.pending) bits.push(faint(t('index.queued', { reason: run.pending })))
-          if (run.error) bits.push(h('div', { style: { color: 'var(--vxs-danger)' } }, run.error))
+          if (run.pending) bits.push(supporting(t('index.queued', { reason: run.pending })))
+          if (run.error) bits.push(h('div', { style: { color: 'var(--vxs-control-error)' } }, run.error))
           const docs = run.documents
           if (docs && !run.running && run.finished_at) {
-            if (docs.ran && !docs.error) bits.push(faint(t('index.documentsRead')))
-            else if (docs.skipped) bits.push(faint(t('index.documentsSkipped', { reason: docs.skipped })))
-            else if (!docs.enabled) bits.push(faint(t('index.documentsDisabled')))
+            if (docs.ran && !docs.error) bits.push(supporting(t('index.documentsRead')))
+            else if (docs.skipped) bits.push(supporting(t('index.documentsSkipped', { reason: docs.skipped })))
+            else if (!docs.enabled) bits.push(supporting(t('index.documentsDisabled')))
           }
           if (run.log && run.log.length) {
             bits.push(
@@ -781,8 +802,6 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
                     borderRadius: 'var(--vxs-radius-md)',
                     background: 'var(--vxs-bg-inset)',
                     fontFamily: 'var(--vxs-font-mono)',
-                    fontSize: '11px',
-                    lineHeight: '1.5',
                     whiteSpace: 'pre-wrap',
                     color: 'var(--vxs-text-muted)',
                   },
@@ -794,61 +813,88 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
           children.push(row(t('index.lastRun'), bits))
         }
 
-        children.push(faint(t('index.buttonsHint')))
+        const running = Boolean(run?.running)
+        const percent = run?.progress?.percent
+        const progress = Number.isFinite(percent) ? Math.max(0, Math.min(100, Math.round(percent))) : undefined
+        children.push(supporting(t('index.buttonsHint')))
         children.push(
-          h('div', { style: { display: 'flex', gap: 'var(--vxs-space-3)', marginTop: 'var(--vxs-space-3)' } }, [
-            button(indexLabel(run), () => invoke('index'), {
-              primary: true,
-              disabled: busy.value || Boolean(run && run.running),
-              progress: run && run.running && run.progress ? run.progress.percent : null,
+          h('div', { style: actionRowStyle }, [
+            button(indexLabel(running, progress), () => invoke('index'), 'vxs-btn--filled', {
+              'aria-disabled': busy.value || running || undefined,
+              'aria-busy': busy.value || running || undefined,
+              style: { minWidth: 'min(100%, 11rem)' },
             }),
-            run && run.running
-              ? button(t('index.cancel'), () => invoke('cancel'), { disabled: busy.value })
-              : button(t('index.rebuildAll'), () => invoke('index', { force: true }), {
+            running
+              ? button(t('index.cancel'), () => invoke('cancel'), 'vxs-btn--tonal', { disabled: busy.value })
+              : button(t('index.rebuildAll'), () => invoke('index', { force: true }), 'vxs-btn--tonal', {
                   disabled: busy.value,
                 }),
-            button(t('index.refresh'), refresh, { disabled: busy.value }),
+            button(t('index.refresh'), refreshFromButton, 'vxs-btn--outlined', {
+              ref: refreshButton,
+              'aria-disabled': busy.value || refreshing.value || undefined,
+              'aria-busy': refreshing.value || undefined,
+            }),
             // Apart from the others, at the far right: the one button here that destroys.
-            button(t('index.reset'), () => (confirmingReset.value = true), {
-              danger: true,
-              disabled: busy.value || confirmingReset.value,
+            button(t('index.reset'), openReset, 'vxs-btn--text vxs-btn--danger', {
+              ref: resetButton,
+              'aria-disabled': busy.value || confirmingReset.value || undefined,
+              'aria-expanded': confirmingReset.value,
+              'aria-controls': confirmingReset.value ? 'graphify-reset' : undefined,
               style: { marginLeft: 'auto' },
             }),
           ]),
         )
+        if (running) {
+          const unknown = progress === undefined
+          children.push(h('div', {
+            class: ['vxs-progress', { 'vxs-progress--unknown': unknown }],
+            role: 'progressbar',
+            'aria-label': t('index.indexing'),
+            'aria-describedby': unknown ? 'graphify-index-progress-hint' : undefined,
+            'aria-valuenow': progress,
+            style: { marginTop: 'var(--vxs-space-2)' },
+          }, unknown ? null : [
+            h('span', { class: 'vxs-progress-fill', style: { width: `${progress}%` } }),
+          ]))
+          // Keep this text outside the progressbar: its children are presentational.
+          if (unknown) children.push(supporting(t('index.progressUnknown'), {
+            id: 'graphify-index-progress-hint',
+            style: { marginTop: 'var(--vxs-space-1)' },
+          }))
+        }
         if (confirmingReset.value) {
           children.push(
             h(
               'div',
               {
+                id: 'graphify-reset',
+                class: 'vxs-dialog',
                 role: 'alertdialog',
+                'aria-labelledby': 'graphify-reset-title',
+                'aria-describedby': 'graphify-reset-description',
+                onKeydown: (event) => {
+                  if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  void closeReset()
+                },
                 style: {
                   marginTop: 'var(--vxs-space-3)',
                   padding: 'var(--vxs-space-3) var(--vxs-space-4)',
-                  borderRadius: 'var(--vxs-radius-md)',
-                  border: '1px solid var(--vxs-danger)',
-                  background: 'var(--vxs-danger-soft)',
                 },
               },
               [
-                h('div', { style: { fontWeight: 500, color: 'var(--vxs-danger)' } }, t('reset.title')),
+                h('h3', { id: 'graphify-reset-title', class: 'vxs-type-title' }, t('reset.title')),
                 h(
                   'p',
-                  { style: { marginTop: '4px', color: 'var(--vxs-text-primary)' } },
+                  { id: 'graphify-reset-description', style: { marginTop: '4px', overflowWrap: 'anywhere' } },
                   t(run && run.running ? 'reset.bodyRunning' : 'reset.body', {
                     dir: `${s.launch_root}\\graphify-out`,
                   }),
                 ),
-                h('div', { style: { display: 'flex', gap: 'var(--vxs-space-3)', marginTop: 'var(--vxs-space-3)' } }, [
-                  button(
-                    t('reset.confirm'),
-                    async () => {
-                      confirmingReset.value = false
-                      await invoke('reset')
-                    },
-                    { danger: true, disabled: busy.value },
-                  ),
-                  button(t('reset.cancel'), () => (confirmingReset.value = false), { disabled: busy.value }),
+                h('div', { style: actionRowStyle }, [
+                  button(t('reset.cancel'), closeReset, 'vxs-btn--outlined', { ref: resetCancel }),
+                  button(t('reset.confirm'), confirmReset, 'vxs-btn--filled vxs-btn--danger', { disabled: busy.value }),
                 ]),
               ],
             ),
@@ -859,67 +905,83 @@ export default function ({ vue, api, action, onEvent, settings, i18n, components
 
       // ---- the page ------------------------------------------------------------
 
-      return () =>
-        h('div', { style: { height: '100%', overflow: 'auto', padding: 'var(--vxs-pane-pad)' } }, [
-          h('header', { style: { marginBottom: 'var(--vxs-space-5)' } }, [
-            h('h1', { style: { fontSize: 'var(--vxs-title-size)', fontWeight: 600 } }, 'Graphify'),
-            h('p', { style: { color: 'var(--vxs-text-muted)' } }, t('intro')),
+      // §7: compare the live index and its settings on Extra Large windows.
+      // Loading/error-only states keep one readable column.
+      const page = (children, hasSettings) =>
+        h('div', { class: 'h-full min-w-0 overflow-auto' }, [
+          h('div', {
+            class: ['vxs-plugin-settings vxs-page-compare vxs-type-body space-y-5 p-pane wrap-anywhere', {
+              'has-supporting-pane': hasSettings,
+            }],
+          }, children),
+        ])
+
+      return () => {
+        const hasSettings = !loading.value && !!status.value
+        return page([
+          h('header', { class: 'space-y-2' }, [
+            h('h1', { class: 'vxs-type-headline' }, 'Graphify'),
+            h('p', { class: 'vxs-page-prose vxs-type-body text-muted' }, t('intro')),
           ]),
 
           error.value
             ? h(
                 'p',
                 {
+                  role: 'alert',
                   style: {
-                    maxWidth: '46rem',
-                    marginBottom: 'var(--vxs-space-4)',
                     padding: '8px 12px',
                     borderRadius: 'var(--vxs-radius-md)',
                     border: '1px solid var(--vxs-border)',
-                    color: 'var(--vxs-danger)',
+                    color: 'var(--vxs-control-error)',
                   },
                 },
                 error.value,
               )
             : null,
 
-          loading.value ? h('p', { style: { color: 'var(--vxs-text-muted)' } }, t('loading')) : statusCard(),
+          h('div', {
+            class: ['vxs-page-compare-grid', { 'has-supporting-pane': hasSettings }],
+          }, [
+            loading.value ? supporting(t('loading'), { role: 'status' }) : statusCard(),
 
-          loading.value
-            ? null
-            : card(t('settings.title'), [
-                ...FIELDS.map(field),
+            hasSettings ? card(t('settings.title'), [
+                ...FIELDS.map(({ key, label, hint, placeholder }) =>
+                  field(key, label, hint, (attrs) => input(key, placeholder, attrs)),
+                ),
                 ...TOGGLES.map(toggle),
                 values.value.documents !== false ? modelField() : null,
                 values.value.documents !== false
-                  ? h('label', { style: { display: 'flex', gap: 'var(--vxs-space-4)', padding: '6px 0' } }, [
-                      h('div', { style: { width: '11rem', flexShrink: '0' } }, [
-                        h('div', t('fields.documentsLanguage.label')),
-                        faint(t('fields.documentsLanguage.hint')),
-                      ]),
+                  ? field('documents_language', 'fields.documentsLanguage.label', 'fields.documentsLanguage.hint', (attrs) =>
                       h(
                         'select',
                         {
+                          ...attrs,
+                          class: 'vxs-field',
                           value: values.value.documents_language || 'source',
                           onChange: (event) =>
                             (values.value = { ...values.value, documents_language: event.target.value }),
-                          style: selectStyle,
+                          style: { width: '100%', minWidth: '0' },
                         },
                         LANGUAGES.map((option) => h('option', { value: option.value }, t(option.label))),
                       ),
-                    ])
+                    )
                   : null,
-                h('div', { style: { display: 'flex', alignItems: 'center', gap: 'var(--vxs-space-3)', marginTop: 'var(--vxs-space-3)' } }, [
-                  button(saving.value ? t('settings.saving') : t('settings.save'), save, {
-                    primary: true,
+                h('div', { style: actionRowStyle }, [
+                  button(saving.value ? t('settings.saving') : t('settings.save'), save, 'vxs-btn--filled', {
                     disabled: saving.value,
+                    'aria-busy': saving.value || undefined,
+                    style: { minWidth: 'min(100%, 11rem)' },
                   }),
-                  savedAt.value
-                    ? faint(t('settings.savedAt', { time: savedAt.value.toLocaleTimeString(i18n.locale.value) }))
-                    : null,
+                  supporting(
+                    savedAt.value ? t('settings.savedAt', { time: savedAt.value.toLocaleTimeString(i18n.locale.value) }) : '',
+                    { role: 'status' },
+                  ),
                 ]),
-              ]),
-        ])
+            ]) : null,
+          ]),
+        ], hasSettings)
+      }
     },
   })
 }

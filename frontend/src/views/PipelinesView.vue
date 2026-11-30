@@ -48,10 +48,10 @@ async function remove(id: string, name: string) {
 
 <template>
   <div class="flex h-full flex-col">
-    <header class="vxs-pane flex shrink-0 items-center gap-2 border-b border-pane bg-surface px-pane py-2">
-      <h1 class="flex-1 text-title font-medium">{{ t('pipelines.title') }}</h1>
-      <button
-        class="inline-flex items-center gap-1.5 vxs-btn-primary px-3 py-1.5 text-on-accent"
+    <header class="vxs-pane flex shrink-0 flex-wrap items-center gap-2 border-b border-pane bg-surface px-pane py-2">
+      <h1 class="vxs-type-headline min-w-0 grow basis-40 wrap-anywhere">{{ t('pipelines.title') }}</h1>
+      <button type="button"
+        class="vxs-btn vxs-btn--filled vxs-compact"
         @click="creating = true"
       >
         <Plus class="size-3.5" /> {{ t('pipelines.newPipeline') }}
@@ -64,19 +64,20 @@ async function remove(id: string, name: string) {
 
     <form
       v-if="creating"
-      class="flex shrink-0 items-center gap-2 border-b border-line bg-elevated px-pane py-2"
+      class="mx-auto flex w-full max-w-[64rem] shrink-0 flex-wrap items-center gap-2 border-b border-line bg-elevated px-pane py-2"
       @submit.prevent="create"
     >
       <input
         v-model="newName"
+        :aria-label="t('pipelines.namePlaceholder')"
         autofocus
         :placeholder="t('pipelines.namePlaceholder')"
-        class="flex-1 rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+        class="vxs-field vxs-compact min-w-0 grow basis-56"
       />
-      <button type="submit" class="vxs-btn-primary px-3 py-1 text-on-accent">{{ t('common.create') }}</button>
+      <button type="submit" class="vxs-btn vxs-btn--filled vxs-compact">{{ t('common.create') }}</button>
       <button
         type="button"
-        class="rounded-md border border-line px-3 py-1 hover:bg-hover"
+        class="vxs-btn vxs-btn--text vxs-compact"
         @click="creating = false"
       >
         {{ t('common.cancel') }}
@@ -100,36 +101,52 @@ async function remove(id: string, name: string) {
         <template #icon><Workflow class="mx-auto mb-3 size-8 text-faint" /></template>
       </EmptyState>
 
-      <ul v-else class="vxs-enter p-pane grid gap-2" style="grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))">
+      <!-- §7: bound the catalogue, not the route's separate pipeline editor canvas. -->
+      <ul v-else class="pipeline-catalog vxs-page-catalog vxs-enter grid grid-cols-[repeat(auto-fill,minmax(min(100%,17em),1fr))] gap-3 p-pane">
         <li
           v-for="pipeline in pipelines.summaries"
           :key="pipeline.id"
-          class="group cursor-pointer rounded-lg border border-line bg-surface p-3 hover:border-accent-border"
-          @click="router.push(`/pipelines/${pipeline.id}`)"
+          class="flex items-start rounded-lg border border-line bg-surface"
         >
-          <div class="flex items-start gap-2">
-            <Workflow class="mt-0.5 size-4 shrink-0 text-accent" />
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-medium">{{ pipeline.name }}</p>
-              <p class="truncate font-mono text-small text-faint">{{ pipeline.id }}</p>
+          <RouterLink
+            :to="`/pipelines/${pipeline.id}`"
+            class="vxs-list-action block min-w-0 flex-1 self-stretch p-3"
+          >
+            <div class="flex items-start gap-2">
+              <Workflow class="mt-0.5 size-4 shrink-0 text-accent" />
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium">{{ pipeline.name }}</p>
+                <p class="truncate font-mono text-small text-faint">{{ pipeline.id }}</p>
+              </div>
             </div>
-            <button
-              class="grid size-6 shrink-0 place-items-center rounded-sm text-faint opacity-0 group-hover:opacity-100 hover:bg-danger-soft hover:text-danger"
-              :title="t('common.delete')"
-              @click.stop="remove(pipeline.id, pipeline.name)"
-            >
-              <Trash2 class="size-3.5" />
-            </button>
-          </div>
-          <p v-if="pipeline.description" class="mt-2 line-clamp-2 text-muted">
-            {{ pipeline.description }}
-          </p>
-          <p class="mt-2 text-small text-faint">
-            {{ t('pipelines.counts.nodes', { count: pipeline.node_count }) }} ·
-            {{ t('pipelines.counts.edges', { count: pipeline.edge_count }) }}
-          </p>
+            <p v-if="pipeline.description" class="vxs-page-prose mt-2 line-clamp-2 text-muted">
+              {{ pipeline.description }}
+            </p>
+            <p class="mt-2 text-small text-faint">
+              {{ t('pipelines.counts.nodes', { count: pipeline.node_count }) }} ·
+              {{ t('pipelines.counts.edges', { count: pipeline.edge_count }) }}
+            </p>
+          </RouterLink>
+          <button
+            type="button"
+            class="vxs-icon-btn vxs-icon-btn--compact vxs-btn--danger m-2"
+            :data-vxs-tooltip="t('common.delete')"
+            :aria-label="`${t('common.delete')}: ${pipeline.name}`"
+            @click="remove(pipeline.id, pipeline.name)"
+          >
+            <Trash2 class="size-3.5" />
+          </button>
         </li>
       </ul>
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (width >= 1200px) {
+  .pipeline-catalog {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17em), 1fr));
+  }
+  .pipeline-catalog > li:only-child { max-inline-size: 32rem; }
+}
+</style>

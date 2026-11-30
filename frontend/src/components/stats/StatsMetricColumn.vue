@@ -79,12 +79,12 @@ function share(value: number, maximum: number): string {
 </script>
 
 <template>
-  <section class="grid min-w-0 grid-cols-1 gap-5 @4xl:row-span-7 @4xl:grid-rows-subgrid" :aria-label="heading">
+  <section class="@container/metric grid min-w-0 grid-cols-1 gap-5 @4xl:row-span-7 @4xl:grid-rows-subgrid" :aria-label="heading">
     <header>
-      <h2 class="text-title font-semibold text-primary">{{ heading }}</h2>
+      <h2 class="vxs-type-title text-primary">{{ heading }}</h2>
       <template v-if="isTokens">
         <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-small">
-          <div v-for="kind in tokenKinds" :key="kind" :title="t(`tokenUsage.${kind}Hint`)">
+          <div v-for="kind in tokenKinds" :key="kind" :data-vxs-tooltip="t(`tokenUsage.${kind}Hint`)">
             <dt class="text-faint">{{ t(`tokenUsage.${kind}`) }}</dt>
             <dd class="mt-0.5 font-semibold text-primary tabular-nums">
               <StatsValue :value="stats ? formatTokens(stats.totals[`spent_${kind}_tokens`]) : null" :loading="loading" />
@@ -98,17 +98,17 @@ function share(value: number, maximum: number): string {
       </template>
     </header>
 
-    <div class="vxs-enter grid grid-cols-2 gap-3">
+    <div class="vxs-enter grid grid-cols-1 gap-3 @min-[27rem]/metric:grid-cols-2">
       <div v-for="tile in tiles" :key="tile.label" class="min-w-0 rounded-lg border border-card bg-elevated p-3 shadow-card">
         <p class="text-small text-faint">{{ tile.label }}</p>
-        <p class="mt-1 break-words text-xl font-semibold text-primary"><StatsValue :value="stats ? tile.value : null" :loading="loading" /></p>
+        <p class="mt-1 wrap-anywhere text-xl font-semibold text-primary"><StatsValue :value="stats ? tile.value : null" :loading="loading" /></p>
         <p v-if="stats" class="mt-0.5 text-small text-faint">{{ tile.note }}</p>
         <span v-else-if="loading" class="vxs-skeleton mt-1 w-3/4" aria-hidden="true" />
       </div>
     </div>
 
     <section class="vxs-enter flex flex-col rounded-lg border border-card bg-elevated p-pane shadow-card">
-      <h3 class="mb-1 font-medium">{{ t('statistics.activity.title') }}</h3>
+      <h3 class="mb-1 vxs-type-title">{{ t('statistics.activity.title') }}</h3>
       <p class="mb-3 text-small text-faint">{{ t('statistics.activity.hint') }}</p>
       <div class="relative mt-auto" :aria-busy="loading">
         <div v-if="loading && !stats" class="grid h-40 place-items-center rounded-md bg-inset/40" role="status">
@@ -125,19 +125,19 @@ function share(value: number, maximum: number): string {
     </section>
 
     <section class="vxs-enter flex flex-col rounded-lg border border-card bg-elevated p-pane shadow-card">
-      <h3 class="mb-1 font-medium">{{ t(isTokens ? 'statistics.tokensChart.title' : 'statistics.chart.title') }}<span v-if="isTokens" class="text-faint"> — {{ tokenLabel }}</span></h3>
+      <h3 class="mb-1 vxs-type-title">{{ t(isTokens ? 'statistics.tokensChart.title' : 'statistics.chart.title') }}<span v-if="isTokens" class="text-faint"> — {{ tokenLabel }}</span></h3>
       <p class="mb-3 text-small text-faint">{{ t(isTokens ? 'statistics.tokensChart.hint' : 'statistics.chart.hint') }}</p>
       <CostChart :series="series" :today="today" :metric="metric" :metric-label="isTokens ? tokenLabel : undefined" :loading="loading" :unavailable="!stats" mode="cumulative" class="mt-auto" />
     </section>
 
     <section class="vxs-enter flex flex-col rounded-lg border border-card bg-elevated p-pane shadow-card">
-      <h3 class="mb-1 font-medium">{{ t(isTokens ? 'statistics.averageChart.tokensTitle' : 'statistics.averageChart.costTitle') }}<span v-if="isTokens" class="text-faint"> — {{ tokenLabel }}</span></h3>
+      <h3 class="mb-1 vxs-type-title">{{ t(isTokens ? 'statistics.averageChart.tokensTitle' : 'statistics.averageChart.costTitle') }}<span v-if="isTokens" class="text-faint"> — {{ tokenLabel }}</span></h3>
       <p class="mb-3 text-small text-faint">{{ t(isTokens ? 'statistics.averageChart.tokensHint' : 'statistics.averageChart.costHint') }}</p>
       <CostChart :series="averages" :today="today" :metric="metric" :metric-label="isTokens ? tokenLabel : undefined" :loading="loading" :unavailable="!stats" mode="average" class="mt-auto" />
     </section>
 
     <section class="vxs-enter rounded-lg border border-card bg-elevated p-pane shadow-card">
-      <h3 class="mb-1 flex items-center gap-2 font-medium">{{ t('statistics.byMember.title') }}<LoaderCircle v-if="loading && stats" class="size-3 animate-spin text-faint" :aria-label="t('common.loading')" /></h3>
+      <h3 class="mb-1 flex items-center gap-2 vxs-type-title">{{ t('statistics.byMember.title') }}<LoaderCircle v-if="loading && stats" class="size-3 animate-spin text-faint" :aria-label="t('common.loading')" /></h3>
       <p class="mb-3 text-small text-faint">{{ t(isTokens ? 'statistics.byMember.tokensHint' : 'statistics.byMember.hint') }}</p>
       <LoadingBars v-if="loading && !stats" />
       <p v-else-if="!members.length" class="text-faint">{{ t(stats ? 'statistics.byMember.noTasks' : 'statistics.unavailable') }}</p>
@@ -145,7 +145,7 @@ function share(value: number, maximum: number): string {
         <div v-for="row in members" :key="row.member_id" class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
           <p class="flex min-w-0 items-center gap-1.5">
             <MemberMark :member="row" />
-            <span class="truncate" :title="row.name">{{ row.name }}</span>
+            <span class="truncate" :data-vxs-tooltip="row.name">{{ row.name }}</span>
             <span v-if="row.kind === 'human'" class="shrink-0 text-small text-faint">{{ t('statistics.byMember.person') }}</span>
           </p>
           <p class="text-right text-small font-medium text-primary tabular-nums">{{ format(row.value) }}</p>
@@ -158,13 +158,13 @@ function share(value: number, maximum: number): string {
     </section>
 
     <section class="vxs-enter rounded-lg border border-card bg-elevated p-pane shadow-card">
-      <h3 class="mb-1 flex items-center gap-2 font-medium">{{ t('statistics.byModel.title') }}<LoaderCircle v-if="loading && stats" class="size-3 animate-spin text-faint" :aria-label="t('common.loading')" /></h3>
+      <h3 class="mb-1 flex items-center gap-2 vxs-type-title">{{ t('statistics.byModel.title') }}<LoaderCircle v-if="loading && stats" class="size-3 animate-spin text-faint" :aria-label="t('common.loading')" /></h3>
       <p class="mb-3 text-small text-faint">{{ t(isTokens ? 'statistics.byModel.tokensHint' : 'statistics.byModel.hint') }}</p>
       <LoadingBars v-if="loading && !stats" />
       <p v-else-if="!models.length" class="text-faint">{{ t(stats ? 'statistics.byModel.empty' : 'statistics.unavailable') }}</p>
       <div v-else class="space-y-3">
         <div v-for="row in models" :key="row.model ?? ''" class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
-          <p class="truncate" :title="row.model ?? t('statistics.byModel.unknown')">{{ row.model ?? t('statistics.byModel.unknown') }}</p>
+          <p class="truncate" :data-vxs-tooltip="row.model ?? t('statistics.byModel.unknown')">{{ row.model ?? t('statistics.byModel.unknown') }}</p>
           <p class="text-right text-small font-medium text-primary tabular-nums">{{ format(row.value) }}</p>
           <div class="col-span-2 h-2 rounded-pill bg-inset">
             <div class="h-full rounded-pill bg-accent" :style="{ width: share(row.value, models[0]?.value ?? 0) }" />

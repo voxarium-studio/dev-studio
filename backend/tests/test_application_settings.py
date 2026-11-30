@@ -133,6 +133,7 @@ def test_first_legacy_project_seeds_global_preferences_only_once(tmp_path: Path)
     paths = init_project(first, with_samples=False)
     paths.config_file.write_text(
         "theme:\n  mode: light\n  accent: '#112233'\n  text_size: 16\n"
+        "  sidebar: auto\n  canvas_grid: none\n"
         "explorer:\n  show_data_dir: true\n  ignore: [build]\n"
         "updates:\n  enabled: false\nnode_cache_enabled: false\nproject_code: ABC\n",
         encoding="utf-8",
@@ -144,6 +145,8 @@ def test_first_legacy_project_seeds_global_preferences_only_once(tmp_path: Path)
     global_bytes = global_file.read_bytes()
     saved = read_yaml(global_file)
     assert saved["theme"]["text_size"] == 16
+    assert saved["theme"]["sidebar"] == "labels"
+    assert "canvas_grid" not in saved["theme"]
     assert "accent" not in saved["theme"]
     assert saved["show_data_dir"] is True
     assert saved["updates"]["enabled"] is False
@@ -239,12 +242,48 @@ def test_existing_application_settings_ignore_invalid_legacy_global_fields_befor
         load_config(paths)
 
 
+@pytest.mark.parametrize(("sidebar", "expected"), [
+    ("auto", "labels"), ("labels", "labels"), ("icons", "icons"),
+])
+def test_legacy_application_theme_does_not_break_partial_saves(
+    client: TestClient, sidebar: str, expected: str,
+) -> None:
+    global_file = application_config_file()
+    global_file.write_text(
+        f"theme:\n  sidebar: {sidebar}\n  canvas_grid: lines\n  mode: light\n"
+        "  node_tint: invalid-old-value\n  custom_tokens: [old, invalid, shape]\n"
+        "language: ru\n",
+        encoding="utf-8",
+    )
+    global_before = global_file.read_bytes()
+    project_file = client.app.state.ctx.paths.config_file
+    project_before = project_file.read_bytes()
+
+    theme = client.get("/api/settings/application").json()["theme"]
+    assert theme["sidebar"] == expected
+    assert theme["mode"] == "light"
+    assert {"canvas_grid", "node_tint", "custom_tokens"}.isdisjoint(theme)
+    assert global_file.read_bytes() == global_before
+
+    response = client.put("/api/settings/application", json={
+        "theme": {"text_size": 17, "canvas_grid": "none",
+                  "node_tint": {"ignored": True}, "custom_tokens": "ignored"},
+    })
+    assert response.status_code == 200
+    theme = response.json()["theme"]
+    assert (theme["sidebar"], theme["mode"], theme["text_size"]) == (expected, "light", 17)
+    assert {"canvas_grid", "node_tint", "custom_tokens"}.isdisjoint(theme)
+    assert response.json()["language"] == "ru"
+    assert project_file.read_bytes() == project_before
+    assert read_yaml(global_file)["theme"]["sidebar"] == expected
+
+
 def test_global_save_changes_user_file_without_writing_project(client: TestClient) -> None:
     paths = client.app.state.ctx.paths
     project_before = paths.config_file.read_bytes()
     accent = client.get("/api/settings").json()["theme"]["accent"]
     response = client.put("/api/settings/application", json={
-        "theme": {"mode": "light", "mono_font": "fira", "text_size": 17},
+        "theme": {"mode": "light", "mono_font": "fira", "text_size": 17, "sidebar": "icons"},
         "language": "ru", "show_data_dir": True, "node_cache_enabled": False,
         "updates": {"enabled": False, "check_interval_minutes": 60},
     })
@@ -256,6 +295,8 @@ def test_global_save_changes_user_file_without_writing_project(client: TestClien
     assert paths.config_file.read_bytes() == project_before
     saved = read_yaml(application_config_file())
     assert saved["theme"]["mono_font"] == "fira"
+    assert saved["theme"]["sidebar"] == "icons"
+    assert "canvas_grid" not in saved["theme"]
     assert "accent" not in saved["theme"]
     assert saved["language"] == "ru"
     assert load_config(paths).theme.text_size == 17
@@ -298,6 +339,98 @@ def test_global_endpoint_rejects_project_fields(client: TestClient, patch: dict)
     before = client.get("/api/settings").json()
     assert client.put("/api/settings/application", json=patch).status_code == 422
     assert client.get("/api/settings").json() == before
+
+
+def test_api_connection_partial_edits_do_not_reset_other_fields_or_restore_a_deleted_row(client):
+    url = "/api/settings/api-backends/5f11a9d3-8a86-418e-9296-771a52a98fc1"
+    response = client.put(url, json={
+        "name": "Fixture", "model": "original", "api_key": "synthetic-test-value",
+    })
+    assert response.status_code == 200
+    assert client.patch(url, json={"name": "Updated by A"}).status_code == 200
+    result = client.patch(url, json={"model": "updated-by-b", "tpm": 23000})
+    assert result.status_code == 200
+    assert result.json()["name"] == "Updated by A"
+    assert result.json()["model"] == "updated-by-b"
+    assert result.json()["tpm"] == 23000 and result.json()["has_api_key"] is True
+    assert "synthetic-test-value" not in result.text
+    assert client.delete(url).status_code == 200
+    assert client.patch(url, json={"name": "Stale editor", "model": "original"}).status_code == 404
+
+
+async def test_live_global_preferences_for_two_scoped_tabs_and_after_restart(project, tmp_path):
+    # No real server or machine profile: HTTP/WS are in-process and the fixture owns
+    # both projects and the one persisted application config.
+    from test_project_events import Socket, application, hello, opened, scoped, url
+    from voxarium_studio.core.project_scope import resolve_project
+
+    other = tmp_path / "second-project"
+    other.mkdir()
+    init_project(other, with_samples=False)
+    roots = (project, other)
+    accents = ("#aa0011", "#11aa00")
+    files = [ProjectPaths.for_project(root).config_file for root in roots]
+    async with application(project) as (app, http):
+        a, b = [await opened(http, root) for root in roots]
+        residents = [resolve_project(app.state, item["project_id"]).ctx for item in (a, b)]
+        prefixes = [f"/api/projects/{item['project_id']}" for item in (a, b)]
+        for prefix, accent in zip(prefixes, accents):
+            result = await http.put(f"{prefix}/settings", json={"theme": {"accent": accent}})
+            assert result.status_code == 200
+        before = [path.read_bytes() for path in files]
+        async with Socket(app, url(a)) as wa, Socket(app, url(b)) as wb, Socket(app, "/ws") as legacy:
+            await hello(wa, a)
+            await hello(wb, b)
+            assert (await legacy.frame())["type"] == "system.hello"
+            for prefix in prefixes:
+                original = (await http.get(f"{prefix}/explorer/tree")).json()
+                assert not any(entry["path"] == ".voxarium_studio" for entry in original["entries"])
+
+            for index, patch in enumerate((
+                {"theme": {"mode": "light", "text_size": 17}, "language": "ru",
+                 "orchestrator_models_patch": {"codex": {"1": "tab-a"}}},
+                {"show_data_dir": True, "node_cache_enabled": False, "respond_language": "Polish",
+                 "updates": {"enabled": False, "check_interval_minutes": 720},
+                 "orchestrator_models_patch": {"codex": {"2": "tab-b"}}},
+            )):
+                result = await http.put("/api/settings/application", json=patch)
+                assert result.status_code == 200, result.text
+                marker = f"test.settings.marker.{index}"
+                for resident in residents:
+                    await resident.bus.publish(marker)
+                for socket, binding in ((wa, a), (wb, b), (legacy, None)):
+                    changes = []
+                    while (frame := await socket.frame())["type"] != marker:
+                        if frame["type"] == "application.settings_changed":
+                            changes.append(frame)
+                    assert len(changes) == 1
+                    assert changes[0]["data"] == {}
+                    if binding:
+                        scoped(changes[0], binding, "application.settings_changed")
+
+        for prefix, resident, accent in zip(prefixes, residents, accents):
+            config = (await http.get(f"{prefix}/settings")).json()
+            assert config["theme"]["accent"] == accent and config["theme"]["mode"] == "light"
+            assert config["orchestrator_models"]["codex"]["1"] == "tab-a"
+            assert config["orchestrator_models"]["codex"]["2"] == "tab-b"
+            tree = (await http.get(f"{prefix}/explorer/tree")).json()
+            assert any(entry["path"] == ".voxarium_studio" for entry in tree["entries"])
+            assert resident.runner.config.node_cache_enabled is False
+            assert resident.teams.config.respond_language == "Polish"
+            assert resident.updates.config.check_interval_minutes == 720
+        assert [path.read_bytes() for path in files] == before
+        assert (await opened(http, other))["project_id"] == b["project_id"]
+        assert resolve_project(app.state, b["project_id"]).ctx is residents[1]
+
+    async with application(other) as (_app, http):
+        for root, old, accent in zip(roots, (a, b), accents):
+            restored = await opened(http, root)
+            assert restored["project_id"] != old["project_id"]
+            config = (await http.get(f"/api/projects/{restored['project_id']}/settings")).json()
+            assert (config["theme"]["accent"], config["theme"]["mode"],
+                    config["theme"]["text_size"]) == (accent, "light", 17)
+            assert config["node_cache_enabled"] is False and config["language"] == "ru"
+    assert [path.read_bytes() for path in files] == before
 
 
 def test_shared_preferences_update_resident_projects_without_touching_their_data(

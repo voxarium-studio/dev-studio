@@ -29,6 +29,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
 from ..core.application_config import RemoteServerProfile, validate_profile_name
+from ..ws.events import EventType, publish_application_change
 from ..core.security import require_auth
 from ..sync.catalog import CatalogError, CatalogPage, CatalogProject, CreateResult, _id, _label, _project
 from ..sync.catalog_create_service import CatalogCreateService
@@ -538,7 +539,9 @@ def create_remote_router(*, metadata: ServerMetadataProvider, profiles: ProfileP
         @router.post("", response_model=ServerProfile, status_code=201)
         async def create_profile(request: Request, body: CreateProfileInput):
             _query(request, set())
-            return mutations.create(body.name, body.url)
+            result = mutations.create(body.name, body.url)
+            await publish_application_change(request.app.state, EventType.APPLICATION_REMOTE_SERVERS_CHANGED)
+            return result
 
         @router.patch("/{profile_id}", response_model=ServerProfile)
         async def patch_profile(profile_id: str, request: Request,
@@ -547,27 +550,35 @@ def create_remote_router(*, metadata: ServerMetadataProvider, profiles: ProfileP
             _profile_id(profile_id)
             # One explicit action, never split a single Apply into two commits.
             if isinstance(body, RenameProfileInput):
-                return mutations.rename(profile_id, body.name, expected_revision=body.expected_revision)
-            return mutations.change_url(profile_id, body.url, expected_revision=body.expected_revision,
-                                        clear_credential=body.clear_credential)
+                result = mutations.rename(profile_id, body.name, expected_revision=body.expected_revision)
+            else:
+                result = mutations.change_url(profile_id, body.url, expected_revision=body.expected_revision,
+                                              clear_credential=body.clear_credential)
+            await publish_application_change(request.app.state, EventType.APPLICATION_REMOTE_SERVERS_CHANGED)
+            return result
 
         @router.put("/{profile_id}/credential", response_model=ServerProfile)
         async def set_credential(profile_id: str, request: Request, body: CredentialInput):
             _query(request, set())
             _profile_id(profile_id)
-            return mutations.set_credential(profile_id, body.token, expected_revision=body.expected_revision)
+            result = mutations.set_credential(profile_id, body.token, expected_revision=body.expected_revision)
+            await publish_application_change(request.app.state, EventType.APPLICATION_REMOTE_SERVERS_CHANGED)
+            return result
 
         @router.delete("/{profile_id}/credential", response_model=ServerProfile)
         async def clear_credential(profile_id: str, request: Request, body: VerifyInput):
             _query(request, set())
             _profile_id(profile_id)
-            return mutations.clear_credential(profile_id, expected_revision=body.expected_revision)
+            result = mutations.clear_credential(profile_id, expected_revision=body.expected_revision)
+            await publish_application_change(request.app.state, EventType.APPLICATION_REMOTE_SERVERS_CHANGED)
+            return result
 
         @router.delete("/{profile_id}", status_code=204)
         async def delete_profile(profile_id: str, request: Request, body: VerifyInput):
             _query(request, set())
             _profile_id(profile_id)
             mutations.delete(profile_id, expected_revision=body.expected_revision)
+            await publish_application_change(request.app.state, EventType.APPLICATION_REMOTE_SERVERS_CHANGED)
             return Response(status_code=204)
 
         @router.post("/{profile_id}/recover", response_model=_RecoveredProfile)
@@ -577,8 +588,9 @@ def create_remote_router(*, metadata: ServerMetadataProvider, profiles: ProfileP
             if (body.confirmation.profile_id != profile_id
                     or body.confirmation.action != "discard_uncertain_credential"):
                 raise ProfileError("profile_recovery_confirmation_conflict")
-            return _RecoveredProfile(profile=mutations.recover(
-                profile_id, expected_revision=body.expected_revision))
+            result = mutations.recover(profile_id, expected_revision=body.expected_revision)
+            await publish_application_change(request.app.state, EventType.APPLICATION_REMOTE_SERVERS_CHANGED)
+            return _RecoveredProfile(profile=result)
 
     if consumers is not None:
         def census(profile_id: str, value: ConsumerCensus) -> ConsumerCensusDTO:
@@ -622,6 +634,7 @@ def create_remote_router(*, metadata: ServerMetadataProvider, profiles: ProfileP
         if not isinstance(result, VerificationStatus):
             raise CatalogError("invalid_response")
         dto = VerificationDTO.model_validate(asdict(result))
+        await publish_application_change(request.app.state, EventType.APPLICATION_REMOTE_SERVERS_CHANGED)
         return dto
 
     @router.get("/{profile_id}/projects", response_model=_Projects)

@@ -3,21 +3,25 @@ import { createApp, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChatList from './ChatList.vue'
 
-const { chat, teams } = vi.hoisted(() => ({
-  chat: {
-    chats: [
-      { id: 'one', member_id: 'agent', title: 'First chat' },
-      { id: 'two', member_id: 'agent', title: 'Second chat' },
-    ],
-    unread: new Set(), view: 'list', activeChatId: 'one',
-    openChat: vi.fn(), remove: vi.fn(),
-  },
-  teams: { members: [], memberById: new Map() },
-}))
+const { chat, teams, entries } = vi.hoisted(() => {
+  const entries = [
+    { id: 'one', member_id: 'agent', title: 'First chat', last_message_at: '2026-11-26T12:00:00Z', producer_mode: true, is_running: false },
+    { id: 'two', member_id: 'missing', title: 'Second chat', last_message_at: null, producer_mode: false, is_running: true },
+  ]
+  return {
+    chat: {
+      chats: entries,
+      unread: new Set(), view: 'list', activeChatId: 'one',
+      openChat: vi.fn(), remove: vi.fn(), startNew: vi.fn(),
+    },
+    teams: { members: [] as { id: string; kind: string; name: string }[], memberById: new Map() },
+    entries,
+  }
+})
 vi.mock('@/stores/chat', () => ({ useChatStore: () => chat }))
 vi.mock('@/stores/teams', () => ({ useTeamsStore: () => teams }))
 vi.mock('@/components/teams/MemberMark.vue', () => ({ default: { template: '<span />' } }))
-vi.mock('@/i18n', () => ({ t: (key: string) => key }))
+vi.mock('@/i18n', () => ({ t: (key: string) => key, formatDate: () => '26 Nov, 12:00' }))
 
 let app: App
 let host: HTMLElement
@@ -28,21 +32,22 @@ async function open() {
   row().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 }))
   await nextTick()
 }
-beforeEach(() => {
+function mountList(variant?: 'page') {
   vi.clearAllMocks()
   host = document.createElement('div')
   document.body.append(host)
-  app = createApp(ChatList)
+  app = createApp(ChatList, { variant })
   app.component('RouterLink', { template: '<a><slot /></a>' })
   app.mount(host)
-})
+}
 afterEach(() => {
   app.unmount()
   host.remove()
   vi.restoreAllMocks()
 })
 
-describe('chat row context menu', () => {
+describe.each(['popup', 'page'] as const)('%s chat row context menu', variant => {
+  beforeEach(() => mountList(variant === 'page' ? variant : undefined))
   it('does not open/select the right-clicked chat and deletes that row directly', async () => {
     await open()
     expect(chat.openChat).not.toHaveBeenCalled()
@@ -104,5 +109,42 @@ describe('chat row context menu', () => {
     expect(menu()).toBeNull()
     // Avoid a second unmount in cleanup.
     app = { unmount() {} } as App
+  })
+})
+
+describe('Chats page Material list', () => {
+  const agent = { id: 'agent', kind: 'agent', name: 'Team agent' }
+  beforeEach(() => {
+    chat.view = 'chat'
+    chat.activeChatId = 'one'
+    chat.chats = entries
+    chat.unread = new Set(['one', 'two'])
+    teams.members = [agent]
+    teams.memberById = new Map([[agent.id, agent]])
+  })
+
+  it('keeps selection, status, member, and date distinct and retains the missing-member fallback', () => {
+    mountList('page')
+    const [first, second] = host.querySelectorAll('li button')
+    expect(first.getAttribute('aria-current')).toBe('true')
+    expect(first.getAttribute('data-selected')).toBe('true')
+    expect(second.hasAttribute('data-selected')).toBe(false)
+    expect(first.querySelector('.chat-list__title')?.textContent).toBe('First chat')
+    expect(first.textContent).toContain('Team agent')
+    expect(first.textContent).toContain('26 Nov, 12:00')
+    expect(first.textContent).toContain('chat.producer.label')
+    expect(first.textContent).toContain('chat.list.newReply')
+    expect(second.textContent).toContain('chat.answering')
+    expect(second.textContent).not.toContain('chat.list.newReply')
+    expect(second.textContent).toContain('missing')
+    expect(second.querySelector('.chat-list__fallback')).not.toBeNull()
+  })
+
+  it('keeps the empty state action available', () => {
+    chat.chats = []
+    mountList('page')
+    expect(host.textContent).toContain('chat.list.empty')
+    host.querySelector('button')?.click()
+    expect(chat.startNew).toHaveBeenCalledOnce()
   })
 })

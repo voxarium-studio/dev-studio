@@ -2,9 +2,8 @@
 /**
  * Searchable node palette, grouped by category (spec §6.3).
  *
- * Always on screen: adding a node is the reason the editor is open, and a palette behind a
- * toolbar button is a click and a guess in front of every one. It carries no width of its
- * own — the page owns the layout, and the page is what has to give the pixels up.
+ * Docked on wide workspaces and revealed from the toolbar on compact ones. It carries
+ * no width of its own: the editor owns the space shared with the canvas.
  */
 import { Search } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
@@ -35,37 +34,40 @@ const grouped = computed(() => {
 
 <template>
   <div class="flex h-full shrink-0 flex-col overflow-hidden bg-surface">
-    <header class="flex items-center gap-2 border-b border-line px-2 py-2">
-      <div class="relative flex-1">
-        <Search class="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-faint" />
+    <header class="grid shrink-0 gap-2 border-b border-line p-2">
+      <h2 class="vxs-type-title px-1">{{ t('pipelines.palette.title') }}</h2>
+      <div class="relative min-w-0">
+        <Search class="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-faint" aria-hidden="true" />
         <input
           v-model="query"
+          :aria-label="t('pipelines.palette.search')"
           :placeholder="t('pipelines.palette.search')"
-          class="w-full rounded-md border border-line bg-inset py-1 pr-2 pl-7 outline-none focus:border-accent"
+          class="vxs-field vxs-compact vxs-field--search w-full pl-7"
         />
       </div>
     </header>
 
     <div class="min-h-0 flex-1 overflow-auto p-2">
       <section v-for="[category, schemas] in grouped" :key="category" class="mb-3">
-        <h3 class="mb-1 px-1 text-small font-semibold tracking-wide text-faint uppercase">
+        <h3 class="vxs-type-label mb-1 px-1 text-muted [overflow-wrap:anywhere]">
           {{ category }}
         </h3>
-        <button
+        <button type="button"
           v-for="schema in schemas"
           :key="schema.id"
-          class="vxs-row flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover"
-          :title="schema.description || schema.id"
+          class="vxs-list-action flex w-full items-center gap-2 px-2 py-1 text-left"
+          :data-vxs-tooltip="schema.description || schema.id"
+          :aria-label="schema.name"
           @click="emit('add', schema)"
         >
           <component
             :is="resolveIcon(schema.icon)"
-            class="size-4 shrink-0"
-            :style="{ color: pipelines.colorFor(schema.id) }"
+            class="vxs-node-category-icon size-4 shrink-0"
+            :style="{ '--node-accent': pipelines.colorFor(schema.id) }"
           />
-          <span class="min-w-0 flex-1">
-            <span class="block truncate">{{ schema.name }}</span>
-            <span class="block truncate font-mono text-[10px] text-faint">{{ schema.id }}</span>
+          <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <span class="vxs-type-body block">{{ schema.name }}</span>
+            <span class="vxs-type-label block font-mono text-muted">{{ schema.id }}</span>
           </span>
         </button>
       </section>

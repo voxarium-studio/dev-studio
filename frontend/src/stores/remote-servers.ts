@@ -8,6 +8,7 @@ import { ApiError } from '@/api/client'
 import { createRemoteApiClient, type RemoteServerProfile, type RemoteVerification,
   type VerificationDTO } from '@/api/remote'
 import { ProjectSession, rendererSession } from '@/session/project-session'
+import { onEvent } from '@/ws/connection'
 
 export interface CheckedRemoteServer {
   profile_id: string
@@ -67,7 +68,7 @@ function failure(cause?: unknown): RemoteServersError {
 /** One definition per renderer/Pinia root; no module-level mutable cache or persistence.
  * The session is immutable; this store does not select, bind or invalidate projects.
  */
-export function createRemoteServersStore(session: ProjectSession = rendererSession) {
+export function createRemoteServersStore(session: ProjectSession = rendererSession, liveUpdates = false) {
   return defineStore(`remote-servers-${++definitionSequence}`, () => {
     const api = createRemoteApiClient(session)
     const items = ref<RemoteServerProfile[]>([])
@@ -84,6 +85,26 @@ export function createRemoteServersStore(session: ProjectSession = rendererSessi
     const mutations = new Map<RemoteServerMutationTicket, Mutation>()
     const profileMutations = new Map<string, RemoteServerMutationTicket>()
     const deleted = new Set<string>()
+    let invalidated = false
+
+    function drainInvalidation(): void {
+      if (!invalidated || disposed || loading.value || mutations.size || verifies.size) return
+      invalidated = false
+      void load()
+    }
+    function invalidate(): void {
+      if (!loaded.value && !loading.value && !mutations.size) return // a future mount reads fresh
+      invalidated = true
+      drainInvalidation()
+    }
+    if (liveUpdates) {
+      const stop = [
+        onEvent('application.remote_servers_changed', invalidate),
+        onEvent('system.hello', invalidate),
+        onEvent('system.dropped', data => { if (data.resync) invalidate() }),
+      ]
+      onScopeDispose(() => stop.forEach(unsubscribe => unsubscribe()))
+    }
 
     const find = (id: string) => items.value.find(item => item.profile_id === id)
     function live(current: () => void): boolean {
@@ -162,7 +183,10 @@ export function createRemoteServersStore(session: ProjectSession = rendererSessi
         if (applicable()) error.value = failure(cause)
         return false
       } finally {
-        if (live(current) && sequence === loadSequence) loading.value = false
+        if (live(current) && sequence === loadSequence) {
+          loading.value = false
+          drainInvalidation()
+        }
       }
     }
 
@@ -192,6 +216,7 @@ export function createRemoteServersStore(session: ProjectSession = rendererSessi
         return false
       } finally {
         if (applicable()) { verifies.delete(profileId); delete busy.value[profileId] }
+        drainInvalidation()
       }
     }
 
@@ -231,6 +256,7 @@ export function createRemoteServersStore(session: ProjectSession = rendererSessi
         delete busy.value[op.binding.profile_id]
       }
       generation += 1
+      queueMicrotask(drainInvalidation)
     }
     /** Accept only a confirmed, secret-free API DTO, not form inputs or promises. */
     function applyMutation(ticket: RemoteServerMutationTicket, result: RemoteServerProfile): boolean {
@@ -279,4 +305,4 @@ export function createRemoteServersStore(session: ProjectSession = rendererSessi
   })
 }
 
-export const useRemoteServersStore = createRemoteServersStore()
+export const useRemoteServersStore = createRemoteServersStore(rendererSession, true)

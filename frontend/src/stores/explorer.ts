@@ -28,13 +28,14 @@
  */
 
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import { ApiError, api } from '@/api/client'
 import type { EntryKind, FileEntry, PreviewResult, TransferRequest } from '@/api/types'
 import { t } from '@/i18n'
 import { onEvent } from '@/ws/connection'
 import { rendererSession } from '@/session/project-session'
+import { useApplicationSettingsStore } from './application-settings'
 
 /** How a click changes the selection: plain, `Ctrl+click`, `Shift+click`. */
 export type SelectMode = 'replace' | 'toggle' | 'range'
@@ -619,6 +620,19 @@ export const useExplorerStore = defineStore('explorer', () => {
     subscribe()
     if (!children.value['']) await loadDirectory('')
   }
+
+  const application = useApplicationSettingsStore()
+  let visibilityChange = 0
+  watch(() => application.snapshot?.show_data_dir, async () => {
+    if (!children.value[''] && !directoryReads.has('')) return
+    const current = ++visibilityChange
+    await loadDirectory('', true)
+    if (current !== visibilityChange) return
+    pruneAgainst([''])
+    if (!children.value['']?.some(entry => entry.path === '.voxarium_studio')) {
+      dropSelection(['.voxarium_studio'])
+    }
+  })
 
   return {
     children,

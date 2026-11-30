@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from ..core.context import AppContext
-from ..models.teams import TeamMember
+from ..models.teams import TeamMember, TeamTask
 from ..teams.docs import FolderInUse
 from ..teams.project_skills import MAX_COUNTED_FILES, Skill, SkillChangedOnDisk
 from .deps import Ctx
@@ -171,10 +171,15 @@ async def delete_skill(name: str, ctx: Ctx) -> dict[str, Any]:
             name in (member.required_skills or [])
             for member in (await session.exec(select(TeamMember))).all()
         )
+        if not required:
+            required = any(
+                name in (skills or [])
+                for skills in (await session.exec(select(TeamTask.required_skills))).all()
+            )
     if required:
         raise HTTPException(status_code=409, detail=(
             f"Skill {name!r} is required at agent startup. Remove it from required skills "
-            "in Team Settings and member settings before deleting it."
+            "in Team Settings, member settings, or tasks before deleting it."
         ))
     if ctx.skills.is_builtin(name):
         raise HTTPException(status_code=403, detail=f"Built-in skill {name!r} is maintained by its package")

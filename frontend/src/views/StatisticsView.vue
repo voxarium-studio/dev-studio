@@ -105,20 +105,20 @@ watch(() => teams.team?.id, () => {
 <template>
   <div class="h-full overflow-auto">
     <header class="vxs-pane border-b border-pane bg-surface px-pane py-2">
-      <h1 class="text-title font-medium">
+      <h1 class="vxs-type-headline wrap-anywhere">
         {{ t('statistics.title') }}
-        <span v-if="teams.team" class="text-[length:var(--vxs-text-size)] text-faint">
+        <span v-if="teams.team" class="vxs-type-body text-faint">
           — {{ teams.team.name }}
         </span>
       </h1>
-      <p class="truncate text-small text-faint">
+      <p class="text-small text-faint">
         {{ t('statistics.subtitle') }}
       </p>
     </header>
 
-    <div v-if="teams.error || error" class="flex items-center gap-3 bg-danger-soft px-pane py-2 text-danger" role="alert">
-      <p class="min-w-0 flex-1 break-words">{{ teams.error || error }}</p>
-      <button class="shrink-0 rounded px-2 py-1 text-small underline hover:bg-hover disabled:opacity-50" :disabled="busy" @click="retry">{{ t('statistics.retry') }}</button>
+    <div v-if="teams.error || error" class="flex flex-wrap items-center gap-3 bg-danger-soft px-pane py-2 text-danger" role="alert">
+      <p class="min-w-0 grow basis-48 wrap-anywhere">{{ teams.error || error }}</p>
+      <button class="vxs-btn vxs-btn--text vxs-compact shrink-0 text-small" :disabled="busy" @click="retry">{{ t('statistics.retry') }}</button>
     </div>
 
     <EmptyState
@@ -146,7 +146,7 @@ watch(() => teams.team?.id, () => {
         />
       </div>
       <section class="mt-6 rounded-lg border border-card bg-elevated p-pane shadow-card">
-        <h2 class="mb-1 font-medium">{{ t('statistics.durationChart.title') }}</h2>
+        <h2 class="mb-1 vxs-type-title">{{ t('statistics.durationChart.title') }}</h2>
         <p class="mb-3 text-small text-faint">{{ t('statistics.durationChart.hint') }}</p>
         <CostChart :series="durationSeries" :today="today" metric="duration" mode="average" :loading="busy" :unavailable="!stats" />
       </section>

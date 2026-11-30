@@ -103,7 +103,7 @@ function mountRenderer(owner: PluginHost, loader: PluginLoader, view: Component 
         h(view),
       ])
     },
-  })).use(owner.router)
+  })).use(createPinia()).use(owner.router)
   app.mount(container)
   let mounted = true
   const unmount = () => {

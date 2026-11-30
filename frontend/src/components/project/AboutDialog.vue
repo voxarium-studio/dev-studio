@@ -25,8 +25,9 @@ const CONTRIBUTORS = [{ handle: 'devilast', name: 'Igor Nazarov' }]
       <Info class="size-4 shrink-0 text-accent" />
       <h2 class="min-w-0 flex-1 font-medium">{{ t('nav.about.label') }}</h2>
       <button
-        class="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-primary"
-        :title="t('common.close')"
+        class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+        :data-vxs-tooltip="t('common.close')"
+        :aria-label="t('common.close')"
         @click="emit('close')"
       >
         <X class="size-4" />
@@ -67,7 +68,7 @@ const CONTRIBUTORS = [{ handle: 'devilast', name: 'Igor Nazarov' }]
 }
 
 .about-link {
-  color: var(--vxs-accent);
+  color: var(--vxs-control-primary);
 }
 
 .about-link:hover {

@@ -1755,7 +1755,9 @@ export default function ({ vue, rawFileBytes, i18n }) {
 
       onBeforeUnmount(() => viewer?.dispose())
 
-      const overlay = (children, tone) =>
+      // Keep the status and alert regions mounted so async updates are announced.
+      // This layer is informational; pointer gestures belong to the canvas (§7).
+      const overlay = (failure) =>
         h(
           'div',
           {
@@ -1763,13 +1765,18 @@ export default function ({ vue, rawFileBytes, i18n }) {
               position: 'absolute',
               inset: '0',
               display: 'grid',
-              placeItems: 'center',
+              placeContent: 'center',
               padding: 'var(--vxs-pane-pad)',
               textAlign: 'center',
-              color: tone ?? 'var(--vxs-text-muted)',
+              color: 'var(--vxs-text-muted)',
+              overflowWrap: 'anywhere',
+              pointerEvents: 'none',
             },
           },
-          children,
+          [
+            h('div', { role: 'status' }, loading.value ? t('reading') : null),
+            h('div', { role: 'alert', style: { color: 'var(--vxs-status-error)' } }, failure),
+          ],
         )
 
       const statsStrip = () =>
@@ -1827,8 +1834,11 @@ export default function ({ vue, rawFileBytes, i18n }) {
           ],
         )
 
-      return () =>
-        h('div', { style: { position: 'relative', height: '100%', width: '100%' } }, [
+      return () => {
+        const failure = error.value
+          ? t(suffix ? 'unreadable' : 'unreadableMesh', { suffix, reason: error.value })
+          : null
+        return h('div', { style: { position: 'relative', height: '100%', width: '100%' } }, [
           // The canvas is always mounted: `onMounted` needs the ref, and a v-if would
           // leave it null on the first pass.
           h('canvas', {
@@ -1842,15 +1852,7 @@ export default function ({ vue, rawFileBytes, i18n }) {
             },
           }),
 
-          loading.value ? overlay(t('reading')) : null,
-          error.value
-            ? overlay(
-                suffix
-                  ? t('unreadable', { suffix, reason: error.value })
-                  : t('unreadableMesh', { reason: error.value }),
-                'var(--vxs-danger)',
-              )
-            : null,
+          overlay(failure),
 
           stats.value ? statsStrip() : null,
 
@@ -1875,6 +1877,7 @@ export default function ({ vue, rawFileBytes, i18n }) {
                 t('hint'),
               ),
         ])
+      }
     },
   })
 }

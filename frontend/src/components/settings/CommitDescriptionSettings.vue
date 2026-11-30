@@ -44,11 +44,11 @@ async function save() {
     <h3 class="font-medium">{{ t('settings.commitDescription.title') }}</h3>
     <p class="mt-1 text-small text-faint">{{ t('settings.commitDescription.hint') }}</p>
     <div class="mt-3 flex flex-wrap items-end gap-3">
-      <ModelSelector class="min-w-60 flex-1" :backend="backend" :model="model" :options="options"
+      <ModelSelector class="max-w-full grow basis-60" :backend="backend" :model="model" :options="options"
         :disabled="saving || !options" @change="(nextBackend, nextModel) => {
           backend = nextBackend ?? backend; model = nextModel ?? ''
         }" />
-      <button class="vxs-btn-primary" :disabled="saving || !dirty || !options" @click="save">{{ t('common.save') }}</button>
+      <button class="vxs-btn vxs-btn--filled" :disabled="saving || !dirty || !options" @click="save">{{ t('common.save') }}</button>
     </div>
     <p v-if="backendInfo && !backendInfo.available" class="mt-2 text-small text-warning">{{ backendInfo.reason }}</p>
     <p v-if="error" class="mt-2 text-small text-danger" role="alert">{{ error }}</p>

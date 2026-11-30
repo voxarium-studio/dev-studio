@@ -910,7 +910,9 @@ export default function ({ vue, rawFileBytes, i18n }) {
 
       onBeforeUnmount(() => viewer?.dispose())
 
-      const overlay = (children, tone) =>
+      // Keep the status and alert regions mounted so async updates are announced.
+      // This layer is informational; pointer gestures belong to the canvas (§7).
+      const overlay = (failure) =>
         h(
           'div',
           {
@@ -918,13 +920,18 @@ export default function ({ vue, rawFileBytes, i18n }) {
               position: 'absolute',
               inset: '0',
               display: 'grid',
-              placeItems: 'center',
+              placeContent: 'center',
               padding: 'var(--vxs-pane-pad)',
               textAlign: 'center',
-              color: tone ?? 'var(--vxs-text-muted)',
+              color: 'var(--vxs-text-muted)',
+              overflowWrap: 'anywhere',
+              pointerEvents: 'none',
             },
           },
-          children,
+          [
+            h('div', { role: 'status' }, loading.value ? t('reading') : null),
+            h('div', { role: 'alert', style: { color: 'var(--vxs-status-error)' } }, failure),
+          ],
         )
 
       return () =>
@@ -942,8 +949,7 @@ export default function ({ vue, rawFileBytes, i18n }) {
             },
           }),
 
-          loading.value ? overlay(t('reading')) : null,
-          error.value ? overlay(t('unreadable', { reason: error.value }), 'var(--vxs-danger)') : null,
+          overlay(error.value ? t('unreadable', { reason: error.value }) : null),
 
           stats.value
             ? h(

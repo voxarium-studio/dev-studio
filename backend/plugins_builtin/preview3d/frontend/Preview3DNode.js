@@ -300,15 +300,11 @@ export default function ({ vue, vueFlow, filePreviewer, i18n }) {
               status.value
                 ? h(
                     'span',
-                    {
-                      class: 'vxs-node-chip',
-                      // The chip is the only place a failure can surface on this node: a
-                      // custom component has no schema-driven body to print `data.error`
-                      // into, so it spends the tooltip on it exactly as `GenericNode`
-                      // does. Without it a refused path is a red "Error" and no reason.
-                      title: props.data.error ?? undefined,
-                    },
-                    statusText.value,
+                    { class: 'vxs-node-chip', 'data-vxs-tooltip': props.data.error ?? undefined },
+                    [
+                      statusText.value,
+                      props.data.error ? h('span', { class: 'sr-only' }, `: ${props.data.error}`) : null,
+                    ],
                   )
                 : null,
             ]),

@@ -194,13 +194,14 @@ async function submit(): Promise<void> {
       <FolderPen v-else class="size-4 shrink-0 text-accent" />
       <div class="min-w-0 flex-1">
         <h2 class="truncate font-medium">{{ heading }}</h2>
-        <p class="truncate text-small text-muted" :title="subtitle">{{ subtitle }}</p>
+        <p class="truncate text-small text-muted" :data-vxs-tooltip="subtitle">{{ subtitle }}</p>
       </div>
       <button
         type="button"
-        class="rounded-md p-1 text-muted hover:bg-hover hover:text-primary disabled:opacity-40"
+        class="vxs-icon-btn vxs-icon-btn--compact"
         :disabled="locked"
-        :title="t('common.close')"
+        :data-vxs-tooltip="t('common.close')"
+        :aria-label="t('common.close')"
         @click="close"
       >
         <X class="size-4" />
@@ -209,19 +210,18 @@ async function submit(): Promise<void> {
 
     <form v-if="phase === 'name' || phase === 'settling'" class="contents" @submit.prevent="submit">
       <div class="p-4">
-        <div class="flex items-center rounded-md border border-line bg-inset focus-within:border-accent">
+        <div class="flex items-center gap-1">
           <span
             v-if="parent"
-            class="max-w-[45%] shrink-0 truncate pl-2 font-mono text-faint"
-            :title="parent"
+            class="max-w-[45%] shrink-0 truncate font-mono text-faint"
+            :data-vxs-tooltip="parent"
             >{{ parent }}</span
           >
           <input
             ref="input"
             v-model="draft"
-            class="min-w-0 flex-1 bg-transparent px-2 py-1 font-mono outline-none"
-            :class="parent && 'pl-0'"
-            :aria-label="t('docs.folderRename.nameLabel')"
+            class="vxs-field vxs-compact min-w-0 flex-1 font-mono"
+              :aria-label="t('docs.folderRename.nameLabel')"
             spellcheck="false"
             :disabled="phase === 'settling'"
           />
@@ -237,14 +237,14 @@ async function submit(): Promise<void> {
       <footer class="flex justify-end gap-2 border-t border-line px-4 py-3">
         <button
           type="button"
-          class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+          class="vxs-btn vxs-btn--text vxs-compact"
           @click="close"
         >
           {{ t('common.cancel') }}
         </button>
         <button
           type="submit"
-          class="vxs-btn-primary px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+          class="vxs-btn vxs-btn--filled vxs-compact"
           :disabled="!canSubmit"
         >
           {{ t('common.rename') }}
@@ -257,7 +257,7 @@ async function submit(): Promise<void> {
         <!-- How far along the documents are. Before the folder has moved there is nothing to
              count, and the bar sits empty rather than pretending. -->
         <div
-          class="h-1.5 overflow-hidden rounded-pill bg-inset"
+          class="vxs-progress"
           role="progressbar"
           :aria-label="t('docs.folderRename.progress')"
           :aria-valuenow="renamedTo === null ? 0 : progress"
@@ -265,7 +265,7 @@ async function submit(): Promise<void> {
           aria-valuemax="100"
         >
           <div
-            class="h-full rounded-pill bg-accent"
+            class="vxs-progress-fill"
             :style="{ width: `${renamedTo === null ? 0 : progress}%` }"
           />
         </div>
@@ -290,7 +290,7 @@ async function submit(): Promise<void> {
 
             <div class="min-w-0 flex-1">
               <p class="truncate">{{ row.title }}</p>
-              <p class="truncate font-mono text-small text-faint" :title="row.path">{{ row.path }}</p>
+              <p class="truncate font-mono text-small text-faint" :data-vxs-tooltip="row.path">{{ row.path }}</p>
               <p v-if="row.error" class="mt-0.5 break-words text-small text-danger">{{ row.error }}</p>
             </div>
 
@@ -312,7 +312,7 @@ async function submit(): Promise<void> {
         <button
           ref="closeButton"
           type="button"
-          class="vxs-btn-primary px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+          class="vxs-btn vxs-btn--filled vxs-compact"
           :disabled="locked"
           @click="close"
         >

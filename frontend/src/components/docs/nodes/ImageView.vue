@@ -103,6 +103,9 @@ watch(
 )
 
 const value = computed(() => width.value ?? drawn.value)
+const sliderPosition = computed(() =>
+  Math.max(0, Math.min(1, (value.value - MIN_WIDTH) / Math.max(1, max.value - MIN_WIDTH))) * 100,
+)
 
 /**
  * Write the width onto the node and keep the picture selected, in one transaction.
@@ -144,7 +147,8 @@ function reset(): void {
       class="doc-image-img"
       :src="url"
       :alt="label"
-      :title="title ?? label"
+      :title="title ?? undefined"
+      :data-vxs-tooltip="title == null ? label : undefined"
       :style="width === null ? undefined : { width: `${width}px` }"
       draggable="false"
       @load="selected && measure()"
@@ -157,11 +161,11 @@ function reset(): void {
       :href="remoteHref"
       target="_blank"
       rel="noopener noreferrer"
-      :title="src"
+      :data-vxs-tooltip="src"
       >{{ label }}</a
     >
-    <span v-else-if="remote" class="doc-image-remote" :title="src">{{ label }}</span>
-    <span v-else class="doc-image-missing" :title="src">
+    <span v-else-if="remote" class="doc-image-remote" :data-vxs-tooltip="src">{{ label }}</span>
+    <span v-else class="doc-image-missing" :data-vxs-tooltip="src">
       {{ t('editor.image.missing', { label }) }}
     </span>
 
@@ -170,7 +174,7 @@ function reset(): void {
          drag of the picture it sits on. -->
     <span
       v-if="selected && editor.isEditable && url && !failed"
-      class="doc-image-size"
+      class="doc-image-size vxs-menu"
       contenteditable="false"
       draggable="false"
       @pointerdown.stop
@@ -179,21 +183,22 @@ function reset(): void {
     >
       <input
         type="range"
-        class="doc-image-size-range"
+        class="vxs-slider doc-image-size-range"
         :min="MIN_WIDTH"
         :max="max"
         step="1"
         :value="value"
-        :title="t('editor.image.width')"
+        :style="{ '--vxs-slider-position': `${sliderPosition}%` }"
+        :data-vxs-tooltip="t('editor.image.width')"
         :aria-label="t('editor.image.width')"
         @input="onInput"
       />
       <span class="doc-image-size-value">{{ value }} px</span>
       <button
         type="button"
-        class="doc-image-size-reset"
+        class="vxs-icon-btn vxs-icon-btn--compact doc-image-size-reset"
         :disabled="width === null"
-        :title="t('editor.image.widthReset')"
+        :data-vxs-tooltip="t('editor.image.widthReset')"
         :aria-label="t('editor.image.widthReset')"
         @click="reset"
       >

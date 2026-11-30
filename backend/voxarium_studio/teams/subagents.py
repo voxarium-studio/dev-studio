@@ -415,7 +415,12 @@ class SubagentManager:
                 # accompany this turn.
                 from .required_context import load_required_context
                 required = load_required_context(
-                    self.owner.config.teams, member, self.owner.skills, self.owner.docs)
+                    self.owner.config.teams, member, self.owner.skills, self.owner.docs,
+                    task=await self.owner._reload(row.task_id),
+                )
+                request.skill_files = {
+                    **request.skill_files, **{skill.name: skill.skill_file for skill in required.skills.found},
+                }
                 request.extra_allowed_tools = list(dict.fromkeys([
                     *request.extra_allowed_tools, *required.skills.allowed_tools(),
                 ]))

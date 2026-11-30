@@ -198,18 +198,18 @@ defineExpose({ reload: () => load() })
         <p data-testid="remote-consumers-confirmed" class="text-small text-muted">
           {{ t('settings.remoteServers.consumers.confirmedAt', { time: confirmedTime(census.confirmed_at) }) }}
         </p>
-        <button type="button" data-testid="remote-consumers-withdraw" class="rounded-md border border-line px-3 py-1.5 text-small hover:bg-hover disabled:opacity-50" :disabled="controlsDisabled" @click="change('withdraw')">
+        <button type="button" data-testid="remote-consumers-withdraw" class="vxs-btn vxs-btn--outlined vxs-compact text-small" :disabled="controlsDisabled" @click="change('withdraw')">
           {{ t('settings.remoteServers.consumers.withdraw') }}
         </button>
       </div>
       <div v-else class="space-y-2">
         <p class="text-small text-faint">{{ t('settings.remoteServers.consumers.unknownHint') }}</p>
-        <label class="flex items-start gap-2 text-small">
-          <input v-model="acknowledged" data-testid="remote-consumers-acknowledge" type="checkbox" class="mt-0.5" :disabled="controlsDisabled" />
+        <label class="vxs-choice flex items-start gap-2 text-small">
+          <input v-model="acknowledged" data-testid="remote-consumers-acknowledge" type="checkbox" class="vxs-check mt-0.5" :disabled="controlsDisabled" />
           <span>{{ t('settings.remoteServers.consumers.acknowledge', { url: census.url }) }}</span>
         </label>
         <div class="flex justify-end">
-          <button type="button" data-testid="remote-consumers-confirm" class="flex items-center gap-2 rounded-md border border-line px-3 py-1.5 text-small hover:bg-hover disabled:opacity-50" :disabled="controlsDisabled || !acknowledged" @click="change('confirm')">
+          <button type="button" data-testid="remote-consumers-confirm" class="vxs-btn vxs-btn--outlined vxs-compact flex items-center gap-2 text-small" :disabled="controlsDisabled || !acknowledged" @click="change('confirm')">
             {{ t('settings.remoteServers.consumers.confirm') }}
           </button>
         </div>
@@ -220,7 +220,7 @@ defineExpose({ reload: () => load() })
       {{ t('settings.remoteServers.consumers.saving') }}
     </p>
     <p v-if="error" role="alert" data-testid="remote-consumers-error" class="text-small text-danger">{{ t(error) }}</p>
-    <button v-if="error && !census && !loading && !busy && !blocked" type="button" data-testid="remote-consumers-retry" class="rounded-md border border-line px-3 py-1.5 text-small hover:bg-hover disabled:opacity-50" :disabled="props.disabled" @click="load()">
+    <button v-if="error && !census && !loading && !busy && !blocked" type="button" data-testid="remote-consumers-retry" class="vxs-btn vxs-btn--outlined vxs-compact text-small" :disabled="props.disabled" @click="load()">
       {{ t('settings.remoteServers.consumers.retry') }}
     </button>
   </section>

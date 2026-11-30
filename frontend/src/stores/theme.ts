@@ -7,34 +7,43 @@
  * custom properties on `<html>`; nothing is rebuilt and no classes are regenerated,
  * because every utility resolves through `var(--vxs-*)` at runtime.
  *
- * Every knob is an attribute (`data-sidebar`, `data-mono`, …) whose values are blocks in
- * `tokens.css`; the store writes exactly three custom properties of its own — the accent
- * *seed*, the node tint and, when the user has picked one, the text size — plus whatever
- * `custom_tokens` names. A monospace face that is not on the machine is fetched when first
- * selected; the interface face is always Allo, bundled.
- *
- * The seed rather than the accent itself: `:root` points `--vxs-accent` at
- * `--vxs-accent-seed`, so a `custom_tokens` override of `--vxs-accent` still wins — it is
- * inline, and the pointer is not.
+ * The store writes the project's accent seed and optional text size; the other
+ * choices select built-in CSS token sets. A missing monospace face is fetched on
+ * demand; the interface face is always Allo, bundled.
  */
 
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { api } from '@/api/client'
-import type { AppConfig, ThemeConfig } from '@/api/types'
-import { DEFAULT_THEME, fontStylesheet } from '@/lib/appearance'
+import type { ThemeConfig } from '@/api/types'
+import { DEFAULT_THEME, fontStylesheet, resolveSidebar } from '@/lib/appearance'
+import { cacheShellAppearance } from '@/lib/shell-color-mode'
+import { useApplicationSettingsStore } from './application-settings'
+
+/** Pick only supported fields from old cached/HTTP data and imported patches. */
+function applicationFields(source: Partial<ThemeConfig> = {}) {
+  const { mode, text_size, mono_font, sidebar, status_palette } = source
+  return {
+    ...(mode !== undefined && { mode }),
+    ...(text_size !== undefined && { text_size }),
+    ...(mono_font !== undefined && { mono_font }),
+    ...(sidebar !== undefined && { sidebar: resolveSidebar(sidebar) }),
+    ...(status_palette !== undefined && { status_palette }),
+  }
+}
 
 export const useThemeStore = defineStore('theme', () => {
-  const theme = ref<ThemeConfig>({ ...DEFAULT_THEME, custom_tokens: {} })
+  const application = useApplicationSettingsStore()
+  const theme = ref<ThemeConfig>({ ...DEFAULT_THEME })
+  let confirmed: ThemeConfig = { ...DEFAULT_THEME }
+  let optimistic: Partial<ThemeConfig> | undefined
   const saving = ref(false)
+  let saveTail: Promise<void> | undefined
 
   /** Tracks the OS preference so `mode: "system"` keeps following it after load. */
   let mediaQuery: MediaQueryList | null = null
   const systemDark = ref(false)
-
-  /** Custom properties the last `apply` wrote from `custom_tokens`, so a removed one is unset. */
-  const appliedTokens = new Set<string>()
 
   /**
    * Dark or light *right now*, with `system` already resolved — and reactive, which is
@@ -47,8 +56,7 @@ export const useThemeStore = defineStore('theme', () => {
     theme.value.mode === 'system' ? (systemDark.value ? 'dark' : 'light') : theme.value.mode,
   )
 
-  /** The pipeline canvas and the org chart draw their background from this (§6.3). */
-  const canvasGrid = computed(() => theme.value.canvas_grid)
+  const navMode = computed(() => theme.value.sidebar)
 
   /**
    * Fetch a Google Fonts face the first time the user asks for it. Idempotent: the link
@@ -74,32 +82,23 @@ export const useThemeStore = defineStore('theme', () => {
     root.dataset.mono = next.mono_font
     root.dataset.statusPalette = next.status_palette
 
-    // A token dropped from `custom_tokens` has to leave the element too, or the editor's
-    // remove button would appear to do nothing until the next reload. Done before the
-    // built-ins below, so removing an override restores the built-in value.
-    for (const property of appliedTokens) {
-      if (!(property in next.custom_tokens)) {
-        root.style.removeProperty(property)
-        appliedTokens.delete(property)
-      }
-    }
-
     root.style.setProperty('--vxs-accent-seed', next.accent)
-    root.style.setProperty('--vxs-node-tint', `${next.node_tint}%`)
     // Null means "follow the density knob", and following is what an absent property does.
     if (next.text_size) root.style.setProperty('--vxs-text-size', `${next.text_size}px`)
     else root.style.removeProperty('--vxs-text-size')
 
     ensureFontLoaded(next.mono_font)
 
-    // Escape-hatch overrides from config.yaml, e.g. {"--vxs-bg-surface": "#101114"}.
-    // Applied last so user overrides take precedence over the presets.
-    for (const [property, value] of Object.entries(next.custom_tokens)) {
-      if (!property.startsWith('--')) continue
-      root.style.setProperty(property, value)
-      appliedTokens.add(property)
-    }
   }
+
+  function render(): void { apply({ ...confirmed, ...optimistic }) }
+
+  watch(() => application.snapshot?.theme, next => {
+    if (!next) return
+    confirmed = { ...confirmed, ...applicationFields(next) }
+    render()
+    cacheShellAppearance(confirmed)
+  }, { flush: 'sync' })
 
   function watchSystemPreference(): void {
     if (mediaQuery) return
@@ -115,36 +114,57 @@ export const useThemeStore = defineStore('theme', () => {
   /** Apply the config that came back with `GET /api/project`. */
   function hydrate(next: ThemeConfig | undefined | null): void {
     watchSystemPreference()
-    apply({ ...DEFAULT_THEME, ...(next ?? {}) })
+    const fields = applicationFields(application.snapshot?.theme ?? next ?? {})
+    confirmed = { ...DEFAULT_THEME, ...fields, accent: next?.accent ?? DEFAULT_THEME.accent }
+    render()
   }
 
-  /** Optimistically apply, then accept the validated effective theme or roll back. */
-  async function persist(patch: Partial<ThemeConfig>, save: () => Promise<AppConfig>): Promise<void> {
-    const previous = theme.value
-    apply({ ...previous, ...patch })
-    saving.value = true
+  async function saveTheme(patch: Partial<ThemeConfig>, save: () => Promise<void>): Promise<void> {
+    optimistic = patch
+    render()
     try {
-      const config = await save()
-      apply({ ...DEFAULT_THEME, ...config.theme })
-    } catch (error) {
-      apply(previous)
-      throw error
+      await save()
     } finally {
-      saving.value = false
+      // A live update may have arrived while saving. Do not roll it back.
+      optimistic = undefined
+      render()
+    }
+  }
+
+  /** Snapshots cover the whole theme: keep rail clicks and Settings saves from racing. */
+  async function persist(patch: Partial<ThemeConfig>, save: () => Promise<void>): Promise<void> {
+    saving.value = true
+    const request = saveTail ? saveTail.then(() => saveTheme(patch, save)) : saveTheme(patch, save)
+    const tail = request.catch(() => {})
+    saveTail = tail
+    try {
+      await request
+    } finally {
+      if (saveTail === tail) {
+        saveTail = undefined
+        saving.value = false
+      }
     }
   }
 
   /** Appearance settings belong to the user, independently of the open project (§7). */
   async function update(patch: Partial<Omit<ThemeConfig, 'accent'>>): Promise<void> {
-    // A legacy imported object may still contain accent at runtime despite its TS type.
-    const { accent: _accent, ...applicationTheme } = patch as Partial<ThemeConfig>
-    await persist(applicationTheme, () => api.updateApplicationSettings({ theme: applicationTheme }))
+    const fields = applicationFields(patch)
+    if (Object.keys(fields).length) await persist(fields, () => application.update({ theme: fields }))
+  }
+
+  /** The rail toggle is application chrome, not part of the project (§7). */
+  function setNavMode(sidebar: ThemeConfig['sidebar']): Promise<void> {
+    return update({ sidebar })
   }
 
   /** The one theme field that identifies the current project (§7). */
   async function updateAccent(accent: string): Promise<void> {
-    await persist({ accent }, () => api.updateSettings({ theme: { accent } }))
+    await persist({ accent }, async () => {
+      const config = await api.updateSettings({ theme: { accent } })
+      confirmed = { ...confirmed, accent: config.theme.accent }
+    })
   }
 
-  return { theme, saving, resolvedMode, canvasGrid, hydrate, update, updateAccent }
+  return { theme, saving, resolvedMode, navMode, hydrate, update, setNavMode, updateAccent }
 })

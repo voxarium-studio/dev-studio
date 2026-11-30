@@ -269,8 +269,8 @@ const outgoing = computed(() => {
 <template>
   <section class="border-b border-line-subtle p-3">
     <h2 class="text-small tracking-wide text-faint uppercase">
-      <button
-        class="flex w-full items-center gap-1.5 rounded-sm py-0.5 hover:text-muted"
+      <button type="button"
+        class="vxs-disclosure flex w-full items-center gap-1.5"
         :aria-expanded="expanded"
         aria-controls="doc-link-graph"
         @click="toggle"
@@ -308,7 +308,7 @@ const outgoing = computed(() => {
         >
           <span>
             {{ t('docs.graph.loadFailed') }}
-            <button class="ml-1 underline hover:text-muted" @click="emit('reveal')">
+            <button type="button" class="vxs-btn vxs-btn--text vxs-compact ml-1" @click="emit('reveal')">
               {{ t('docs.graph.tryAgain') }}
             </button>
           </span>
@@ -411,7 +411,7 @@ const outgoing = computed(() => {
            so what the reader needs is that it may have moved on — not that nothing loaded. -->
       <p v-if="error && placed" class="mt-1.5 text-small text-faint">
         {{ t('docs.graph.stale') }}
-        <button class="ml-1 underline hover:text-muted" @click="emit('reveal')">
+        <button type="button" class="vxs-btn vxs-btn--text vxs-compact ml-1" @click="emit('reveal')">
           {{ t('docs.graph.tryAgain') }}
         </button>
       </p>
@@ -445,10 +445,10 @@ const outgoing = computed(() => {
         <h3 class="mb-1 text-small tracking-wide text-faint uppercase">
           {{ t('docs.graph.linksFromHere') }}
         </h3>
-        <button
+        <button type="button"
           v-for="link in outgoing"
           :key="link.path"
-          class="block w-full truncate text-left hover:underline"
+          class="vxs-list-action block w-full truncate text-left"
           @click="emit('open', link.path)"
         >
           {{ link.label }}

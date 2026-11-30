@@ -13,22 +13,24 @@ import { useTeamsStore } from '@/stores/teams'
 
 const props = defineProps<{
   chat: AgentChat
-  member: TeamMember
+  member?: TeamMember
   messages: AgentChatMessage[]
   levels?: string[]
 }>()
 const usage = computed(() => chatUsage(props.chat, props.messages))
 const chatStore = useChatStore()
 const teams = useTeamsStore()
-onMounted(() => void teams.loadOptions())
+onMounted(() => { if (props.member) void teams.loadOptions() })
 </script>
 
 <template>
   <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-2 text-small text-faint" data-chat-header-chips>
-    <ModelSelector class="min-w-40 max-w-64 flex-1" :backend="chat.agent_backend ?? null" :model="chat.model ?? null"
-      :inherited-backend="member.agent_backend" :inherited-model="member.model" :options="teams.options"
-      :disabled="chat.is_running || chatStore.busy" allow-inherit @change="(backend, model) => chatStore.setModel(backend, model)" />
-    <ModelEffortSlider :model-value="member.effort" :levels="levels" readonly />
+    <template v-if="member">
+      <ModelSelector class="min-w-40 max-w-64 flex-1" :backend="chat.agent_backend ?? null" :model="chat.model ?? null"
+        :inherited-backend="member.agent_backend" :inherited-model="member.model" :options="teams.options"
+        :disabled="chatStore.runSettingsBusy" allow-inherit allow-auto @change="chatStore.setModel" />
+      <ModelEffortSlider :model-value="chat.effort ?? member.effort" :levels="levels" readonly />
+    </template>
     <ContextUsageBar :target="{ chatId: chat.id }" :tokens="usage.contextTokens" :window="usage.contextWindow" />
     <span class="inline-flex max-w-full flex-wrap items-center gap-1.5">
       <span v-if="chat.producer_mode">{{ t('chat.producer.chatUsage') }}</span>

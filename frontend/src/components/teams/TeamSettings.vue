@@ -150,7 +150,7 @@ onBeforeUnmount(() => { void flush() })
             <span class="mb-1 block text-small text-muted">{{ t('teams.editor.permissionMode') }}</span>
             <select
               v-model="permissionMode"
-              class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent disabled:opacity-60"
+              class="vxs-field vxs-compact w-full"
               @change="scheduleSave({ permission_mode: permissionMode }, true)"
             >
               <option v-for="mode in teams.options?.permission_modes ?? [permissionMode]" :key="mode" :value="mode">{{ mode }}</option>
@@ -164,7 +164,7 @@ onBeforeUnmount(() => { void flush() })
               min="1"
               max="1000"
               step="1"
-              class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent disabled:opacity-60"
+              class="vxs-field vxs-compact w-full"
               :aria-invalid="invalidTurns"
               @input="scheduleSave({ max_turns: maxTurns })"
             />
@@ -174,8 +174,7 @@ onBeforeUnmount(() => { void flush() })
               <input
                 v-model="contextWindowEnabled"
                 type="checkbox"
-                @change="scheduleSave({ context_window_limit: contextWindowPatch }, true)"
-              />
+                @change="scheduleSave({ context_window_limit: contextWindowPatch }, true)" class="vxs-check" />
               {{ t('teams.settings.contextWindowOverride') }}
             </label>
             <p class="text-small text-faint">{{ t('teams.settings.contextWindowHint') }}</p>
@@ -187,7 +186,7 @@ onBeforeUnmount(() => { void flush() })
                 :min="minContextWindowLimit"
                 :max="maxContextWindowLimit"
                 step="1"
-                class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent disabled:opacity-60"
+                class="vxs-field vxs-compact w-full"
                 :aria-invalid="invalidContextWindow"
                 @input="scheduleSave({ context_window_limit: contextWindowPatch })"
               />
@@ -199,7 +198,7 @@ onBeforeUnmount(() => { void flush() })
         <p v-if="saveError" class="text-small text-danger" role="alert">{{ saveError }}</p>
         <button
           v-if="saveError"
-          class="rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
+          class="vxs-btn vxs-btn--outlined vxs-compact"
           :disabled="saving || invalidTurns"
           @click="scheduleSave({ permission_mode: permissionMode, max_turns: maxTurns, context_window_limit: contextWindowPatch, required_skills: requiredSkills, required_documents: requiredDocuments }, true)"
         >{{ t('common.retry') }}</button>

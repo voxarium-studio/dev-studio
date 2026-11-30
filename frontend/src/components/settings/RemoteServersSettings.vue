@@ -138,21 +138,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-3">
-    <div class="flex items-center justify-between gap-3">
+  <div class="@container/remote-servers space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 class="font-medium">{{ t('settings.remoteServers.title') }}</h2>
-      <div class="flex flex-wrap justify-end gap-2">
+      <div class="flex min-w-0 flex-wrap gap-2">
         <button
           type="button"
           data-testid="remote-add"
-          class="vxs-btn-primary px-3 py-1.5 disabled:opacity-50"
+          class="vxs-btn vxs-btn--filled"
           :disabled="addDisabled"
           @click="openCreate"
         >{{ t('settings.remoteServers.add') }}</button>
         <button
           type="button"
           data-testid="remote-refresh"
-          class="flex items-center gap-2 rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+          class="vxs-btn vxs-btn--outlined vxs-compact flex items-center gap-2"
           :disabled="refreshDisabled"
           @click="refresh"
         >
@@ -185,44 +185,44 @@ onBeforeUnmount(() => {
         :aria-busy="!!servers.busy[profile.profile_id]"
         class="vxs-card space-y-2 rounded-lg border border-card bg-surface p-4 shadow-card"
       >
-        <div class="flex items-start justify-between gap-3">
+        <div class="profile-header">
           <div class="min-w-0 space-y-1">
-            <h3 class="font-medium break-words"><bdi>{{ profile.name }}</bdi></h3>
-            <p class="font-mono text-small break-all"><bdi dir="ltr">{{ profile.url }}</bdi></p>
+            <h3 class="font-medium wrap-anywhere"><bdi>{{ profile.name }}</bdi></h3>
+            <p class="font-mono text-small wrap-anywhere"><bdi dir="ltr">{{ profile.url }}</bdi></p>
           </div>
-          <div class="flex shrink-0 flex-wrap justify-end gap-2">
+          <div class="profile-actions flex min-w-0 flex-wrap gap-2">
             <button
               type="button"
               data-testid="remote-credential"
-              class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+              class="vxs-btn vxs-btn--outlined vxs-compact"
               :disabled="verifyDisabled(profile)"
               @click="openCredential(profile)"
             >{{ t('settings.remoteServers.credentials.manage') }}</button>
             <button
               type="button"
               data-testid="remote-rename"
-              class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+              class="vxs-btn vxs-btn--outlined vxs-compact"
               :disabled="verifyDisabled(profile)"
               @click="openRename(profile)"
             >{{ t('settings.remoteServers.rename') }}</button>
             <button
               type="button"
               data-testid="remote-change-url"
-              class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+              class="vxs-btn vxs-btn--outlined vxs-compact"
               :disabled="verifyDisabled(profile)"
               @click="openChangeUrl(profile)"
             >{{ t('settings.remoteServers.changeUrl.open') }}</button>
             <button
               type="button"
               data-testid="remote-delete"
-              class="rounded-md border border-line px-3 py-1.5 text-danger hover:bg-hover disabled:opacity-50"
+              class="vxs-btn vxs-btn--text vxs-btn--danger vxs-compact"
               :disabled="verifyDisabled(profile)"
               @click="openDelete(profile)"
             >{{ t('settings.remoteServers.delete.open') }}</button>
             <button
               type="button"
               data-testid="remote-verify"
-              class="shrink-0 rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+              class="vxs-btn vxs-btn--outlined vxs-compact"
               :disabled="verifyDisabled(profile)"
               @click="verify(profile)"
             >
@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
               {{ t('settings.remoteServers.checkedAt', { time: checkedTime(checked(profile)!.checked_at) }) }}
             </time>
           </p>
-          <p>
+          <p class="wrap-anywhere">
             {{ t('settings.remoteServers.checkedUser', { user: checked(profile)!.user?.display_name || checked(profile)!.user?.id || t('settings.remoteServers.unknownUser') }) }}
           </p>
         </div>
@@ -293,16 +293,36 @@ onBeforeUnmount(() => {
         <button
           type="button"
           data-testid="remote-http-cancel"
-          class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+          class="vxs-btn vxs-btn--outlined vxs-compact"
           @click="confirmation = null"
         >{{ t('settings.remoteServers.cancel') }}</button>
         <button
           type="button"
           data-testid="remote-http-confirm"
-          class="vxs-btn-primary px-3 py-1.5"
+          class="vxs-btn vxs-btn--filled"
           @click="confirmHttp"
         >{{ t('settings.remoteServers.insecureConfirm') }}</button>
       </div>
     </ModalDialog>
   </div>
 </template>
+
+<style scoped>
+.profile-header {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--vxs-space-3);
+}
+
+/* §7: preserve all actions below the identity when the settings column is narrow. */
+@container remote-servers (inline-size >= 38rem) {
+  .profile-header {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+
+  .profile-actions {
+    justify-content: end;
+  }
+}
+</style>

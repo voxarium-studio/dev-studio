@@ -274,6 +274,7 @@ async def _provision(manifest: PluginManifest, *, force: bool, log_fn: LineFn) -
     if recreate:
         if venv.exists():
             await asyncio.to_thread(shutil.rmtree, venv)
+        venv.parent.mkdir(parents=True, exist_ok=True)
         create_cmd = [*uv, "venv", str(venv)]
         if spec.python:
             create_cmd += ["--python", spec.python]

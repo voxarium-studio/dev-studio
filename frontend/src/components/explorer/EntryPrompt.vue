@@ -6,10 +6,10 @@
  * name") or a 409 ("something is already called that") is answered by editing the field
  * that is already on screen, not by starting again.
  */
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref, useId } from 'vue'
 
 import { t } from '@/i18n'
-import { useLeave } from '@/lib/leave'
+import ModalDialog from '@/components/ui/ModalDialog.vue'
 
 const props = defineProps<{
   title: string
@@ -25,10 +25,8 @@ const props = defineProps<{
 const emit = defineEmits<{ submit: [value: string]; cancel: [] }>()
 
 const value = ref(props.initial)
+const errorId = useId()
 const input = ref<HTMLInputElement | null>(null)
-const overlay = ref<HTMLElement | null>(null)
-
-useLeave(() => overlay.value)
 
 onMounted(async () => {
   await nextTick()
@@ -42,58 +40,47 @@ onMounted(async () => {
 
 function submit(): void {
   const next = value.value.trim()
-  if (next) emit('submit', next)
+  if (next && !props.busy) emit('submit', next)
 }
 </script>
 
 <template>
-  <Teleport to="body">
-    <!-- `vxs-veil`: the page dims as the prompt arrives and comes back as it leaves (§7). -->
-    <div
-      ref="overlay"
-      class="vxs-veil fixed inset-0 z-50 grid place-items-center bg-canvas/70 p-6"
-      @click.self="emit('cancel')"
-    >
-      <form
-        class="w-[26rem] max-w-full rounded-lg border border-line bg-surface shadow-lg"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="title"
-        @submit.prevent="submit"
-      >
-        <header class="border-b border-line px-4 py-3">
-          <h2 class="font-medium">{{ title }}</h2>
-          <p class="truncate text-small text-faint" :title="hint">{{ hint }}</p>
-        </header>
+  <ModalDialog :label="title" panel-class="w-[26rem]" @close="emit('cancel')">
+    <form @submit.prevent="submit">
+      <header class="border-b border-line px-4 py-3">
+        <h2 class="font-medium">{{ title }}</h2>
+        <p class="truncate text-small text-faint" :data-vxs-tooltip="hint">{{ hint }}</p>
+      </header>
 
-        <div class="p-4">
-          <input
-            ref="input"
-            v-model="value"
-            class="w-full rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent"
-            spellcheck="false"
-            @keydown.esc.prevent="emit('cancel')"
-          />
-          <p v-if="error" class="mt-2 break-all text-danger">{{ error }}</p>
-        </div>
+      <div class="p-4">
+        <input
+          ref="input"
+          v-model="value"
+          class="vxs-field vxs-compact w-full font-mono"
+          spellcheck="false"
+          :aria-label="title"
+          :aria-invalid="!!error"
+          :aria-describedby="error ? errorId : undefined"
+        />
+        <p v-if="error" :id="errorId" class="mt-2 break-all text-danger">{{ error }}</p>
+      </div>
 
-        <footer class="flex justify-end gap-2 border-t border-line px-4 py-3">
-          <button
-            type="button"
-            class="rounded-md border border-line px-3 py-1 hover:bg-hover"
-            @click="emit('cancel')"
-          >
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            type="submit"
-            class="vxs-btn-primary px-3 py-1 font-medium text-on-accent disabled:opacity-50"
-            :disabled="busy || !value.trim()"
-          >
-            {{ confirmLabel }}
-          </button>
-        </footer>
-      </form>
-    </div>
-  </Teleport>
+      <footer class="flex justify-end gap-2 border-t border-line px-4 py-3">
+        <button
+          type="button"
+          class="vxs-btn vxs-btn--text vxs-compact"
+          @click="emit('cancel')"
+        >
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          type="submit"
+          class="vxs-btn vxs-btn--filled vxs-compact"
+          :disabled="busy || !value.trim()"
+        >
+          {{ confirmLabel }}
+        </button>
+      </footer>
+    </form>
+  </ModalDialog>
 </template>

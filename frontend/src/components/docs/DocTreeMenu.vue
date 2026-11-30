@@ -49,9 +49,6 @@ const emit = defineEmits<{
   restyle: [patch: { color?: string | null; icon?: string | null }]
 }>()
 
-/** Icons per row, which is also how far `ArrowUp` and `ArrowDown` move inside the grid. */
-const ICON_COLUMNS = 8
-
 const root = ref<HTMLElement | null>(null)
 /** Placed at the pointer first, then pulled back inside the window once its size is known. */
 const position = ref({ top: props.at.y, left: props.at.x })
@@ -91,8 +88,9 @@ function pickIcon(next: string | null): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
+  if (event.key === 'Escape' || event.key === 'Tab') {
     event.preventDefault()
+    event.stopPropagation()
     emit('close')
     return
   }
@@ -110,10 +108,12 @@ function onKeydown(event: KeyboardEvent): void {
     next = index + step
     // Inside a grid, a row at a time; past its first or last row, out of the grid altogether —
     // the colour strip is one row, so `ArrowDown` from any swatch reaches the icons.
-    const group = entries[index]?.closest<HTMLElement>('[data-menu-columns]')
+    const group = entries[index]?.closest<HTMLElement>('[data-menu-grid]')
     if (group) {
       const members = entries.filter((entry) => group.contains(entry))
-      const target = index + step * Number(group.dataset.menuColumns)
+      const rowTop = members[0].getBoundingClientRect().top
+      const columns = members.filter((entry) => Math.abs(entry.getBoundingClientRect().top - rowTop) < 1).length
+      const target = index + step * columns
       if (members.includes(entries[target])) next = target
       else {
         next = step > 0
@@ -139,7 +139,7 @@ function onKeydown(event: KeyboardEvent): void {
 
     <div
       ref="root"
-      class="vxs-card fixed z-50 rounded-md border border-line bg-elevated p-1.5 shadow-lg"
+      class="vxs-menu fixed z-50 max-h-[calc(100dvh-1rem)] max-w-[calc(100dvw-1rem)] overflow-auto"
       :class="node.isFolder ? 'w-64' : 'w-56'"
       :style="{
         top: `${position.top}px`,
@@ -153,14 +153,14 @@ function onKeydown(event: KeyboardEvent): void {
       "
       @keydown="onKeydown"
     >
-      <p class="truncate px-1.5 pb-1 text-small text-faint" :title="node.path">{{ name }}</p>
+      <p class="truncate px-1.5 pb-1 text-small text-faint" :data-vxs-tooltip="node.path">{{ name }}</p>
 
       <template v-if="node.isFolder">
         <button
           type="button"
           role="menuitem"
           data-menu-entry
-          class="flex w-full items-center gap-2 rounded-sm px-1.5 py-1 text-left hover:bg-hover"
+          class="vxs-menu-item flex w-full items-center gap-2"
           @click="emit('create')"
         >
           <FilePlus2 class="size-3.5 shrink-0 text-faint" />
@@ -170,24 +170,22 @@ function onKeydown(event: KeyboardEvent): void {
           type="button"
           role="menuitem"
           data-menu-entry
-          class="flex w-full items-center gap-2 rounded-sm px-1.5 py-1 text-left hover:bg-hover"
+          class="vxs-menu-item flex w-full items-center gap-2"
           @click="emit('rename')"
         >
           <Pencil class="size-3.5 shrink-0 text-faint" />
           <span class="min-w-0 flex-1 truncate">{{ t('docs.menu.rename') }}</span>
         </button>
       </template>
-      <!-- The colour is on the icon and the label, like the other entries' icons: `base.css`
-           gives every `<button>` an unlayered `color: inherit`, which outranks a utility on it. -->
       <button
         type="button"
         role="menuitem"
         data-menu-entry
-        class="flex w-full items-center gap-2 rounded-sm px-1.5 py-1 text-left hover:bg-danger-soft"
+        class="vxs-menu-item vxs-menu-item--danger flex w-full items-center gap-2"
         @click="emit('delete')"
       >
-        <Trash2 class="size-3.5 shrink-0 text-danger" />
-        <span class="min-w-0 flex-1 truncate text-danger">{{ t('docs.menu.delete') }}</span>
+        <Trash2 class="size-3.5 shrink-0" />
+        <span class="min-w-0 flex-1 truncate">{{ t('docs.menu.delete') }}</span>
       </button>
 
       <template v-if="node.isFolder">
@@ -198,17 +196,16 @@ function onKeydown(event: KeyboardEvent): void {
         >
           <p class="px-1.5 pb-1 text-small text-faint">{{ t('docs.menu.colour') }}</p>
           <div
-            class="flex items-center justify-between px-1"
-            :data-menu-columns="FOLDER_COLORS.length + 1"
+            class="tree-menu-grid tree-menu-grid--swatches"
+            data-menu-grid
           >
             <button
               type="button"
               role="menuitemradio"
               data-menu-entry
-              class="grid size-4.5 place-items-center rounded-pill border border-line bg-inset text-muted ring-offset-1 ring-offset-transparent hover:ring-2 hover:ring-line-strong"
-              :class="color === null && 'ring-2 ring-primary'"
+              class="vxs-swatch tree-menu-swatch"
               :aria-checked="color === null"
-              :title="t('docs.menu.noColour')"
+              :data-vxs-tooltip="t('docs.menu.noColour')"
               :aria-label="t('docs.menu.noColour')"
               @click="pickColor(null)"
             >
@@ -220,11 +217,10 @@ function onKeydown(event: KeyboardEvent): void {
               type="button"
               role="menuitemradio"
               data-menu-entry
-              class="size-4.5 rounded-pill ring-offset-1 ring-offset-transparent hover:ring-2 hover:ring-line-strong"
-              :class="color === choice && 'ring-2 ring-primary'"
-              :style="{ background: folderColorValue(choice) ?? undefined }"
+              class="vxs-swatch tree-menu-swatch"
+              :style="{ backgroundColor: folderColorValue(choice) ?? undefined }"
               :aria-checked="color === choice"
-              :title="folderColorLabel(choice)"
+              :data-vxs-tooltip="folderColorLabel(choice)"
               :aria-label="folderColorLabel(choice)"
               @click="pickColor(choice)"
             />
@@ -238,22 +234,20 @@ function onKeydown(event: KeyboardEvent): void {
         >
           <p class="px-1.5 pb-1 text-small text-faint">{{ t('docs.menu.icon') }}</p>
           <div
-            class="grid grid-cols-8 gap-0.5"
-            :data-menu-columns="ICON_COLUMNS"
-            :style="{ color: preview }"
+            class="tree-menu-grid"
+            data-menu-grid
           >
             <button
               type="button"
               role="menuitemradio"
               data-menu-entry
-              class="grid size-7 place-items-center rounded-md hover:bg-hover"
-              :class="iconName === null && 'bg-active ring-1 ring-line-strong'"
+              class="vxs-icon-btn vxs-icon-btn--compact"
               :aria-checked="iconName === null"
-              :title="t('docs.menu.plainFolder')"
+              :data-vxs-tooltip="t('docs.menu.plainFolder')"
               :aria-label="t('docs.menu.plainFolder')"
               @click="pickIcon(null)"
             >
-              <Folder class="size-4" />
+              <Folder class="size-4" :style="{ color: preview }" />
             </button>
             <button
               v-for="icon in FOLDER_ICONS"
@@ -261,14 +255,13 @@ function onKeydown(event: KeyboardEvent): void {
               type="button"
               role="menuitemradio"
               data-menu-entry
-              class="grid size-7 place-items-center rounded-md hover:bg-hover"
-              :class="iconName === icon.name && 'bg-active ring-1 ring-line-strong'"
+              class="vxs-icon-btn vxs-icon-btn--compact"
               :aria-checked="iconName === icon.name"
-              :title="icon.label"
+              :data-vxs-tooltip="icon.label"
               :aria-label="icon.label"
               @click="pickIcon(icon.name)"
             >
-              <component :is="icon.component" class="size-4" />
+              <component :is="icon.component" class="size-4" :style="{ color: preview }" />
             </button>
           </div>
         </div>
@@ -276,3 +269,25 @@ function onKeydown(event: KeyboardEvent): void {
     </div>
   </Teleport>
 </template>
+
+<style scoped>
+.tree-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--vxs-control-compact), 100%), 1fr));
+  justify-items: center;
+  gap: 4px;
+  padding-inline: 4px;
+}
+
+@media (pointer: fine) {
+  .tree-menu-grid--swatches {
+    grid-template-columns: repeat(auto-fit, minmax(min(24px, 100%), 1fr));
+  }
+}
+
+@media (pointer: coarse) {
+  .tree-menu-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--vxs-control-touch), 100%), 1fr));
+  }
+}
+</style>

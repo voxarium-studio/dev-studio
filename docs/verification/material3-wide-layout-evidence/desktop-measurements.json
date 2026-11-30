@@ -1,0 +1,3409 @@
+{
+  "runtime": {
+    "electron": "45.1.0",
+    "chromium": "156.0.8078.49",
+    "platform": "win32"
+  },
+  "version": {
+    "version": "53072eb"
+  },
+  "nativeHeaderDip": 44,
+  "screenshots": {
+    "labels-1600": {
+      "size": {
+        "width": 1600,
+        "height": 840
+      },
+      "method": "renderer-captures",
+      "nativeJoin": {
+        "shell": {
+          "width": 1600,
+          "height": 840
+        },
+        "project": {
+          "width": 1600,
+          "height": 796
+        },
+        "offset": [
+          0,
+          44
+        ],
+        "overlaid": [
+          1600,
+          796
+        ]
+      },
+      "sha256": "0b31238fdc2d4eb3b2537df519e64ac9a3e30a70b42be4bab22e4d975f6091b0",
+      "seam": [
+        {
+          "x": 2,
+          "rgb": [
+            "2c374f",
+            "2b364e",
+            "2c374f",
+            "2b364e",
+            "2c374f",
+            "2b364e"
+          ]
+        },
+        {
+          "x": 24,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c374e",
+            "2b364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 46,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 48,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 52,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 64,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2e364e",
+            "2c364d",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 90,
+          "rgb": [
+            "2e364e",
+            "2c364d",
+            "2e364e",
+            "2c364d",
+            "2e364e",
+            "2c364d"
+          ]
+        },
+        {
+          "x": 145,
+          "rgb": [
+            "2f364d",
+            "2e364d",
+            "2f364e",
+            "2e364d",
+            "2f364d",
+            "2e364d"
+          ]
+        },
+        {
+          "x": 200,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 222,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 224,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 230,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 250,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 270,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 300,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 350,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        }
+      ]
+    },
+    "icons-after-click": {
+      "size": {
+        "width": 1920,
+        "height": 840
+      },
+      "method": "renderer-captures",
+      "nativeJoin": {
+        "shell": {
+          "width": 1920,
+          "height": 840
+        },
+        "project": {
+          "width": 1920,
+          "height": 796
+        },
+        "offset": [
+          0,
+          44
+        ],
+        "overlaid": [
+          1920,
+          796
+        ]
+      },
+      "sha256": "940b0702f06c530f754c9956ef36246a77dc272b0de976c2c2f3c7733399bbf6",
+      "seam": [
+        {
+          "x": 2,
+          "rgb": [
+            "2c374f",
+            "2b364e",
+            "2c374f",
+            "2b364e",
+            "2c374f",
+            "2b364e"
+          ]
+        },
+        {
+          "x": 24,
+          "rgb": [
+            "2c364e",
+            "2b364e",
+            "2c374f",
+            "2b364e",
+            "2c364e",
+            "2b364e"
+          ]
+        },
+        {
+          "x": 46,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c374e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 48,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 52,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 64,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 90,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 145,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 200,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 222,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 224,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 230,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 250,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 270,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 300,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 350,
+          "rgb": [
+            "31354c",
+            "31354b",
+            "31354c",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        }
+      ]
+    },
+    "drawer-599-zoom125": {
+      "size": {
+        "width": 749,
+        "height": 740
+      },
+      "method": "renderer-captures",
+      "nativeJoin": {
+        "shell": {
+          "width": 749,
+          "height": 740
+        },
+        "project": {
+          "width": 749,
+          "height": 696
+        },
+        "offset": [
+          0,
+          44
+        ],
+        "overlaid": [
+          749,
+          696
+        ]
+      },
+      "sha256": "9abb0ea854a6cf19b9defe9dab64c2e79ed54ab0f15b121b2f4c90048cfad033",
+      "seam": [
+        {
+          "x": 2,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "232a3a",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 24,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 46,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 48,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 52,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 64,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 90,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 145,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 200,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 222,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 224,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 230,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 250,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 270,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 300,
+          "rgb": [
+            "353449",
+            "353349",
+            "363449",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        },
+        {
+          "x": 350,
+          "rgb": [
+            "383349",
+            "373348",
+            "383349",
+            "202020",
+            "202020",
+            "202020"
+          ]
+        }
+      ]
+    },
+    "labels-1600-zoom125": {
+      "size": {
+        "width": 2000,
+        "height": 840
+      },
+      "method": "renderer-captures",
+      "nativeJoin": {
+        "shell": {
+          "width": 2000,
+          "height": 840
+        },
+        "project": {
+          "width": 2000,
+          "height": 796
+        },
+        "offset": [
+          0,
+          44
+        ],
+        "overlaid": [
+          2000,
+          796
+        ]
+      },
+      "sha256": "a912133baebe0712e4db1f43fef046930ec0e561113a15003a9ae150fb435b9d",
+      "seam": [
+        {
+          "x": 2,
+          "rgb": [
+            "2c374f",
+            "2b364e",
+            "2c374f",
+            "2b364e",
+            "2c374f",
+            "2b364e"
+          ]
+        },
+        {
+          "x": 24,
+          "rgb": [
+            "2c364e",
+            "2b364e",
+            "2c374f",
+            "2b364e",
+            "2c364e",
+            "2b364e"
+          ]
+        },
+        {
+          "x": 46,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c374e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 48,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 52,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 64,
+          "rgb": [
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 90,
+          "rgb": [
+            "2e364e",
+            "2c364e",
+            "2e364e",
+            "2c364d",
+            "2e364e",
+            "2c364e"
+          ]
+        },
+        {
+          "x": 145,
+          "rgb": [
+            "2e364e",
+            "2e364d",
+            "2e364e",
+            "2e364d",
+            "2e364e",
+            "2e364d"
+          ]
+        },
+        {
+          "x": 200,
+          "rgb": [
+            "2e364d",
+            "2e354d",
+            "2f364d",
+            "2e354d",
+            "2f364d",
+            "2e354d"
+          ]
+        },
+        {
+          "x": 222,
+          "rgb": [
+            "2f364d",
+            "2e354d",
+            "2f364d",
+            "2e354c",
+            "2f364d",
+            "2e354d"
+          ]
+        },
+        {
+          "x": 224,
+          "rgb": [
+            "2f364d",
+            "2e354c",
+            "2f364d",
+            "2e354c",
+            "2f364d",
+            "2e354c"
+          ]
+        },
+        {
+          "x": 230,
+          "rgb": [
+            "2f364d",
+            "2e354d",
+            "2f364d",
+            "2e354c",
+            "2f364d",
+            "2f354c"
+          ]
+        },
+        {
+          "x": 250,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 270,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 300,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        },
+        {
+          "x": 350,
+          "rgb": [
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313",
+            "131313"
+          ]
+        }
+      ]
+    }
+  },
+  "scenarios": {
+    "labels-1199": {
+      "shell": {
+        "viewport": [
+          1199,
+          840
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 1199,
+          "top": 0,
+          "bottom": 44,
+          "width": 1199,
+          "height": 44
+        },
+        "strip": {
+          "left": 192,
+          "right": 1015,
+          "top": 0,
+          "bottom": 44,
+          "width": 823,
+          "height": 44
+        },
+        "list": {
+          "left": 192,
+          "right": 434.75,
+          "top": 0,
+          "bottom": 44,
+          "width": 242.75,
+          "height": 44
+        },
+        "controls": {
+          "left": 1015,
+          "right": 1199,
+          "top": 0,
+          "bottom": 44,
+          "width": 184,
+          "height": 44
+        },
+        "first": {
+          "left": 200,
+          "right": 358.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 158.75,
+          "height": 40
+        },
+        "active": {
+          "left": 200,
+          "right": 426.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 226.75,
+          "height": 40
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 3px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          1199,
+          796
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "main": {
+          "left": 192,
+          "right": 1199,
+          "top": 0,
+          "bottom": 768,
+          "width": 1007,
+          "height": 768
+        },
+        "page": {
+          "left": 192,
+          "right": 1189,
+          "top": 0,
+          "bottom": 768,
+          "width": 997,
+          "height": 768
+        },
+        "producer": {
+          "left": 200,
+          "right": 1181,
+          "top": 8,
+          "bottom": 760,
+          "width": 981,
+          "height": 752
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "color(srgb 0.906196 0.890902 0.976549) solid 2px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 1199,
+        "height": 840
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 1199,
+        "height": 796
+      },
+      "shellZoom": 1,
+      "projectZoom": 1,
+      "leftVisiblePaintCSS": 192,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44,
+      "projectContents": 2
+    },
+    "labels-1200": {
+      "shell": {
+        "viewport": [
+          1200,
+          840
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 1200,
+          "top": 0,
+          "bottom": 44,
+          "width": 1200,
+          "height": 44
+        },
+        "strip": {
+          "left": 192,
+          "right": 1016,
+          "top": 0,
+          "bottom": 44,
+          "width": 824,
+          "height": 44
+        },
+        "list": {
+          "left": 192,
+          "right": 434.75,
+          "top": 0,
+          "bottom": 44,
+          "width": 242.75,
+          "height": 44
+        },
+        "controls": {
+          "left": 1016,
+          "right": 1200,
+          "top": 0,
+          "bottom": 44,
+          "width": 184,
+          "height": 44
+        },
+        "first": {
+          "left": 200,
+          "right": 358.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 158.75,
+          "height": 40
+        },
+        "active": {
+          "left": 200,
+          "right": 426.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 226.75,
+          "height": 40
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 3px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          1200,
+          796
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "main": {
+          "left": 192,
+          "right": 1200,
+          "top": 0,
+          "bottom": 768,
+          "width": 1008,
+          "height": 768
+        },
+        "page": {
+          "left": 192,
+          "right": 1190,
+          "top": 0,
+          "bottom": 768,
+          "width": 998,
+          "height": 768
+        },
+        "producer": {
+          "left": 208,
+          "right": 1174,
+          "top": 16,
+          "bottom": 752,
+          "width": 966,
+          "height": 736
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "color(srgb 0.906196 0.890902 0.976549) solid 2px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 1200,
+        "height": 840
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 1200,
+        "height": 796
+      },
+      "shellZoom": 1,
+      "projectZoom": 1,
+      "leftVisiblePaintCSS": 192,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44,
+      "projectContents": 2
+    },
+    "labels-1599": {
+      "shell": {
+        "viewport": [
+          1599,
+          840
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 1599,
+          "top": 0,
+          "bottom": 44,
+          "width": 1599,
+          "height": 44
+        },
+        "strip": {
+          "left": 192,
+          "right": 1415,
+          "top": 0,
+          "bottom": 44,
+          "width": 1223,
+          "height": 44
+        },
+        "list": {
+          "left": 192,
+          "right": 434.75,
+          "top": 0,
+          "bottom": 44,
+          "width": 242.75,
+          "height": 44
+        },
+        "controls": {
+          "left": 1415,
+          "right": 1599,
+          "top": 0,
+          "bottom": 44,
+          "width": 184,
+          "height": 44
+        },
+        "first": {
+          "left": 200,
+          "right": 358.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 158.75,
+          "height": 40
+        },
+        "active": {
+          "left": 200,
+          "right": 426.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 226.75,
+          "height": 40
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 3px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          1599,
+          796
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "main": {
+          "left": 192,
+          "right": 1599,
+          "top": 0,
+          "bottom": 768,
+          "width": 1407,
+          "height": 768
+        },
+        "page": {
+          "left": 192,
+          "right": 1589,
+          "top": 0,
+          "bottom": 768,
+          "width": 1397,
+          "height": 768
+        },
+        "producer": {
+          "left": 208,
+          "right": 1573,
+          "top": 16,
+          "bottom": 752,
+          "width": 1365,
+          "height": 736
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "color(srgb 0.906196 0.890902 0.976549) solid 2px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 1599,
+        "height": 840
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 1599,
+        "height": 796
+      },
+      "shellZoom": 1,
+      "projectZoom": 1,
+      "leftVisiblePaintCSS": 192,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44,
+      "projectContents": 2
+    },
+    "labels-1600": {
+      "shell": {
+        "viewport": [
+          1600,
+          840
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 1600,
+          "top": 0,
+          "bottom": 44,
+          "width": 1600,
+          "height": 44
+        },
+        "strip": {
+          "left": 192,
+          "right": 1416,
+          "top": 0,
+          "bottom": 44,
+          "width": 1224,
+          "height": 44
+        },
+        "list": {
+          "left": 192,
+          "right": 434.75,
+          "top": 0,
+          "bottom": 44,
+          "width": 242.75,
+          "height": 44
+        },
+        "controls": {
+          "left": 1416,
+          "right": 1600,
+          "top": 0,
+          "bottom": 44,
+          "width": 184,
+          "height": 44
+        },
+        "first": {
+          "left": 200,
+          "right": 358.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 158.75,
+          "height": 40
+        },
+        "active": {
+          "left": 200,
+          "right": 426.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 226.75,
+          "height": 40
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 3px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          1600,
+          796
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "main": {
+          "left": 192,
+          "right": 1600,
+          "top": 0,
+          "bottom": 768,
+          "width": 1408,
+          "height": 768
+        },
+        "page": {
+          "left": 192,
+          "right": 1590,
+          "top": 0,
+          "bottom": 768,
+          "width": 1398,
+          "height": 768
+        },
+        "producer": {
+          "left": 216,
+          "right": 1566,
+          "top": 24,
+          "bottom": 744,
+          "width": 1350,
+          "height": 720
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "color(srgb 0.906196 0.890902 0.976549) solid 2px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 1600,
+        "height": 840
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 1600,
+        "height": 796
+      },
+      "shellZoom": 1,
+      "projectZoom": 1,
+      "leftVisiblePaintCSS": 192,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44,
+      "projectContents": 2
+    },
+    "labels-1920": {
+      "shell": {
+        "viewport": [
+          1920,
+          840
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 1920,
+          "top": 0,
+          "bottom": 44,
+          "width": 1920,
+          "height": 44
+        },
+        "strip": {
+          "left": 192,
+          "right": 1736,
+          "top": 0,
+          "bottom": 44,
+          "width": 1544,
+          "height": 44
+        },
+        "list": {
+          "left": 192,
+          "right": 434.75,
+          "top": 0,
+          "bottom": 44,
+          "width": 242.75,
+          "height": 44
+        },
+        "controls": {
+          "left": 1736,
+          "right": 1920,
+          "top": 0,
+          "bottom": 44,
+          "width": 184,
+          "height": 44
+        },
+        "first": {
+          "left": 200,
+          "right": 358.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 158.75,
+          "height": 40
+        },
+        "active": {
+          "left": 200,
+          "right": 426.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 226.75,
+          "height": 40
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 3px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          1920,
+          796
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "main": {
+          "left": 192,
+          "right": 1920,
+          "top": 0,
+          "bottom": 768,
+          "width": 1728,
+          "height": 768
+        },
+        "page": {
+          "left": 192,
+          "right": 1910,
+          "top": 0,
+          "bottom": 768,
+          "width": 1718,
+          "height": 768
+        },
+        "producer": {
+          "left": 216,
+          "right": 1886,
+          "top": 24,
+          "bottom": 744,
+          "width": 1670,
+          "height": 720
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "color(srgb 0.906196 0.890902 0.976549) solid 2px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 1920,
+        "height": 840
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 1920,
+        "height": 796
+      },
+      "shellZoom": 1,
+      "projectZoom": 1,
+      "leftVisiblePaintCSS": 192,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44,
+      "projectContents": 2
+    },
+    "icons-after-click": {
+      "shell": {
+        "viewport": [
+          1920,
+          840
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 1920,
+          "top": 0,
+          "bottom": 44,
+          "width": 1920,
+          "height": 44
+        },
+        "strip": {
+          "left": 80,
+          "right": 1736,
+          "top": 0,
+          "bottom": 44,
+          "width": 1656,
+          "height": 44
+        },
+        "list": {
+          "left": 80,
+          "right": 322.75,
+          "top": 0,
+          "bottom": 44,
+          "width": 242.75,
+          "height": 44
+        },
+        "controls": {
+          "left": 1736,
+          "right": 1920,
+          "top": 0,
+          "bottom": 44,
+          "width": 184,
+          "height": 44
+        },
+        "first": {
+          "left": 88,
+          "right": 246.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 158.75,
+          "height": 40
+        },
+        "active": {
+          "left": 88,
+          "right": 314.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 226.75,
+          "height": 40
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 3px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          1920,
+          796
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "side": "icons",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 80,
+          "top": 0,
+          "bottom": 768,
+          "width": 80,
+          "height": 768
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 80,
+          "top": 0,
+          "bottom": 768,
+          "width": 80,
+          "height": 768
+        },
+        "main": {
+          "left": 80,
+          "right": 1920,
+          "top": 0,
+          "bottom": 768,
+          "width": 1840,
+          "height": 768
+        },
+        "page": {
+          "left": 80,
+          "right": 1910,
+          "top": 0,
+          "bottom": 768,
+          "width": 1830,
+          "height": 768
+        },
+        "producer": {
+          "left": 104,
+          "right": 1886,
+          "top": 24,
+          "bottom": 744,
+          "width": 1782,
+          "height": 720
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 3px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 1920,
+        "height": 840
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 1920,
+        "height": 796
+      },
+      "shellZoom": 1,
+      "projectZoom": 1,
+      "leftVisiblePaintCSS": 80,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44,
+      "projectContents": 2
+    },
+    "labels-after-click": {
+      "shell": {
+        "viewport": [
+          1920,
+          840
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 1920,
+          "top": 0,
+          "bottom": 44,
+          "width": 1920,
+          "height": 44
+        },
+        "strip": {
+          "left": 192,
+          "right": 1736,
+          "top": 0,
+          "bottom": 44,
+          "width": 1544,
+          "height": 44
+        },
+        "list": {
+          "left": 192,
+          "right": 434.75,
+          "top": 0,
+          "bottom": 44,
+          "width": 242.75,
+          "height": 44
+        },
+        "controls": {
+          "left": 1736,
+          "right": 1920,
+          "top": 0,
+          "bottom": 44,
+          "width": 184,
+          "height": 44
+        },
+        "first": {
+          "left": 200,
+          "right": 358.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 158.75,
+          "height": 40
+        },
+        "active": {
+          "left": 200,
+          "right": 426.75,
+          "top": 4,
+          "bottom": 44,
+          "width": 226.75,
+          "height": 40
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 3px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          1920,
+          796
+        ],
+        "dpr": 1,
+        "compact": false,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 768,
+          "width": 192,
+          "height": 768
+        },
+        "main": {
+          "left": 192,
+          "right": 1920,
+          "top": 0,
+          "bottom": 768,
+          "width": 1728,
+          "height": 768
+        },
+        "page": {
+          "left": 192,
+          "right": 1910,
+          "top": 0,
+          "bottom": 768,
+          "width": 1718,
+          "height": 768
+        },
+        "producer": {
+          "left": 216,
+          "right": 1886,
+          "top": 24,
+          "bottom": 744,
+          "width": 1670,
+          "height": 720
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 3px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 1920,
+        "height": 840
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 1920,
+        "height": 796
+      },
+      "shellZoom": 1,
+      "projectZoom": 1,
+      "leftVisiblePaintCSS": 192,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44,
+      "projectContents": 2
+    },
+    "labels-600-zoom125": {
+      "shell": {
+        "viewport": [
+          600,
+          592
+        ],
+        "dpr": 1.25,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 600,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 600,
+          "height": 35.20000076293945
+        },
+        "strip": {
+          "left": 192,
+          "right": 416,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 224,
+          "height": 35.20000076293945
+        },
+        "list": {
+          "left": 192,
+          "right": 352,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 160,
+          "height": 35.20000076293945
+        },
+        "controls": {
+          "left": 416,
+          "right": 600,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 184,
+          "height": 35.20000076293945
+        },
+        "first": {
+          "left": 200,
+          "right": 358.33750915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 158.33750915527344,
+          "height": 31.200000762939453
+        },
+        "active": {
+          "left": 200,
+          "right": 426.33750915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 226.33750915527344,
+          "height": 31.200000762939453
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 82,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 2.4px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          600,
+          557
+        ],
+        "dpr": 1.25,
+        "compact": false,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 528.7999877929688,
+          "width": 192,
+          "height": 528.7999877929688
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 528.7999877929688,
+          "width": 192,
+          "height": 528.7999877929688
+        },
+        "main": {
+          "left": 192,
+          "right": 600,
+          "top": 0,
+          "bottom": 528.7999877929688,
+          "width": 408,
+          "height": 528.7999877929688
+        },
+        "page": {
+          "left": 192,
+          "right": 590,
+          "top": 0,
+          "bottom": 528.7999877929688,
+          "width": 398,
+          "height": 528.7999877929688
+        },
+        "producer": {
+          "left": 200,
+          "right": 582,
+          "top": 8,
+          "bottom": 520.7999877929688,
+          "width": 382,
+          "height": 512.7999877929688
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "color(srgb 0.906196 0.890902 0.976549) solid 1.6px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 750,
+        "height": 740
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 750,
+        "height": 696
+      },
+      "shellZoom": 1.25,
+      "projectZoom": 1.25,
+      "leftVisiblePaintCSS": 192,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44.000000953674316,
+      "projectContents": 2
+    },
+    "compact-599-zoom125": {
+      "shell": {
+        "viewport": [
+          599,
+          592
+        ],
+        "dpr": 1.25,
+        "compact": true,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 599.2000122070312,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 599.2000122070312,
+          "height": 35.20000076293945
+        },
+        "strip": {
+          "left": 0,
+          "right": 415.20001220703125,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 415.20001220703125,
+          "height": 35.20000076293945
+        },
+        "list": {
+          "left": 0,
+          "right": 228.02500915527344,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 228.02500915527344,
+          "height": 35.20000076293945
+        },
+        "controls": {
+          "left": 415.20001220703125,
+          "right": 599.2000122070312,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 184,
+          "height": 35.20000076293945
+        },
+        "first": {
+          "left": 8,
+          "right": 152.02500915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 144.02500915527344,
+          "height": 31.200000762939453
+        },
+        "active": {
+          "left": 8,
+          "right": 220.02500915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 212.02500915527344,
+          "height": 31.200000762939453
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 2.4px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          599,
+          557
+        ],
+        "dpr": 1.25,
+        "compact": true,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": null,
+        "railPanel": null,
+        "main": {
+          "left": 0,
+          "right": 599.2000122070312,
+          "top": 48,
+          "bottom": 528.8000183105469,
+          "width": 599.2000122070312,
+          "height": 480.8000183105469
+        },
+        "page": {
+          "left": 8,
+          "right": 591.2000122070312,
+          "top": 48,
+          "bottom": 528.8000183105469,
+          "width": 583.2000122070312,
+          "height": 480.8000183105469
+        },
+        "producer": {
+          "left": 16,
+          "right": 583.2000122070312,
+          "top": 56,
+          "bottom": 520.8000183105469,
+          "width": 567.2000122070312,
+          "height": 464.8000183105469
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "color(srgb 0.906196 0.890902 0.976549) solid 1.6px"
+        },
+        "colors": {
+          "head": null,
+          "rail": null,
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 749,
+        "height": 740
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 749,
+        "height": 696
+      },
+      "shellZoom": 1.25,
+      "projectZoom": 1.25,
+      "leftVisiblePaintCSS": 0,
+      "railToListCSS": null,
+      "nativeTitleBottomDip": 44.000000953674316,
+      "projectContents": 2
+    },
+    "drawer-599-zoom125": {
+      "shell": {
+        "viewport": [
+          599,
+          592
+        ],
+        "dpr": 1.25,
+        "compact": true,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 599.2000122070312,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 599.2000122070312,
+          "height": 35.20000076293945
+        },
+        "strip": {
+          "left": 0,
+          "right": 415.20001220703125,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 415.20001220703125,
+          "height": 35.20000076293945
+        },
+        "list": {
+          "left": 0,
+          "right": 228.02500915527344,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 228.02500915527344,
+          "height": 35.20000076293945
+        },
+        "controls": {
+          "left": 415.20001220703125,
+          "right": 599.2000122070312,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 184,
+          "height": 35.20000076293945
+        },
+        "first": {
+          "left": 8,
+          "right": 152.02500915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 144.02500915527344,
+          "height": 31.200000762939453
+        },
+        "active": {
+          "left": 8,
+          "right": 220.02500915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 212.02500915527344,
+          "height": 31.200000762939453
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 2.4px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          599,
+          557
+        ],
+        "dpr": 1.25,
+        "compact": true,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": null,
+        "railPanel": null,
+        "main": {
+          "left": 0,
+          "right": 599.2000122070312,
+          "top": 48,
+          "bottom": 528.8000183105469,
+          "width": 599.2000122070312,
+          "height": 480.8000183105469
+        },
+        "page": {
+          "left": 8,
+          "right": 591.2000122070312,
+          "top": 48,
+          "bottom": 528.8000183105469,
+          "width": 583.2000122070312,
+          "height": 480.8000183105469
+        },
+        "producer": {
+          "left": 16,
+          "right": 583.2000122070312,
+          "top": 56,
+          "bottom": 520.8000183105469,
+          "width": 567.2000122070312,
+          "height": 464.8000183105469
+        },
+        "drawer": true,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "oklab(0.826557 0.0000377297 0.0000165701) solid 1.6px"
+        },
+        "colors": {
+          "head": null,
+          "rail": null,
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 749,
+        "height": 740
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 749,
+        "height": 696
+      },
+      "shellZoom": 1.25,
+      "projectZoom": 1.25,
+      "leftVisiblePaintCSS": 0,
+      "railToListCSS": null,
+      "nativeTitleBottomDip": 44.000000953674316,
+      "projectContents": 2
+    },
+    "labels-1200-zoom125": {
+      "shell": {
+        "viewport": [
+          1200,
+          672
+        ],
+        "dpr": 1.25,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 1200,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 1200,
+          "height": 35.20000076293945
+        },
+        "strip": {
+          "left": 192,
+          "right": 1016,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 824,
+          "height": 35.20000076293945
+        },
+        "list": {
+          "left": 192,
+          "right": 434.33750915527344,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 242.33750915527344,
+          "height": 35.20000076293945
+        },
+        "controls": {
+          "left": 1016,
+          "right": 1200,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 184,
+          "height": 35.20000076293945
+        },
+        "first": {
+          "left": 200,
+          "right": 358.33750915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 158.33750915527344,
+          "height": 31.200000762939453
+        },
+        "active": {
+          "left": 200,
+          "right": 426.33750915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 226.33750915527344,
+          "height": 31.200000762939453
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 2.4px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          1200,
+          637
+        ],
+        "dpr": 1.25,
+        "compact": false,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 608.7999877929688,
+          "width": 192,
+          "height": 608.7999877929688
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 608.7999877929688,
+          "width": 192,
+          "height": 608.7999877929688
+        },
+        "main": {
+          "left": 192,
+          "right": 1200,
+          "top": 0,
+          "bottom": 608.7999877929688,
+          "width": 1008,
+          "height": 608.7999877929688
+        },
+        "page": {
+          "left": 192,
+          "right": 1190,
+          "top": 0,
+          "bottom": 608.7999877929688,
+          "width": 998,
+          "height": 608.7999877929688
+        },
+        "producer": {
+          "left": 208,
+          "right": 1174,
+          "top": 16,
+          "bottom": 592.7999877929688,
+          "width": 966,
+          "height": 576.7999877929688
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "color(srgb 0.906196 0.890902 0.976549) solid 1.6px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 1500,
+        "height": 840
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 1500,
+        "height": 796
+      },
+      "shellZoom": 1.25,
+      "projectZoom": 1.25,
+      "leftVisiblePaintCSS": 192,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44.000000953674316,
+      "projectContents": 2
+    },
+    "labels-1600-zoom125": {
+      "shell": {
+        "viewport": [
+          1600,
+          672
+        ],
+        "dpr": 1.25,
+        "compact": false,
+        "theme": "dark",
+        "zoomCSS": "1",
+        "title": {
+          "left": 0,
+          "right": 1600,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 1600,
+          "height": 35.20000076293945
+        },
+        "strip": {
+          "left": 192,
+          "right": 1416,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 1224,
+          "height": 35.20000076293945
+        },
+        "list": {
+          "left": 192,
+          "right": 434.33750915527344,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 242.33750915527344,
+          "height": 35.20000076293945
+        },
+        "controls": {
+          "left": 1416,
+          "right": 1600,
+          "top": 0,
+          "bottom": 35.20000076293945,
+          "width": 184,
+          "height": 35.20000076293945
+        },
+        "first": {
+          "left": 200,
+          "right": 358.33750915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 158.33750915527344,
+          "height": 31.200000762939453
+        },
+        "active": {
+          "left": 200,
+          "right": 426.33750915527344,
+          "top": 4,
+          "bottom": 35.20000076293945,
+          "width": 226.33750915527344,
+          "height": 31.200000762939453
+        },
+        "selected": "11a5f6ec-864a-4bc6-a85b-b669b9fcb9cb",
+        "shoulder": {
+          "width": "8px",
+          "left": "-8px",
+          "content": "\"\"",
+          "insetInlineStart": "-8px"
+        },
+        "rail": null,
+        "railPanel": null,
+        "main": null,
+        "page": null,
+        "producer": null,
+        "drawer": false,
+        "tabs": {
+          "left": 0,
+          "max": 0,
+          "n": 1
+        },
+        "focus": {
+          "open": false,
+          "visible": false,
+          "outline": "rgb(226, 226, 226) none 2.4px"
+        },
+        "colors": {
+          "head": "rgba(0, 0, 0, 0)",
+          "rail": null,
+          "tab": "rgb(19, 19, 19)",
+          "main": null,
+          "page": null
+        },
+        "region": {
+          ".desktop-titlebar": "drag",
+          ".project-tab-strip": "drag",
+          ".project-tab-strip__tabs": "no-drag",
+          "[role=tab]": "no-drag",
+          ".project-tab-strip__open": "no-drag",
+          ".desktop-titlebar__controls": "no-drag"
+        },
+        "modeKey": "dark",
+        "route": "/",
+        "identity": "1795686267615.1:0.6818720137942815"
+      },
+      "project": {
+        "viewport": [
+          1600,
+          637
+        ],
+        "dpr": 1.25,
+        "compact": false,
+        "theme": "dark",
+        "side": "labels",
+        "zoomCSS": "1",
+        "title": null,
+        "strip": null,
+        "list": null,
+        "controls": null,
+        "first": null,
+        "active": null,
+        "shoulder": null,
+        "rail": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 608.7999877929688,
+          "width": 192,
+          "height": 608.7999877929688
+        },
+        "railPanel": {
+          "left": 0,
+          "right": 192,
+          "top": 0,
+          "bottom": 608.7999877929688,
+          "width": 192,
+          "height": 608.7999877929688
+        },
+        "main": {
+          "left": 192,
+          "right": 1600,
+          "top": 0,
+          "bottom": 608.7999877929688,
+          "width": 1408,
+          "height": 608.7999877929688
+        },
+        "page": {
+          "left": 192,
+          "right": 1590,
+          "top": 0,
+          "bottom": 608.7999877929688,
+          "width": 1398,
+          "height": 608.7999877929688
+        },
+        "producer": {
+          "left": 216,
+          "right": 1566,
+          "top": 24,
+          "bottom": 584.7999877929688,
+          "width": 1350,
+          "height": 560.7999877929688
+        },
+        "drawer": false,
+        "tabs": null,
+        "focus": {
+          "open": false,
+          "visible": true,
+          "outline": "color(srgb 0.906196 0.890902 0.976549) solid 1.6px"
+        },
+        "colors": {
+          "head": null,
+          "rail": "rgba(0, 0, 0, 0)",
+          "tab": null,
+          "main": "rgba(0, 0, 0, 0)",
+          "page": "rgb(19, 19, 19)"
+        },
+        "region": {
+          ".desktop-titlebar": null,
+          ".project-tab-strip": null,
+          ".project-tab-strip__tabs": null,
+          "[role=tab]": null,
+          ".project-tab-strip__open": null,
+          ".desktop-titlebar__controls": null
+        },
+        "modeKey": "dark",
+        "route": "/p/fixture0/producer",
+        "identity": "1795686267678.2:0.3174118632184485"
+      },
+      "shellNative": {
+        "x": 100,
+        "y": 100,
+        "width": 2000,
+        "height": 840
+      },
+      "projectNative": {
+        "x": 0,
+        "y": 44,
+        "width": 2000,
+        "height": 796
+      },
+      "shellZoom": 1.25,
+      "projectZoom": 1.25,
+      "leftVisiblePaintCSS": 192,
+      "railToListCSS": 0,
+      "nativeTitleBottomDip": 44.000000953674316,
+      "projectContents": 2
+    }
+  },
+  "interaction": {},
+  "blocked": [
+    "https://fonts.googleapis.com"
+  ],
+  "unmapped": [],
+  "errors": [],
+  "drag": [],
+  "checks": [
+    {
+      "name": "labels-1199",
+      "pass": true,
+      "actual": {
+        "cssWidth": 1199,
+        "pageX": 192,
+        "tabX": 192,
+        "gutter": 8,
+        "zoom": 1,
+        "nativeTitleBottomDip": 44,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "labels-1200",
+      "pass": true,
+      "actual": {
+        "cssWidth": 1200,
+        "pageX": 192,
+        "tabX": 192,
+        "gutter": 16,
+        "zoom": 1,
+        "nativeTitleBottomDip": 44,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "labels-1599",
+      "pass": true,
+      "actual": {
+        "cssWidth": 1599,
+        "pageX": 192,
+        "tabX": 192,
+        "gutter": 16,
+        "zoom": 1,
+        "nativeTitleBottomDip": 44,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "labels-1600",
+      "pass": true,
+      "actual": {
+        "cssWidth": 1600,
+        "pageX": 192,
+        "tabX": 192,
+        "gutter": 24,
+        "zoom": 1,
+        "nativeTitleBottomDip": 44,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "labels-1920",
+      "pass": true,
+      "actual": {
+        "cssWidth": 1920,
+        "pageX": 192,
+        "tabX": 192,
+        "gutter": 24,
+        "zoom": 1,
+        "nativeTitleBottomDip": 44,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "icons-after-click",
+      "pass": true,
+      "actual": {
+        "cssWidth": 1920,
+        "pageX": 80,
+        "tabX": 80,
+        "gutter": 24,
+        "zoom": 1,
+        "nativeTitleBottomDip": 44,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "labels-after-click",
+      "pass": true,
+      "actual": {
+        "cssWidth": 1920,
+        "pageX": 192,
+        "tabX": 192,
+        "gutter": 24,
+        "zoom": 1,
+        "nativeTitleBottomDip": 44,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "Space kept keyboard focus on toggle",
+      "pass": true
+    },
+    {
+      "name": "Enter kept keyboard focus on toggle",
+      "pass": true
+    },
+    {
+      "name": "labels-600-zoom125",
+      "pass": true,
+      "actual": {
+        "cssWidth": 600,
+        "pageX": 192,
+        "tabX": 192,
+        "gutter": 8,
+        "zoom": 1.25,
+        "nativeTitleBottomDip": 44.000000953674316,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "compact-599-zoom125",
+      "pass": true,
+      "actual": {
+        "cssWidth": 599,
+        "pageX": 0,
+        "tabX": 0,
+        "gutter": 8,
+        "zoom": 1.25,
+        "nativeTitleBottomDip": 44.000000953674316,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "drawer-599-zoom125",
+      "pass": true,
+      "actual": {
+        "cssWidth": 599,
+        "pageX": 0,
+        "tabX": 0,
+        "gutter": 8,
+        "zoom": 1.25,
+        "nativeTitleBottomDip": 44.000000953674316,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "labels-1200-zoom125",
+      "pass": true,
+      "actual": {
+        "cssWidth": 1200,
+        "pageX": 192,
+        "tabX": 192,
+        "gutter": 16,
+        "zoom": 1.25,
+        "nativeTitleBottomDip": 44.000000953674316,
+        "projectNativeY": 44
+      }
+    },
+    {
+      "name": "labels-1600-zoom125",
+      "pass": true,
+      "actual": {
+        "cssWidth": 1600,
+        "pageX": 192,
+        "tabX": 192,
+        "gutter": 24,
+        "zoom": 1.25,
+        "nativeTitleBottomDip": 44.000000953674316,
+        "projectNativeY": 44
+      }
+    }
+  ],
+  "sourceHashes": {
+    "frontend/src/DesktopShell.vue": "341aa342337369db96422681498d17c267f918c79b4f9ee6c5f8706fb677857e",
+    "frontend/src/components/layout/DesktopTitleBar.vue": "a4d7dec72b23e766cc2c45b5e89b49b9dd2e312fa48bd6eb8c213eb5b553ae50",
+    "frontend/src/components/layout/ProjectTabStrip.vue": "76452eadaf78d6801fc5608bd83a51aef6ae32eb0ad0e25459448eb7fcb86368",
+    "frontend/src/components/layout/SideNav.vue": "2c382cd677ab00c670542b9a680b83640010283a9e354f65c1f73a68550707d8",
+    "frontend/src/styles/base.css": "c64605bb0d98a511c7f25050c49729e18c606e0c61a0a6a06cfb1e7a32e5d272",
+    "frontend/src/styles/tokens.css": "ad6b00635be0bac70e64c663077c6c987cfbc06a325f7a80805e33c91d8df286",
+    "desktop/main.cjs": "36e949e5f174cedc1f1fa55c24be969ad534a274447051f96bfb52c454b12259"
+  }
+}

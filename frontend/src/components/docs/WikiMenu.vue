@@ -45,7 +45,7 @@ watch(
   <Teleport to="body">
     <div
       v-if="state.open && position"
-      class="slash-menu wiki-menu"
+      class="slash-menu wiki-menu vxs-menu"
       :style="position"
       role="listbox"
       :aria-label="t('editor.wiki.label')"
@@ -57,11 +57,12 @@ watch(
           :key="item.path"
           type="button"
           data-wiki-item
-          class="slash-menu-item"
+          class="slash-menu-item vxs-menu-item"
           :class="index === state.index && 'is-active'"
           role="option"
           :aria-selected="index === state.index"
-          @mousedown.prevent="state.select(item)"
+          @mousedown.prevent
+          @click="state.select(item)"
         >
           <span class="slash-menu-label">{{ item.title }}</span>
           <!-- Shown only when the name alone would not say which document this is (§5). -->
@@ -72,10 +73,11 @@ watch(
           v-if="state.create"
           type="button"
           data-wiki-item
-          class="slash-menu-item is-active"
+          class="slash-menu-item vxs-menu-item is-active"
           role="option"
           aria-selected="true"
-          @mousedown.prevent="state.selectNew(state.create)"
+          @mousedown.prevent
+          @click="state.selectNew(state.create)"
         >
           <FilePlus2 class="slash-menu-icon" />
           <span class="slash-menu-label">{{ t('editor.wiki.create', { name: state.create }) }}</span>

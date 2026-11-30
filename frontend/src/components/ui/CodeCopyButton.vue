@@ -32,10 +32,10 @@ async function copy(): Promise<void> {
 <template>
   <button
     type="button"
-    class="code-copy-button"
+    class="code-copy-button vxs-btn vxs-btn--tonal vxs-compact text-small"
     :class="{ 'code-copy-button--inline': inline }"
     contenteditable="false"
-    :title="t(state === 'copied' ? 'common.copied' : state === 'failed' ? 'common.copyFailed' : 'common.copy')"
+    :data-vxs-tooltip="t(state === 'copied' ? 'common.copied' : state === 'failed' ? 'common.copyFailed' : 'common.copy')"
     @pointerdown.stop
     @mousedown.stop
     @click.stop="copy"

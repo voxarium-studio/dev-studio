@@ -27,8 +27,8 @@ defineEmits<{ toggle: [] }>()
     <component
       :is="lockedOpen ? 'div' : 'button'"
       :type="lockedOpen ? undefined : 'button'"
-      class="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left hover:text-primary"
-      :class="lockedOpen ? '' : studio ? 'hover:bg-violet-500/15' : 'hover:bg-hover'"
+      class="flex min-h-8 w-full min-w-0 items-center gap-2 px-2 py-1 text-left"
+      :class="lockedOpen ? undefined : 'vxs-disclosure'"
       :aria-expanded="lockedOpen ? undefined : open"
       @click="!lockedOpen && $emit('toggle')"
     >

@@ -1,6 +1,5 @@
 /**
- * The import parser is the one place a file somebody downloaded reaches the stylesheet, so
- * what it lets through — and what it names when it refuses — is pinned here.
+ * Pin the supported fields of a portable appearance file and the handling of legacy imports.
  */
 import { describe, expect, it } from 'vitest'
 
@@ -11,9 +10,19 @@ import {
 
 describe('application appearance import/export', () => {
   it('exports shared appearance without the project accent', () => {
-    const { accent: _accent, ...shared } = DEFAULT_THEME
-    expect(JSON.parse(exportApplicationTheme({ ...DEFAULT_THEME, accent: '#ff0000' }))).toEqual(shared)
-    expect(parseImportedApplicationTheme(exportApplicationTheme(DEFAULT_THEME))).toEqual(shared)
+    const shared = {
+      mode: 'dark', text_size: null, mono_font: 'jetbrains', sidebar: 'icons', status_palette: 'default',
+    }
+    const legacy = {
+      ...DEFAULT_THEME,
+      accent: '#ff0000',
+      canvas_grid: 'lines',
+      node_tint: 42,
+      custom_tokens: { '--vxs-node-tint': '60%' },
+    }
+    expect(JSON.parse(exportApplicationTheme(legacy))).toEqual(shared)
+    expect(JSON.parse(exportTheme(legacy))).toEqual({ ...shared, accent: legacy.accent })
+    expect(parseImportedApplicationTheme(exportApplicationTheme(legacy))).toEqual(shared)
   })
 
   it('imports legacy exports without changing the project accent', () => {
@@ -22,6 +31,25 @@ describe('application appearance import/export', () => {
     expect(() => parseImportedApplicationTheme('{"accent":"#ff0000"}')).toThrow(/no theme fields/)
     expect(() => parseImportedApplicationTheme('{"mode":"invalid","accent":"#ff0000"}'))
       .toThrow(/"mode" must be one of/)
+  })
+
+  it.each([
+    ['labels', 'labels'],
+    ['icons', 'icons'],
+    ['auto', 'labels'],
+  ])('imports legacy rail mode %s as %s and ignores the retired grid', (sidebar, expected) => {
+    const imported = parseImportedApplicationTheme(JSON.stringify({ sidebar, canvas_grid: 'lines' }))
+    expect(imported).toEqual({ sidebar: expected })
+  })
+
+  it.each([
+    { node_tint: 42, custom_tokens: { '--vxs-node-tint': '60%', '--vxs-bg-surface': '#101114' } },
+    { node_tint: -1, custom_tokens: { '--vxs-bg-surface': 'red; } body { display: none' } },
+    { node_tint: null, custom_tokens: ['invalid legacy format'] },
+  ])('ignores retired appearance fields without validating them (%j)', (legacy) => {
+    expect(parseImportedApplicationTheme(JSON.stringify({ ...legacy, mode: 'light', text_size: 15 })))
+      .toEqual({ mode: 'light', text_size: 15 })
+    expect(() => parseImportedApplicationTheme(JSON.stringify(legacy))).toThrow(/no theme fields/)
   })
 })
 
@@ -32,7 +60,7 @@ describe('exportTheme / parseImportedTheme', () => {
       mode: 'light' as const,
       accent: '#3FB950',
       text_size: 15,
-      custom_tokens: { '--vxs-bg-surface': '#101114' },
+      status_palette: 'accessible' as const,
     }
     expect(parseImportedTheme(exportTheme(theme))).toEqual({ ...theme, accent: '#3fb950' })
   })
@@ -42,17 +70,6 @@ describe('exportTheme / parseImportedTheme', () => {
     expect(() => parseImportedTheme('{"accent": "purple"}')).toThrow(/"accent"/)
     expect(() => parseImportedTheme('{"text_size": 40}')).toThrow(/"text_size"/)
     expect(() => parseImportedTheme('{"text_size": 12.5}')).toThrow(/"text_size"/)
-    expect(() => parseImportedTheme('{"node_tint": -1}')).toThrow(/"node_tint"/)
-  })
-
-  it('keeps a custom token to the shape of a declaration', () => {
-    expect(() => parseImportedTheme('{"custom_tokens": {"color": "red"}}')).toThrow(/--vxs-bg-surface/)
-    expect(() =>
-      parseImportedTheme('{"custom_tokens": {"--vxs-bg-surface": "red; } body { display: none"}}'),
-    ).toThrow(/without ; or braces/)
-    expect(parseImportedTheme('{"custom_tokens": {"--vxs-radius-md": " 10px "}}')).toEqual({
-      custom_tokens: { '--vxs-radius-md': '10px' },
-    })
   })
 
   it('ignores keys it does not know and refuses a file with nothing in it', () => {
@@ -69,8 +86,7 @@ describe('exportTheme / parseImportedTheme', () => {
   it('ignores the knobs that no longer exist rather than refusing the file', () => {
     // A theme exported before 2026-09-11 names four knobs folded into the look, and one exported
     // before 2026-09-16 names the look itself — gone with every look but Graphite. Both are
-    // ignored like any other unknown key: the file still carries an accent, fonts and custom
-    // tokens worth importing.
+    // ignored like any other unknown key: the file can still carry a mode or a font worth importing.
     expect(
       parseImportedTheme('{"palette": "warm", "surfaces": "tonal", "radius": "sharp", "mode": "light"}'),
     ).toEqual({ mode: 'light' })

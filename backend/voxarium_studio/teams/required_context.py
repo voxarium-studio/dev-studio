@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
 
 from ..core.config import TeamsConfig
-from ..models.teams import TeamMember
+from ..models.teams import TeamMember, TeamTask
 from . import skill as studio_skill
 from .docs import DocStore
 from .project_skills import MemberSkills, SkillStore, check_name, normalise_names
@@ -27,9 +27,13 @@ def checked_skills(store: SkillStore, names: Iterable[str], previous: Iterable[s
 def document_path(store: DocStore, name: str) -> str:
     # DocStore tolerates a leading slash for old document links; a configured requirement
     # must explicitly identify a file within Documents, never an absolute filesystem path.
+    name = name.strip()
     if PurePosixPath(name.replace("\\", "/")).is_absolute() or PureWindowsPath(name).drive:
         raise ValueError(f"Required document must be relative to Documents: {name!r}")
-    return store.relative(store.resolve(name))
+    try:
+        return store.relative(store.resolve(name))
+    except OSError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def checked_documents(store: DocStore, names: Iterable[str], previous: Iterable[str] = ()) -> list[str]:
@@ -62,7 +66,7 @@ class RequiredContext:
 
 def load_required_context(
     settings: TeamsConfig, member: TeamMember, skills: SkillStore, docs: DocStore,
-    *, producer_mode: bool = False,
+    *, producer_mode: bool = False, task: TeamTask | None = None,
 ) -> RequiredContext:
     """Read each current requirement completely, or fail before a model is dispatched.
 
@@ -70,12 +74,16 @@ def load_required_context(
     usable by its absolute path after switching backend (§10.10). The explicit startup
     instruction and inline body activate skills without depending on a CLI-specific tool.
     """
-    names = normalise_names([*settings.required_skills, *(member.required_skills or [])])
+    names = normalise_names([
+        *settings.required_skills, *(member.required_skills or []),
+        *((task.required_skills or []) if task is not None else []),
+    ])
     found = skills.for_member(names)
     if found.missing:
         raise ValueError("Required skills are unavailable: " + ", ".join(found.missing))
     documents = normalise_names(document_path(docs, name) for name in [
         *settings.required_documents, *(member.required_documents or []),
+        *((task.required_documents or []) if task is not None else []),
     ])
     # §10.3, §10.10–10.11: every session starts with Studio; active Producer chats
     # additionally start with Producer. Explicit selections must not duplicate either.
@@ -95,7 +103,7 @@ def load_required_context(
         "Required startup skills\n"
         "Voxarium Studio automatically includes its own skill first. "
         + ("Active Producer chats also include the Producer skill. " if producer_mode else "")
-        + "Other skills below were explicitly selected for this agent. "
+        + "Other skills below were explicitly selected for this agent or task. "
         "Activate and apply every skill before beginning "
         "the assignment, in the listed order. Their full SKILL.md instructions are included; "
         "resolve referenced files relative to the stated skill directory."

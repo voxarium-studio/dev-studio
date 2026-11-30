@@ -28,7 +28,9 @@ import type {
   ChatContext,
   ChatCreate,
   ChatDetail,
+  ChatRunSettings,
   AppConfig,
+  ApplicationSettings,
   ApplicationSettingsUpdate,
   CreateEntryRequest,
   DeleteRequest,
@@ -518,22 +520,22 @@ export function createApiClient(session: ProjectSession = rendererSession) {
     status: () => request<StatusInfo>('GET', '/status'),
     settings: () => request<AppConfig>('GET', '/settings'),
     updateSettings: (body: SettingsUpdate) => request<AppConfig>('PUT', '/settings', { body }),
-    updateApplicationSettings: async (body: ApplicationSettingsUpdate) => {
-      const updated = await request<AppConfig>('PUT', '/settings/application', { body })
-      // The global write's legacy response includes that selection's project fields.
-      // Keep preferences global, but never hydrate A with B's accent/agents (§5.3.3).
-      return session.isLegacy ? updated : request<AppConfig>('GET', '/settings')
+    applicationSettings: () => request<ApplicationSettings>('GET', '/settings/application', { cache: 'no-store' }),
+    updateApplicationSettings: async (body: ApplicationSettingsUpdate): Promise<void> => {
+      // The legacy PUT response may contain the selected project's config. It is an
+      // acknowledgement only; applicationSettings() reads the independent user layer.
+      await request<unknown>('PUT', '/settings/application', { body })
     },
     /** The built-in text behind every line the Studio says to an agent, in send order. */
     apiBackends: () => request<ApiBackendConnection[]>('GET', '/settings/api-backends', { cache: 'no-store' }),
-    saveApiBackend: (body: ApiBackendWrite & { id: string }) =>
-      request<ApiBackendConnection>('PUT', `/settings/api-backends/${body.id}`, {
+    saveApiBackend: (body: Partial<ApiBackendWrite> & { id: string }, edit = false) =>
+      request<ApiBackendConnection>(edit ? 'PATCH' : 'PUT', `/settings/api-backends/${body.id}`, {
         body: {
           name: body.name, base_url: body.base_url, model: body.model, models: body.models,
           api_mode: body.api_mode, icon: body.icon, context_window: body.context_window,
           use_limits: body.use_limits, tpm: body.tpm,
           ...(body.api_key !== undefined ? { api_key: body.api_key } : {}),
-        } satisfies ApiBackendWrite,
+        } satisfies Partial<ApiBackendWrite>,
       }),
     deleteApiBackend: (id: string) => request<{ deleted: boolean }>('DELETE', `/settings/api-backends/${id}`),
     promptSpecs: () => request<Record<string, PromptSpec>>('GET', '/settings/prompts'),
@@ -679,8 +681,8 @@ export function createApiClient(session: ProjectSession = rendererSession) {
     chats: () => request<AgentChat[]>('GET', '/chats'),
     chat: (chatId: string) => request<ChatDetail>('GET', `/chats/${chatId}`),
     createChat: (body: ChatCreate) => request<AgentChat>('POST', '/chats', { body }),
-    setChatModel: (chatId: string, agentBackend: string | null, model: string | null) =>
-      request<AgentChat>('PATCH', `/chats/${chatId}/model`, { body: { agent_backend: agentBackend, model } }),
+    setChatModel: (chatId: string, body: ChatRunSettings) =>
+      request<AgentChat>('PATCH', `/chats/${chatId}/model`, { body }),
     useProducerWorkspace: (chatId: string, locale: string) =>
       request<AgentChat>('POST', `/chats/${chatId}/producer/workspace`, { body: { locale } }),
     startProducer: (chatId: string, locale: 'en' | 'ru', policy?: ProducerPolicy, estimateTaskCostUsd?: number, effortMode?: ProducerEffortMode) =>

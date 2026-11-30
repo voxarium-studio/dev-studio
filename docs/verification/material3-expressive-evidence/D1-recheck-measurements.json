@@ -1,0 +1,360 @@
+{
+  "browser": "158.0.8127.88",
+  "viewport": [
+    1280,
+    900
+  ],
+  "deviceScaleFactor": 1,
+  "theme": "dark",
+  "language": "en",
+  "reducedMotion": "no-preference",
+  "version": "53072eb",
+  "sourcesSHA256": {
+    "frontend/src/components/settings/RemoteAiAccessSettings.vue": "3d61969b38a8dcf337dbfc4cc3256148a2fbc541bdd0aac169c3ff030758265d",
+    "frontend/src/views/ProjectSettingsView.vue": "02a5dda392f4401100f2ae4c103db31fa3b49432a8da24f009b66907242c19e6",
+    "frontend/src/styles/controls.css": "78c532b2e5a560c54235dbe9c645d22e28a7df15868f3fa8e3919bbae328b0a3",
+    "frontend/src/api/ai-access.ts": "9f3d5e4527fd619f8e36d08231dc23851a469debc875a60a3d4c4ddb11b98b9c"
+  },
+  "assetsSHA256": {
+    "/assets/index-OlbWPEER.js": "cbf9e2e790d96ef03e3227154a74379694cb19937b5250a4145499111d6283ef",
+    "/assets/runtime-core.esm-bundler-DZo3dYLJ.js": "3f1ab73ffcc9131f1f2390e52fb1448610c415b0a69ec4c5b0c420b58953eb69",
+    "/assets/preload-helper-BLdHbfdN.js": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee",
+    "/assets/i18n-CddldciO.js": "52938b8a7b3e8724dd0ad11c19a8262468aac4eb224eb556236992ebb673b732",
+    "/assets/index-HkasPseN.css": "5eab242231f4f88501d6bad2e2800d5deba0b25fb0b99707f12fa6c1d6aaab33"
+  },
+  "cases": [
+    {
+      "case": "Stay on switch",
+      "checks": {
+        "initial": {
+          "ariaChecked": "true",
+          "ariaDisabled": "false",
+          "nativeDisabled": false,
+          "busy": "false",
+          "X": 36,
+          "diameter": 24,
+          "track": [
+            52,
+            32
+          ],
+          "focus": "switch",
+          "switchFocusVisible": true,
+          "status": "Hosting on · confirmed by Remote",
+          "alert": null,
+          "hostRequests": {
+            "GET": 1,
+            "PUT": 0
+          }
+        },
+        "putPending": {
+          "ariaChecked": "true",
+          "ariaDisabled": "true",
+          "nativeDisabled": false,
+          "busy": "true",
+          "X": 36,
+          "diameter": 24,
+          "track": [
+            52,
+            32
+          ],
+          "focus": "switch",
+          "switchFocusVisible": true,
+          "status": "Reading or applying Remote AI settings…",
+          "alert": null,
+          "hostRequests": {
+            "GET": 1,
+            "PUT": 1
+          }
+        },
+        "reconciling": {
+          "ariaChecked": "true",
+          "ariaDisabled": "true",
+          "nativeDisabled": false,
+          "busy": "true",
+          "X": 36,
+          "diameter": 24,
+          "track": [
+            52,
+            32
+          ],
+          "focus": "switch",
+          "switchFocusVisible": true,
+          "status": "Reading or applying Remote AI settings…",
+          "alert": null,
+          "hostRequests": {
+            "GET": 2,
+            "PUT": 1
+          }
+        },
+        "reconciled": {
+          "ariaChecked": "true",
+          "ariaDisabled": "false",
+          "nativeDisabled": false,
+          "busy": "false",
+          "X": 36,
+          "diameter": 24,
+          "track": [
+            52,
+            32
+          ],
+          "focus": "switch",
+          "switchFocusVisible": true,
+          "status": "Hosting on · confirmed by Remote",
+          "alert": "Cannot reach Remote. Hosting status could not be confirmed.",
+          "hostRequests": {
+            "GET": 2,
+            "PUT": 1
+          }
+        }
+      },
+      "observed": {
+        "frameCount": 86,
+        "ariaChecked": [
+          "true"
+        ],
+        "X": [
+          36,
+          36
+        ],
+        "diameter": [
+          24,
+          24
+        ],
+        "mutations": [],
+        "focus": []
+      },
+      "traffic": [
+        {
+          "method": "GET",
+          "receivedMs": 191,
+          "status": 200,
+          "releasedMs": 191,
+          "body": {
+            "enabled": true,
+            "confirmed": true,
+            "pending": false,
+            "name": null
+          }
+        },
+        {
+          "method": "PUT",
+          "receivedMs": 567,
+          "body": {
+            "enabled": false
+          },
+          "status": 503,
+          "releasedMs": 704
+        },
+        {
+          "method": "GET",
+          "receivedMs": 706,
+          "status": 200,
+          "releasedMs": 1113,
+          "body": {
+            "enabled": true,
+            "confirmed": true,
+            "pending": false,
+            "name": null
+          }
+        }
+      ],
+      "pass": {
+        "onAtEveryPaintSample": true,
+        "busyDisabledSemantically": true,
+        "focus": true,
+        "countsAndFixture": true,
+        "responseSettled": true,
+        "noFixtureErrors": true
+      },
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "unknown": [],
+      "unexpectedWrites": []
+    },
+    {
+      "case": "Tab to Advanced while GET is held",
+      "checks": {
+        "initial": {
+          "ariaChecked": "true",
+          "ariaDisabled": "false",
+          "nativeDisabled": false,
+          "busy": "false",
+          "X": 36,
+          "diameter": 24,
+          "track": [
+            52,
+            32
+          ],
+          "focus": "switch",
+          "switchFocusVisible": true,
+          "status": "Hosting on · confirmed by Remote",
+          "alert": null,
+          "hostRequests": {
+            "GET": 1,
+            "PUT": 0
+          }
+        },
+        "putPending": {
+          "ariaChecked": "true",
+          "ariaDisabled": "true",
+          "nativeDisabled": false,
+          "busy": "true",
+          "X": 36,
+          "diameter": 24,
+          "track": [
+            52,
+            32
+          ],
+          "focus": "switch",
+          "switchFocusVisible": true,
+          "status": "Reading or applying Remote AI settings…",
+          "alert": null,
+          "hostRequests": {
+            "GET": 1,
+            "PUT": 1
+          }
+        },
+        "reconciling": {
+          "ariaChecked": "true",
+          "ariaDisabled": "true",
+          "nativeDisabled": false,
+          "busy": "true",
+          "X": 36,
+          "diameter": 24,
+          "track": [
+            52,
+            32
+          ],
+          "focus": "switch",
+          "switchFocusVisible": true,
+          "status": "Reading or applying Remote AI settings…",
+          "alert": null,
+          "hostRequests": {
+            "GET": 2,
+            "PUT": 1
+          }
+        },
+        "afterTab": {
+          "ariaChecked": "true",
+          "ariaDisabled": "true",
+          "nativeDisabled": false,
+          "busy": "true",
+          "X": 36,
+          "diameter": 24,
+          "track": [
+            52,
+            32
+          ],
+          "focus": "advanced-summary",
+          "switchFocusVisible": false,
+          "status": "Reading or applying Remote AI settings…",
+          "alert": null,
+          "hostRequests": {
+            "GET": 2,
+            "PUT": 1
+          }
+        },
+        "reconciled": {
+          "ariaChecked": "true",
+          "ariaDisabled": "false",
+          "nativeDisabled": false,
+          "busy": "false",
+          "X": 36,
+          "diameter": 24,
+          "track": [
+            52,
+            32
+          ],
+          "focus": "advanced-summary",
+          "switchFocusVisible": false,
+          "status": "Hosting on · confirmed by Remote",
+          "alert": "Cannot reach Remote. Hosting status could not be confirmed.",
+          "hostRequests": {
+            "GET": 2,
+            "PUT": 1
+          }
+        }
+      },
+      "observed": {
+        "frameCount": 93,
+        "ariaChecked": [
+          "true"
+        ],
+        "X": [
+          36,
+          36
+        ],
+        "diameter": [
+          24,
+          24
+        ],
+        "mutations": [],
+        "focus": [
+          {
+            "type": "focusout",
+            "target": "switch",
+            "related": "advanced-summary"
+          },
+          {
+            "type": "focusin",
+            "target": "advanced-summary",
+            "related": "switch"
+          }
+        ]
+      },
+      "traffic": [
+        {
+          "method": "GET",
+          "receivedMs": 167,
+          "status": 200,
+          "releasedMs": 167,
+          "body": {
+            "enabled": true,
+            "confirmed": true,
+            "pending": false,
+            "name": null
+          }
+        },
+        {
+          "method": "PUT",
+          "receivedMs": 336,
+          "body": {
+            "enabled": false
+          },
+          "status": 503,
+          "releasedMs": 476
+        },
+        {
+          "method": "GET",
+          "receivedMs": 478,
+          "status": 200,
+          "releasedMs": 841,
+          "body": {
+            "enabled": true,
+            "confirmed": true,
+            "pending": false,
+            "name": null
+          }
+        }
+      ],
+      "pass": {
+        "onAtEveryPaintSample": true,
+        "busyDisabledSemantically": true,
+        "focus": true,
+        "countsAndFixture": true,
+        "responseSettled": true,
+        "noFixtureErrors": true
+      },
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "unknown": [],
+      "unexpectedWrites": []
+    }
+  ]
+}

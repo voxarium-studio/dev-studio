@@ -19,10 +19,11 @@
  * `localStorage` beside the side panel's hop count, not in `config.yaml` — and so do where the
  * documents last stood and where the camera looked, per project, so the page opens as it was left.
  *
- * The picture is one `role="img"` with a summary and no tab stops, on `DocLinkGraph`'s bargain:
- * every document it draws is also a focusable row in the Documents tree.
+ * The group exposes one tab stop so keyboard reading still works in this view without
+ * walking every graph node. Arrow keys step through the document nodes.
  */
-import { BookOpen, Folder, Maximize, RotateCcw, SquarePen, X } from 'lucide-vue-next'
+import { BookOpen, Folder, Maximize, RotateCcw, SlidersHorizontal, SquarePen, X } from 'lucide-vue-next'
+import { useElementSize, useMediaQuery } from '@vueuse/core'
 import {
   computed,
   onBeforeUnmount,
@@ -30,6 +31,7 @@ import {
   reactive,
   ref,
   shallowRef,
+  useId,
   watch,
   type Component,
 } from 'vue'
@@ -83,6 +85,15 @@ function writeForces(value: GraphForces): void {
 }
 
 const forces = ref<GraphForces>(readForces())
+
+const graphPage = ref<HTMLElement | null>(null)
+const { width: graphWidth } = useElementSize(graphPage)
+const narrowWindow = useMediaQuery('(width < 600px)')
+const compact = computed(() => graphWidth.value ? graphWidth.value < 600 : narrowWindow.value)
+const optionsOpen = ref(false)
+const optionsId = useId()
+const optionsToggle = ref<HTMLButtonElement | null>(null)
+const readerTitle = ref<HTMLHeadingElement | null>(null)
 
 /** The five sliders, in the order they sit above the graph. */
 const SLIDERS = computed(() => [
@@ -142,6 +153,11 @@ function setForce(key: keyof GraphForces, raw: string): void {
   setForces(clampForces({ ...forces.value, [key]: Number(raw) }))
 }
 
+function forceFill(key: keyof GraphForces): string {
+  const { min, max } = FORCE_LIMITS[key]
+  return `${(forces.value[key] - min) / (max - min) * 100}%`
+}
+
 // --- The simulation ------------------------------------------------------------------------
 
 /**
@@ -151,20 +167,50 @@ function setForce(key: keyof GraphForces, raw: string): void {
 const sim = shallowRef<Simulation | null>(null)
 const frame = ref(0)
 let raf: number | null = null
+/** A captured pointer owns the view until its release. */
+let gesture:
+  | { kind: 'pan'; startX: number; startY: number; lastX: number; lastY: number; moved: boolean }
+  | { kind: 'node'; index: number; startX: number; startY: number; moved: boolean }
+  | null = null
+
+function stopFrame(): void {
+  if (raf === null) return
+  cancelAnimationFrame(raf)
+  raf = null
+}
 
 /**
  * Motion a reader asked not to see: the settle runs to its end inside one task and the picture
  * simply appears. A drag still moves, because the reader is the one moving it.
  */
-const reducedMotion =
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+let reducedMotion = motionPreference?.matches ?? false
 
-/** Ask for frames until the simulation and the camera have both come to rest. */
-function run(): void {
-  if (reducedMotion && sim.value && sim.value.alphaTarget === 0) {
-    for (let i = 0; i < 600 && step(sim.value); i += 1);
-    if (!userMoved) Object.assign(view, fitTarget() ?? view)
+function onMotionChange(event: MediaQueryListEvent): void {
+  reducedMotion = event.matches
+  if (reducedMotion && raf !== null) run()
+}
+
+/** Ask for frames, or settle immediately and optionally fit the camera in reduced motion. */
+function run(fitAfterSettle = true): void {
+  if (reducedMotion) {
+    stopFrame()
+    const current = sim.value
+    if (!current) return
+    if (gesture) {
+      // A held pointer owns the geometry. Paint its latest position, without advancing
+      // the other nodes or fitting the camera between pointer events.
+      const node = gesture.kind === 'node' ? current.nodes[gesture.index] : null
+      if (node && node.fx !== null && node.fy !== null) {
+        node.x = node.fx
+        node.y = node.fy
+        node.vx = node.vy = 0
+        frame.value += 1
+      }
+      return
+    }
+    for (let i = 0; i < 600 && step(current); i += 1);
+    if (fitAfterSettle && !userMoved) Object.assign(view, fitTarget() ?? view)
     frame.value += 1
     return
   }
@@ -186,6 +232,9 @@ function tick(): void {
 // --- The camera ----------------------------------------------------------------------------
 
 const box = ref<HTMLElement | null>(null)
+const graph = ref<SVGSVGElement | null>(null)
+const keyboardPath = ref<string | null>(null)
+const keyboardFocus = ref<string | null>(null)
 const size = reactive({ width: 0, height: 0 })
 /** World origin's offset from the box's centre, and the zoom. */
 const view = reactive({ x: 0, y: 0, k: 1 })
@@ -227,6 +276,7 @@ function approach(target: { x: number; y: number; k: number } | null, share: num
 }
 
 function fit(): void {
+  if (reducedMotion && gesture) return
   userMoved = false
   if (reducedMotion) Object.assign(view, fitTarget() ?? view)
   else run()
@@ -342,12 +392,6 @@ watch(
 // --- The pointer ---------------------------------------------------------------------------
 
 const hovered = ref<number | null>(null)
-
-/** What the pointer is doing between its press and its release. */
-let gesture:
-  | { kind: 'pan'; startX: number; startY: number; lastX: number; lastY: number; moved: boolean }
-  | { kind: 'node'; index: number; startX: number; startY: number; moved: boolean }
-  | null = null
 const panning = ref(false)
 
 function onBackgroundDown(event: PointerEvent): void {
@@ -409,11 +453,16 @@ function onUp(): void {
   panning.value = false
   // A click on empty space lets go of the document being read, as Escape does.
   if (done?.kind === 'pan' && !done.moved && readingPath.value) closeReader()
-  if (done?.kind !== 'node') return
+  if (!done) return
+  if (done.kind === 'pan') {
+    if (reducedMotion) run(false)
+    return
+  }
   const current = sim.value
   if (!current) return
   const node = current.nodes[done.index]
   if (!done.moved) {
+    if (reducedMotion) run(false)
     read(node.path)
     return
   }
@@ -421,7 +470,7 @@ function onUp(): void {
   node.fx = null
   node.fy = null
   current.alphaTarget = 0
-  run()
+  run(false)
 }
 
 // --- The reader ----------------------------------------------------------------------------
@@ -484,6 +533,16 @@ function closeReader(): void {
   void router.push({ name: 'docs-graph' })
 }
 
+// The compact reader takes over the canvas; don't leave focus on a covered node.
+// Restoring the roving tab stop leaves the graph's arrow navigation unchanged.
+watch(readingPath, (path, previousPath) => {
+  if (!compact.value) return
+  if (path && !previousPath) readerTitle.value?.focus({ preventScroll: true })
+  if (!path && previousPath) {
+    graph.value?.querySelector<SVGElement>('[data-doc-node][tabindex="0"]')?.focus({ preventScroll: true })
+  }
+}, { flush: 'post' })
+
 function goToDocuments(): void {
   if (readingPath.value) void router.push({ name: 'docs', query: { path: readingPath.value } })
 }
@@ -495,10 +554,16 @@ function followLink(target: string): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || !readingPath.value || event.defaultPrevented) return
+  if (event.key !== 'Escape' || event.defaultPrevented) return
   // A dialog over the page — the search palette, a confirmation — owns its own Escape.
-  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
-  closeReader()
+  if ([...document.querySelectorAll('dialog[open], [role="dialog"], [role="alertdialog"]')]
+    .some((dialog) => dialog.getClientRects().length && !dialog.closest('[inert]'))) return
+  if (readingPath.value) {
+    closeReader()
+  } else if (compact.value && optionsOpen.value) {
+    optionsOpen.value = false
+    optionsToggle.value?.focus({ preventScroll: true })
+  }
 }
 
 // --- What is drawn -------------------------------------------------------------------------
@@ -553,7 +618,8 @@ const scene = computed(() => {
   const selected = readingPath.value
     ? current.nodes.findIndex((node) => node.path === readingPath.value)
     : -1
-  const focus = hovered.value ?? (selected >= 0 ? selected : null)
+  const keyboard = keyboardFocus.value ? current.nodes.findIndex((node) => node.path === keyboardFocus.value) : -1
+  const focus = hovered.value ?? (keyboard >= 0 ? keyboard : selected >= 0 ? selected : null)
   const near = focus === null ? null : current.neighbours[focus]
   const lit = (index: number) => focus === null || index === focus || near!.has(index)
   return {
@@ -593,6 +659,44 @@ const scene = computed(() => {
   }
 })
 
+const tabNode = computed(() =>
+  scene.value.nodes.find((node) => node.path === keyboardPath.value)?.path
+    ?? scene.value.nodes.find((node) => node.path === readingPath.value)?.path
+    ?? scene.value.nodes[0]?.path,
+)
+
+function focusNode(path: string, event: FocusEvent) {
+  keyboardPath.value = path
+  if (!(event.target instanceof Element) || !event.target.matches(':focus-visible')) return
+  keyboardFocus.value = path
+  const node = scene.value.nodes.find((candidate) => candidate.path === path)
+  if (!node) return
+  // A graph can be zoomed across several screen widths. Don't give visual focus
+  // to a point outside the canvas; pan without changing its zoom or simulation.
+  const x = node.x * view.k + view.x
+  const y = node.y * view.k + view.y
+  if (x < 24 || x > size.width - 24) view.x += size.width / 2 - x
+  if (y < 24 || y > size.height - 24) view.y += size.height / 2 - y
+}
+
+function graphKeys(path: string, event: KeyboardEvent) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    read(path)
+    return
+  }
+  const nodes = [...(graph.value?.querySelectorAll<SVGElement>('[data-doc-node]') ?? [])]
+  if (!nodes.length) return
+  const index = nodes.indexOf(event.currentTarget as SVGElement)
+  const step = ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1
+    : ['ArrowUp', 'ArrowLeft'].includes(event.key) ? -1 : 0
+  const next = event.key === 'Home' ? nodes[0] : event.key === 'End' ? nodes.at(-1)
+    : step ? nodes[(index + step + nodes.length) % nodes.length] : undefined
+  if (!next) return
+  event.preventDefault()
+  next.focus({ preventScroll: true })
+}
+
 const counts = computed(() => {
   const current = sim.value
   return t('docs.graphPage.counts', {
@@ -614,6 +718,7 @@ const summary = computed(() => {
 let observer: ResizeObserver | null = null
 
 onMounted(() => {
+  motionPreference?.addEventListener('change', onMotionChange)
   docs.subscribe()
   // The listing carries the folders' looks; the graph is fetched lazily and kept warm by the
   // store from here on — an agent's write moves the picture without a reload.
@@ -642,57 +747,76 @@ onBeforeUnmount(() => {
   saveLayout()
   window.removeEventListener('pagehide', saveLayout)
   window.removeEventListener('keydown', onKeydown)
-  if (raf !== null) cancelAnimationFrame(raf)
+  motionPreference?.removeEventListener('change', onMotionChange)
+  stopFrame()
   observer?.disconnect()
 })
 </script>
 
 <template>
-  <div class="flex h-full min-w-0 flex-col">
-    <header class="vxs-pane flex shrink-0 items-center gap-3 border-b border-pane bg-surface px-pane py-2">
+  <div ref="graphPage" class="doc-graph flex h-full min-w-0 flex-col" :class="{ 'doc-graph-compact': compact }">
+    <header class="doc-graph-header vxs-pane flex shrink-0 items-center gap-x-3 gap-y-2 border-b border-pane bg-surface px-pane py-2"
+      :inert="compact && !!readingPath" :class="{ invisible: compact && !!readingPath }">
       <div class="min-w-0 flex-1">
-        <h1 class="text-title font-medium">{{ t('docs.graphPage.title') }}</h1>
-        <p class="truncate text-small text-faint">
+        <h1 class="vxs-type-headline">{{ t('docs.graphPage.title') }}</h1>
+        <p class="vxs-type-body text-muted [overflow-wrap:anywhere]">
           {{ sim ? counts : t('docs.graphPage.subtitle') }}
         </p>
       </div>
-      <button
-        class="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-line px-2 text-muted hover:bg-hover hover:text-primary"
-        :title="t('docs.graphPage.fit')"
-        @click="fit"
-      >
-        <Maximize class="size-3.5" />
-        <span>{{ t('docs.graphPage.fit') }}</span>
-      </button>
+      <div class="doc-graph-actions flex shrink-0 items-center gap-2">
+        <button v-if="compact" ref="optionsToggle" type="button" class="vxs-icon-btn vxs-icon-btn--compact"
+          :aria-label="t('settings.title')" :data-vxs-tooltip="t('settings.title')"
+          :aria-expanded="optionsOpen" :aria-controls="optionsId"
+          @click="optionsOpen = !optionsOpen"
+        >
+          <SlidersHorizontal class="size-4" aria-hidden="true" />
+        </button>
+        <button type="button"
+          :class="compact ? 'vxs-icon-btn vxs-icon-btn--compact' : 'vxs-btn vxs-btn--outlined vxs-compact'"
+          :data-vxs-tooltip="t('docs.graphPage.fit')"
+          :aria-label="t('docs.graphPage.fit')"
+          @click="fit"
+        >
+          <Maximize class="size-4" aria-hidden="true" />
+          <span v-if="!compact">{{ t('docs.graphPage.fit') }}</span>
+        </button>
+      </div>
     </header>
 
     <!-- The forces, above the picture they shape. -->
-    <div
-      class="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line px-pane py-2"
+    <div v-show="!compact || (optionsOpen && !readingPath)"
+      :id="optionsId"
+      class="doc-graph-options flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line px-pane py-2"
       role="group"
+      :aria-label="t('settings.title')"
     >
       <label
         v-for="slider in SLIDERS"
         :key="slider.key"
-        class="flex items-center gap-2"
-        :title="slider.hint"
+        class="doc-graph-option vxs-type-label flex items-center gap-2"
+        :data-vxs-tooltip="slider.hint"
       >
         <span class="text-muted">{{ slider.label }}</span>
         <input
           type="range"
-          class="w-28"
+          class="vxs-slider w-28 min-w-0"
+          :aria-label="slider.label"
+          :aria-valuetext="slider.value"
+          :aria-description="slider.hint"
+          :style="{ '--vxs-slider-position': forceFill(slider.key) }"
           :min="FORCE_LIMITS[slider.key].min"
           :max="FORCE_LIMITS[slider.key].max"
           :step="FORCE_LIMITS[slider.key].step"
           :value="forces[slider.key]"
           @input="setForce(slider.key, ($event.target as HTMLInputElement).value)"
         />
-        <span class="w-12 text-small text-faint tabular-nums">{{ slider.value }}</span>
+        <span class="doc-graph-value w-12 text-faint tabular-nums">{{ slider.value }}</span>
       </label>
-      <button
-        class="ml-auto flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-muted hover:bg-hover hover:text-primary disabled:pointer-events-none disabled:opacity-40"
+      <button type="button"
+        class="vxs-btn vxs-btn--outlined vxs-compact ml-auto"
         :disabled="isDefault"
-        :title="t('docs.graphPage.resetHint')"
+        :data-vxs-tooltip="t('docs.graphPage.resetHint')"
+        :aria-label="t('docs.graphPage.resetHint')"
         @click="setForces({ ...DEFAULT_FORCES })"
       >
         <RotateCcw class="size-3.5" />
@@ -700,15 +824,16 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div class="vxs-enter relative flex min-h-0 flex-1">
-    <div ref="box" class="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+    <div class="doc-graph-workspace vxs-enter relative flex min-h-0 flex-1">
+    <div ref="box" class="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+      :inert="compact && !!readingPath" :class="{ invisible: compact && !!readingPath }">
       <div
         v-if="docs.graphError && !docs.graph"
         class="grid size-full place-items-center p-6 text-center text-faint"
       >
         <span>
           {{ t('docs.graphPage.loadFailed') }}
-          <button class="ml-1 underline hover:text-muted" @click="docs.loadGraph()">
+          <button type="button" class="vxs-btn vxs-btn--text vxs-compact ml-1" @click="docs.loadGraph()">
             {{ t('docs.graph.tryAgain') }}
           </button>
         </span>
@@ -726,11 +851,13 @@ onBeforeUnmount(() => {
 
       <template v-else>
         <svg
+          ref="graph"
           class="absolute inset-0 size-full touch-none select-none"
           :class="panning ? 'cursor-grabbing' : 'cursor-grab'"
-          role="img"
+          role="group"
           :aria-label="summary"
-          focusable="false"
+          :aria-description="t('docs.graphPage.help')"
+          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Enter"
           @pointerdown="onBackgroundDown"
           @pointermove="onMove"
           @pointerup="onUp"
@@ -781,16 +908,31 @@ onBeforeUnmount(() => {
             <g
               v-for="node in scene.nodes"
               :key="node.path"
+              data-doc-node
+              role="button"
+              :aria-label="`${node.title} · ${node.path}`"
+              :aria-current="node.selected ? 'true' : undefined"
+              :tabindex="node.path === tabNode ? 0 : -1"
               :transform="`translate(${node.x} ${node.y})`"
               :opacity="node.opacity"
               class="cursor-pointer"
               @pointerdown="onNodeDown(node.index, $event)"
               @pointerenter="hovered = node.index"
               @pointerleave="hovered = null"
+              @keydown="graphKeys(node.path, $event)"
+              @focus="focusNode(node.path, $event)"
+              @blur="keyboardFocus = null"
             >
               <!-- `transparent`, not `none`: a shape filled `none` takes no pointer events, and
                    the icon's cut-out would otherwise be a hole in the target. -->
               <circle :r="node.radius + 4" fill="transparent" />
+              <circle
+                class="doc-graph-node-focus"
+                :r="node.radius + 6"
+                fill="none"
+                vector-effect="non-scaling-stroke"
+                stroke-width="2"
+              />
               <!-- A ring for the node under the pointer, and a heavier one for the document
                    open in the reader, which stays while the pointer moves on. -->
               <circle
@@ -818,7 +960,7 @@ onBeforeUnmount(() => {
           </g>
         </svg>
 
-        <p class="pointer-events-none absolute bottom-2 left-pane text-small text-faint">
+        <p v-if="!compact" class="pointer-events-none absolute inset-x-pane bottom-2 text-small text-faint" aria-hidden="true">
           {{ t('docs.graphPage.help') }}
         </p>
       </template>
@@ -829,14 +971,14 @@ onBeforeUnmount(() => {
          re-frames or shifts the picture the reader is navigating. -->
     <aside
       v-if="readingPath"
-      class="vxs-pane absolute inset-y-0 right-0 z-10 flex w-[min(40rem,45%)] min-w-72 flex-col border-l border-pane bg-surface shadow-lg"
+      class="doc-graph-reader vxs-pane absolute inset-y-0 right-0 z-10 flex flex-col border-l border-pane bg-surface"
       :aria-label="t('docs.graphPage.reader.label')"
     >
-      <header class="flex shrink-0 items-start gap-2 border-b border-pane px-4 py-2">
+      <header class="doc-graph-reader-header flex shrink-0 items-start gap-2 border-b border-pane px-4 py-2">
         <div class="min-w-0 flex-1">
-          <p class="truncate font-medium">{{ reading?.title ?? readingPath }}</p>
-          <p class="flex items-center gap-1.5 text-small text-faint">
-            <span class="flex shrink-0 items-center gap-1" :title="t('docs.graphPage.reader.readOnlyHint')">
+          <h2 ref="readerTitle" tabindex="-1" class="vxs-type-title [overflow-wrap:anywhere]">{{ reading?.title ?? readingPath }}</h2>
+          <p class="doc-graph-reader-meta vxs-type-label flex items-center gap-1.5 text-muted">
+            <span class="flex shrink-0 items-center gap-1" :data-vxs-tooltip="t('docs.graphPage.reader.readOnlyHint')">
               <BookOpen class="size-3" />
               {{ t('docs.graphPage.reader.readOnly') }}
             </span>
@@ -844,17 +986,19 @@ onBeforeUnmount(() => {
             <span class="truncate font-mono">{{ readingPath }}</span>
           </p>
         </div>
-        <button
-          class="vxs-btn-primary flex h-7 shrink-0 items-center gap-1.5 px-2.5"
-          :title="t('docs.graphPage.reader.goToDocumentsHint')"
+        <button type="button"
+          class="doc-graph-reader-edit vxs-btn vxs-btn--tonal vxs-compact"
+          :data-vxs-tooltip="t('docs.graphPage.reader.goToDocumentsHint')"
+          :aria-label="t('docs.graphPage.reader.goToDocumentsHint')"
           @click="goToDocuments"
         >
           <SquarePen class="size-3.5" />
           {{ t('docs.graphPage.reader.goToDocuments') }}
         </button>
-        <button
-          class="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-primary"
-          :title="t('common.close')"
+        <button type="button"
+          class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+          :data-vxs-tooltip="t('common.close')"
+          :aria-label="t('common.close')"
           @click="closeReader"
         >
           <X class="size-3.5" />
@@ -870,7 +1014,7 @@ onBeforeUnmount(() => {
         :source="reading.content"
         @navigate="followLink"
       />
-      <p v-else-if="readingError" class="p-4 text-faint">
+      <p v-else-if="readingError" class="overflow-auto p-4 text-faint [overflow-wrap:anywhere]">
         {{ t('docs.graphPage.reader.loadFailed') }}
         <span class="block text-small">{{ readingError }}</span>
       </p>
@@ -883,6 +1027,74 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.doc-graph-reader {
+  inline-size: min(40rem, 45%);
+  min-inline-size: 18rem;
+}
+
+.doc-graph-reader-header {
+  max-block-size: 55%;
+  overflow: auto;
+}
+
+.doc-graph { container: doc-graph / inline-size; }
+.doc-graph-compact {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+@container doc-graph (width < 600px) {
+  .doc-graph-header { grid-area: 1 / 1; }
+  .doc-graph-workspace {
+    position: static;
+    grid-area: 2 / 1;
+    animation: none;
+  }
+
+  .doc-graph-options {
+    grid-area: 2 / 1;
+    z-index: 12;
+    display: grid;
+    align-self: start;
+    max-block-size: 74%;
+    background: var(--vxs-bg-surface);
+    overflow: auto;
+  }
+
+  .doc-graph-option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    overflow-wrap: anywhere;
+  }
+
+  .doc-graph-option input { inline-size: 100%; }
+  .doc-graph-value { inline-size: auto; }
+
+  .doc-graph-reader {
+    inline-size: 100%;
+    min-inline-size: 0;
+    border-inline-start: 0;
+  }
+
+  .doc-graph-reader-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    max-block-size: 50%;
+  }
+
+  .doc-graph-reader-edit {
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .doc-graph-reader-meta { flex-wrap: wrap; }
+  .doc-graph-reader-meta .font-mono { white-space: normal; overflow-wrap: anywhere; }
+  /* Desktop may have a narrow workspace and floating launchers at the same time. */
+  @media (width >= 600px) {
+    .doc-graph-reader :deep(.doc-reader .block-editor-column) { padding-block-end: 4rem; }
+  }
+}
+
 /* World-space text: it grows and shrinks with the zoom, as a map's names do, and is ringed in
    the page's own ground so a line passing under it does not cut through the letters. */
 .doc-graph-label {
@@ -897,5 +1109,18 @@ onBeforeUnmount(() => {
 .doc-graph-label-focus {
   fill: var(--vxs-text-primary);
   font-weight: 600;
+}
+
+.doc-graph-node-focus {
+  display: none;
+  stroke: var(--vxs-control-primary);
+}
+
+[data-doc-node]:focus-visible .doc-graph-node-focus {
+  display: block;
+}
+
+@media (forced-colors: active) {
+  .doc-graph-node-focus { stroke: Highlight; }
 }
 </style>

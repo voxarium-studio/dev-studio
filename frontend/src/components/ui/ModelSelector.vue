@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * One-line backend/model picker shared by members, tasks, chats and plugin pages (spec
+ * Backend/model picker shared by members, tasks, chats and plugin pages (spec
  * §10.3/§10.9, §9.3 `runtime.components`). `backends` narrows the icon row to what the
  * caller can actually run — Graphify reads documents through `claude -p`, so it passes
  * `['claude_code']`.
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 import type { MemberOptions } from '@/api/types'
 import AgentBackendIcon from './AgentBackendIcon.vue'
@@ -52,6 +52,8 @@ const models = computed(() => {
   return entries
 })
 const custom = ref(false)
+const customField = ref<HTMLInputElement | null>(null)
+const modelList = ref<HTMLSelectElement | null>(null)
 watch(() => [props.backend, props.model], () => { custom.value = false })
 const listed = computed(() => props.model === null || props.model === '' || (props.allowAuto && props.model === 'auto') || models.value.some(entry => entry.id === props.model))
 const editingCustom = computed(() => custom.value || !listed.value)
@@ -76,7 +78,11 @@ function chooseBackend(value: string): void {
 
 function chooseModel(value: string): void {
   if (value.trim() === 'auto' && !props.allowAuto) return
-  if (value === '__custom__') { custom.value = true; return }
+  if (value === '__custom__') {
+    custom.value = true
+    void nextTick(() => customField.value?.focus({ preventScroll: true }))
+    return
+  }
   custom.value = false
   emit('change', props.backend, value === '__inherit__' ? null : value)
 }
@@ -84,37 +90,50 @@ function showList(): void {
   custom.value = false
   emit('change', props.backend, props.allowInherit && selectedBackend.value === props.inheritedBackend
     ? null : '')
+  void nextTick(() => modelList.value?.focus({ preventScroll: true }))
 }
 </script>
 
 <template>
-  <div class="flex min-w-0 items-center gap-1" :aria-label="label || t('teams.editor.model')" data-model-selector>
-    <div class="flex shrink-0 items-center rounded-md border border-line bg-inset p-0.5" role="group" :aria-label="t('teams.editor.backend')">
-      <button v-for="name in backends" :key="name" type="button" class="grid size-7 place-items-center rounded-sm"
-        :class="selectedBackend === name ? 'bg-accent-soft text-primary' : 'text-faint hover:bg-hover hover:text-primary'"
-        :title="backendLabel(name)" :aria-label="backendLabel(name)" :aria-pressed="selectedBackend === name" :disabled="disabled"
+  <div class="flex min-w-0 flex-wrap items-center gap-1" :aria-label="label || t('teams.editor.model')" data-model-selector>
+    <div class="flex max-w-full shrink-0 flex-wrap items-center gap-0.5" role="group" :aria-label="t('teams.editor.backend')">
+      <button v-for="name in backends" :key="name" type="button" class="vxs-icon-btn vxs-icon-btn--compact"
+        :data-vxs-tooltip="backendLabel(name)" :aria-label="backendLabel(name)" :aria-pressed="selectedBackend === name" :disabled="disabled"
         @click.stop="chooseBackend(name)">
         <AgentBackendIcon :backend="name" class="size-4" />
       </button>
     </div>
-    <input v-if="editingCustom" class="min-w-0 flex-1 font-mono rounded-md border border-line bg-inset px-2 py-1 text-primary outline-none focus:border-accent" :value="model ?? ''"
-      :aria-label="t('teams.editor.modelId')" :placeholder="t('teams.editor.modelId')" :disabled="disabled"
-      @change="chooseModel(($event.target as HTMLInputElement).value.trim())" />
-    <button v-if="editingCustom" type="button" class="grid size-7 shrink-0 place-items-center rounded-sm border border-line hover:bg-hover"
-      :title="t('teams.editor.model')" :aria-label="t('teams.editor.model')" :disabled="disabled" @click.stop="showList">
-      <ChevronDown class="size-4" />
-    </button>
-    <select v-else class="min-w-0 flex-1 rounded-md border border-line bg-inset px-2 py-1 text-primary outline-none focus:border-accent" :value="modelValue" :aria-label="label || t('teams.editor.model')"
-      :disabled="disabled" @change="chooseModel(($event.target as HTMLSelectElement).value)">
-      <option v-if="allowInherit && selectedBackend === inheritedBackend" value="__inherit__">
-        {{ t('tasks.overrides.sameAsMemberValue', { value: inheritedModel || t('chat.defaultModel') }) }}
-      </option>
-      <option v-if="allowAuto" value="auto">{{ t('effortSolver.autoModel') }}</option>
-      <option value="">{{ t('chat.defaultModel') }}</option>
-      <optgroup v-for="group in [...new Set(models.map(entry => entry.group))]" :key="group" :label="group">
-        <option v-for="entry in models.filter(item => item.group === group)" :key="entry.id" :value="entry.id">{{ entry.label }}</option>
-      </optgroup>
-      <option value="__custom__">{{ t('teams.editor.somethingElse') }}</option>
-    </select>
+    <div class="model-selector-field flex items-center gap-1">
+      <template v-if="editingCustom">
+        <input ref="customField" class="vxs-field vxs-compact min-w-0 flex-1 font-mono" :value="model ?? ''"
+          :aria-label="t('teams.editor.modelId')" :placeholder="t('teams.editor.modelId')" :disabled="disabled"
+          @change="chooseModel(($event.target as HTMLInputElement).value.trim())" />
+        <button type="button" class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+          :data-vxs-tooltip="t('teams.editor.model')" :aria-label="t('teams.editor.model')" :disabled="disabled" @click.stop="showList">
+          <ChevronDown class="size-4" />
+        </button>
+      </template>
+      <select v-else ref="modelList" class="vxs-field vxs-compact min-w-0 flex-1" :value="modelValue" :aria-label="label || t('teams.editor.model')"
+        :disabled="disabled" @change="chooseModel(($event.target as HTMLSelectElement).value)">
+        <option v-if="allowInherit && selectedBackend === inheritedBackend" value="__inherit__">
+          {{ t('tasks.overrides.sameAsMemberValue', { value: inheritedModel || t('chat.defaultModel') }) }}
+        </option>
+        <option v-if="allowAuto" value="auto">{{ t('effortSolver.autoModel') }}</option>
+        <option value="">{{ t('chat.defaultModel') }}</option>
+        <optgroup v-for="group in [...new Set(models.map(entry => entry.group))]" :key="group" :label="group">
+          <option v-for="entry in models.filter(item => item.group === group)" :key="entry.id" :value="entry.id">{{ entry.label }}</option>
+        </optgroup>
+        <option value="__custom__">{{ t('teams.editor.somethingElse') }}</option>
+      </select>
+    </div>
   </div>
 </template>
+
+<style scoped>
+/* §7: keep short selections readable with the native arrow and field padding.
+   Wrap the field as a unit rather than dropping or shrinking the backend choices. */
+.model-selector-field {
+  flex: 1 1 6em;
+  min-inline-size: min(100%, 6em);
+}
+</style>

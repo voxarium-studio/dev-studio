@@ -132,6 +132,21 @@ beforeEach(() => {
   for (const stub of Object.values(api)) stub.mockReset()
 })
 
+describe('agent list order', () => {
+  it('keeps ordinary members in order and places built-in agents last without changing the roster', async () => {
+    const store = await storeWith([])
+    const roster = [
+      { id: 'solver', builtin: 'effort_solver' },
+      { id: 'first', builtin: null },
+      { id: 'producer', builtin: 'producer' },
+      { id: 'second', builtin: null },
+    ] as TeamMember[]
+    store.teams[0]!.members = roster
+    expect(store.members.map(member => member.id)).toEqual(['first', 'second', 'producer', 'solver'])
+    expect(roster.map(member => member.id)).toEqual(['solver', 'first', 'producer', 'second'])
+  })
+})
+
 describe('scoped gap recovery', () => {
   const scope = { project_id: 'project_a', epoch: 'epoch_a' }
   const gap = () => handlers.get('system.dropped')!({ count: 3, resync: true } as never, scope)

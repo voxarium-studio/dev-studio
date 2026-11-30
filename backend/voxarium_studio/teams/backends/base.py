@@ -397,6 +397,13 @@ class AgentRunRequest:
     context_window_limit: int | None = None
     """Optional shared Team Settings context cap for this run, in tokens (§10.3, §10.6)."""
 
+    chat_genui: bool = False
+    """Interactive chat may emit optional GenUI (§10.9, GenUI v1).
+
+    Opted in at the chat dispatch boundary, not inferred from task=None (which also
+    describes internal runs). Adapters must still check their native wire capability.
+    """
+
     @property
     def runtime_session_key(self) -> RuntimeSessionKey | str:
         """Raw IDs remain supported only for direct/legacy adapter callers."""

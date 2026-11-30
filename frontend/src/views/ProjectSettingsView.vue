@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Settings and maintenance belonging to the managed project (spec §5.1, §7). */
-import { FolderOpen } from 'lucide-vue-next'
+import { Check, FolderOpen } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import { api } from '@/api/client'
@@ -238,38 +238,38 @@ async function clearCache() {
   >
     <template v-if="config">
           <section id="settings-project" class="vxs-enter scroll-mt-4">
-            <h2 class="mb-2 font-medium">{{ t('settings.project.title') }}</h2>
+            <h2 class="mb-2 vxs-type-title">{{ t('settings.project.title') }}</h2>
             <div class="vxs-card space-y-3 rounded-lg border border-card bg-surface p-4 shadow-card">
-              <div class="flex items-start gap-3">
-                <span class="w-28 shrink-0 pt-1 text-muted">{{ t('projectSettings.accent') }}</span>
-                <div class="flex items-center gap-2">
+              <div class="flex flex-col items-start gap-2 @min-[34rem]/settings-form:flex-row @min-[34rem]/settings-form:gap-3">
+                <span class="text-muted @min-[34rem]/settings-form:w-28 @min-[34rem]/settings-form:shrink-0 @min-[34rem]/settings-form:pt-1">{{ t('projectSettings.accent') }}</span>
+                <div class="flex min-w-0 flex-wrap items-center gap-2">
                   <button
                     v-for="accent in ACCENTS"
                     :key="accent"
                     type="button"
-                    class="size-6 rounded-full border-2"
-                    :style="{
-                      background: accent,
-                      borderColor: theme.theme.accent === accent ? 'var(--vxs-text-primary)' : 'transparent',
-                    }"
-                    :title="accent"
+                    class="vxs-swatch"
+                    :style="{ backgroundColor: accent }"
+                    :data-vxs-tooltip="accent"
                     :aria-label="accent"
                     :aria-pressed="theme.theme.accent === accent"
                     :disabled="theme.saving"
                     @click="setAccent(accent)"
-                  />
+                  >
+                    <span v-if="theme.theme.accent === accent" class="vxs-swatch-mark" aria-hidden="true"><Check class="size-3.5" /></span>
+                  </button>
                   <input
                     type="color"
                     :value="theme.theme.accent"
                     :disabled="theme.saving"
-                    class="size-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
-                    :title="t('settings.appearance.customAccent')"
+                    class="vxs-swatch"
+                    :aria-label="t('settings.appearance.customAccent')"
+                    :data-vxs-tooltip="t('settings.appearance.customAccent')"
                     @change="setAccent(($event.target as HTMLInputElement).value)"
                   />
                 </div>
               </div>
 
-              <dl class="grid grid-cols-[8rem_1fr] gap-1">
+              <dl class="grid grid-cols-1 gap-x-3 gap-y-1 wrap-anywhere @min-[26rem]/settings-form:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)]">
                 <dt class="text-muted">{{ t('settings.project.root') }}</dt>
                 <dd class="font-mono break-all">{{ session.project?.root }}</dd>
                 <dt class="text-muted">{{ t('settings.project.versionControl') }}</dt>
@@ -285,7 +285,7 @@ async function clearCache() {
               </dl>
 
               <button
-                class="flex items-center gap-2 rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+                class="vxs-btn vxs-btn--outlined vxs-compact flex items-center gap-2"
                 @click="openProjectMenu"
               >
                 <FolderOpen class="size-4" />
@@ -296,24 +296,24 @@ async function clearCache() {
           </section>
 
           <section id="settings-agents" class="vxs-enter scroll-mt-4">
-            <h2 class="mb-2 font-medium">{{ t('settings.agents.title') }}</h2>
+            <h2 class="mb-2 vxs-type-title">{{ t('settings.agents.title') }}</h2>
             <div class="vxs-card space-y-3 rounded-lg border border-card bg-surface p-4 shadow-card">
               <div>
                 <label class="block">
                   <span class="mb-1 block text-muted">{{ t('settings.agents.parallel') }}</span>
-                  <div class="flex gap-2">
+                  <div class="flex flex-wrap gap-2">
                     <input
                       v-model.number="parallelAgents"
                       type="number"
                       min="1"
                       :max="MAX_PARALLEL_AGENTS"
                       step="1"
-                      class="w-20 min-w-0 rounded-md border bg-inset px-2 py-1 font-mono outline-none focus:border-accent"
+                      class="vxs-field vxs-compact w-20 min-w-0 font-mono"
                       :class="parallelAgentsValid ? 'border-line' : 'border-danger'"
                       @keyup.enter="saveParallelAgents"
                     />
                     <button
-                      class="shrink-0 rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
+                      class="vxs-btn vxs-btn--outlined vxs-compact shrink-0"
                       :disabled="savingOther || !parallelAgentsDirty || !parallelAgentsValid"
                       @click="saveParallelAgents"
                     >
@@ -327,16 +327,16 @@ async function clearCache() {
               <div>
                 <label class="block">
                   <span class="mb-1 block text-muted">{{ t('settings.agents.launchRoot') }}</span>
-                  <div class="flex gap-2">
+                  <div class="flex flex-wrap gap-2">
                     <input
                       v-model="launchRoot"
-                      class="min-w-0 flex-1 rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent"
+                      class="vxs-field vxs-compact min-w-0 flex-1 basis-40 font-mono"
                       placeholder="."
                       spellcheck="false"
                       @keyup.enter="saveLaunchRoot"
                     />
                     <button
-                      class="shrink-0 rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
+                      class="vxs-btn vxs-btn--outlined vxs-compact shrink-0"
                       :disabled="savingOther || !launchRootDirty"
                       @click="saveLaunchRoot"
                     >
@@ -350,7 +350,7 @@ async function clearCache() {
                     <template #up><code class="font-mono">../</code></template>
                   </I18nT>
                 </p>
-                <dl class="mt-2 grid grid-cols-[8rem_1fr] gap-1 text-small">
+                <dl class="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 wrap-anywhere @min-[26rem]/settings-form:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)] text-small">
                   <dt class="text-muted">{{ t('settings.agents.startIn') }}</dt>
                   <dd class="font-mono break-all" :class="launchRootDirty ? 'text-warning' : ''">
                     {{
@@ -370,22 +370,22 @@ async function clearCache() {
           </section>
 
           <section id="settings-tasks" class="vxs-enter scroll-mt-4">
-            <h2 class="mb-2 font-medium">{{ t('settings.tasks.title') }}</h2>
+            <h2 class="mb-2 vxs-type-title">{{ t('settings.tasks.title') }}</h2>
             <div class="vxs-card space-y-3 rounded-lg border border-card bg-surface p-4 shadow-card">
               <div>
                 <label class="block">
                   <span class="mb-1 block text-muted">{{ t('settings.tasks.projectCode') }}</span>
-                  <div class="flex gap-2">
+                  <div class="flex flex-wrap gap-2">
                     <input
                       v-model="projectCode"
                       maxlength="6"
-                      class="w-28 min-w-0 rounded-md border border-line bg-inset px-2 py-1 font-mono uppercase outline-none focus:border-accent"
+                      class="vxs-field vxs-compact w-28 min-w-0 font-mono uppercase"
                       :placeholder="sampleTaskId.split('-')[0]"
                       spellcheck="false"
                       @keyup.enter="saveProjectCode"
                     />
                     <button
-                      class="shrink-0 rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
+                      class="vxs-btn vxs-btn--outlined vxs-compact shrink-0"
                       :disabled="savingOther || !projectCodeDirty"
                       @click="saveProjectCode"
                     >
@@ -394,7 +394,7 @@ async function clearCache() {
                   </div>
                 </label>
                 <p class="mt-1 text-small text-faint">{{ t('settings.tasks.projectCodeHint') }}</p>
-                <dl class="mt-2 grid grid-cols-[8rem_1fr] gap-1 text-small">
+                <dl class="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 wrap-anywhere @min-[26rem]/settings-form:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)] text-small">
                   <dt class="text-muted">{{ t('settings.tasks.readAs') }}</dt>
                   <dd class="font-mono" :class="projectCodeDirty ? 'text-warning' : ''">
                     {{
@@ -408,20 +408,20 @@ async function clearCache() {
           </section>
 
           <section id="settings-sync" class="vxs-enter scroll-mt-4">
-            <h2 class="mb-2 font-medium">{{ t('sync.settings.title') }}</h2>
+            <h2 class="mb-2 vxs-type-title">{{ t('sync.settings.title') }}</h2>
             <SyncSettings />
           </section>
 
           <section id="project-remote-ai" class="vxs-enter scroll-mt-4 space-y-3">
-            <h2 class="font-medium">{{ t('aiAccess.projectTitle') }}</h2>
+            <h2 class="vxs-type-title">{{ t('aiAccess.projectTitle') }}</h2>
             <RemoteAiAccessSettings project />
           </section>
 
           <section id="settings-project-execution" class="vxs-enter scroll-mt-4">
-            <h2 class="mb-2 font-medium">{{ t('projectSettings.maintenance') }}</h2>
+            <h2 class="mb-2 vxs-type-title">{{ t('projectSettings.maintenance') }}</h2>
             <div class="vxs-card space-y-3 rounded-lg border border-card bg-surface p-4 shadow-card">
               <button
-                class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+                class="vxs-btn vxs-btn--outlined vxs-compact"
                 :disabled="savingOther"
                 @click="clearCache"
               >
@@ -429,7 +429,7 @@ async function clearCache() {
               </button>
 
               <button
-                class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+                class="vxs-btn vxs-btn--outlined vxs-compact"
                 :disabled="savingOther"
                 @click="clearAssetCache"
               >

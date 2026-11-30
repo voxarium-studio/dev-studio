@@ -1,14 +1,11 @@
 <script setup lang="ts">
 /**
- * The narrow icon+label rail from spec §6.1. Built-in sections come first; anything a
+ * Adaptive navigation (§6.1). Built-in sections come first; anything a
  * plugin registered is appended below a divider, so it is always obvious which parts of
  * the app are core and which arrived with a plugin.
  *
- * `theme.sidebar` decides its shape (§7): `labels` is the full rail, `icons` a 48px strip
- * whose tooltips carry the names, and `auto` that strip widening *over* the page while the
- * pointer is on it — an overlay rather than a push, so nothing else reflows on every pass.
- * All three are the same markup; the words are hidden, never removed, so the strip keeps
- * every control and every `title`.
+ * The sidebar control switches between the expanded rail and the icon rail (§7).
+ * Below 600 CSS px the destinations live in a modal drawer, always with labels.
  */
 import {
   ArrowUpCircle,
@@ -22,8 +19,11 @@ import {
   GraduationCap,
   Info,
   Loader2,
+  Menu,
   MessageCircle,
   Clapperboard,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plug,
   ScrollText,
   Search,
@@ -32,10 +32,11 @@ import {
   Users,
   Waypoints,
   Workflow,
+  X,
   Zap,
   type LucideIcon,
 } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type CSSProperties } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AboutDialog from '@/components/project/AboutDialog.vue'
@@ -44,6 +45,7 @@ import UpdateDialog from '@/components/project/UpdateDialog.vue'
 import { t, type MessageKey } from '@/i18n'
 import { pluginNavItems } from '@/plugin-runtime/loader'
 import { useSearchStore } from '@/stores/search'
+import { useTaskComposerStore } from '@/stores/task-composer'
 import { useThemeStore } from '@/stores/theme'
 import { useUpdatesStore } from '@/stores/updates'
 
@@ -65,6 +67,7 @@ interface NavItem {
 const theme = useThemeStore()
 const updates = useUpdatesStore()
 const search = useSearchStore()
+const taskComposer = useTaskComposerStore()
 const showingChangelog = ref(false)
 const showingAbout = ref(false)
 // The rail is where the build already is, so it is where "there is a newer one" belongs.
@@ -73,7 +76,147 @@ onMounted(() => void updates.load())
 // with (§6.1, §9.7); the store follows `plugin.changed` from here on.
 onMounted(() => void search.load())
 
-const sidebar = computed(() => theme.theme.sidebar)
+const sidebar = computed(() => theme.navMode)
+const sidebarExpanded = computed(() => sidebar.value === 'labels')
+const sidebarAction = computed(() => t(sidebarExpanded.value ? 'nav.collapseSidebar' : 'nav.expandSidebar'))
+
+async function toggleSidebar(): Promise<void> {
+  try {
+    await theme.setNavMode(sidebarExpanded.value ? 'icons' : 'labels')
+  } catch (error) {
+    // The store restores the previous mode on failure; leave the button focused and usable.
+    console.error('Could not save the sidebar mode', error)
+  }
+}
+
+const route = useRoute()
+const navigation = ref<HTMLElement | null>(null)
+const opener = ref<HTMLButtonElement | null>(null)
+const panel = ref<HTMLElement | null>(null)
+const destinationsId = useId()
+const drawerId = useId()
+const drawerTitleId = useId()
+const drawerOpen = ref(false)
+// Keep this threshold aligned with AppShell's compact workspace layout (§6.1).
+const compactQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(width < 600px)') : null
+const compact = ref(compactQuery?.matches ?? false)
+
+function nativeDrawer(): HTMLDialogElement | null {
+  return panel.value instanceof HTMLDialogElement ? panel.value : null
+}
+
+const shellDialogOpen = computed(() =>
+  search.open || taskComposer.isOpen || showingChangelog.value || showingAbout.value || updates.dialogOpen,
+)
+
+function openDrawer(): void {
+  const dialog = nativeDrawer()
+  if (!dialog || dialog.open || shellDialogOpen.value ||
+      document.querySelector('[aria-modal="true"]:not([inert] *)')) return
+  dialog.showModal()
+  drawerOpen.value = true
+  // The native autofocus target is Close. Also reveal the current section, which can be
+  // below the fold when there are many destinations or the browser is zoomed in.
+  dialog.querySelector<HTMLElement>('.nav-link-active')?.scrollIntoView?.({ block: 'nearest' })
+}
+
+let pressedBackdrop = false
+
+function closeDrawer(restoreFocus = true): void {
+  const dialog = nativeDrawer()
+  if (!dialog?.open) return
+  dialog.close()
+  drawerOpen.value = false
+  pressedBackdrop = false
+  if (restoreFocus) opener.value?.focus({ preventScroll: true })
+}
+
+function onDrawerClosed(): void {
+  if (!nativeDrawer()?.open) drawerOpen.value = false
+}
+
+function onDrawerEscape(event: KeyboardEvent): void {
+  // The browser handles Escape with `cancel`; don't let the page handle this Escape too.
+  if (drawerOpen.value) event.stopPropagation()
+}
+
+function onBackdrop(event: PointerEvent): boolean {
+  const dialog = nativeDrawer()
+  if (!dialog || event.target !== dialog) return false
+  const box = dialog.getBoundingClientRect()
+  return event.clientX < box.left || event.clientX >= box.right ||
+    event.clientY < box.top || event.clientY >= box.bottom
+}
+
+function pressBackdrop(event: PointerEvent): void {
+  pressedBackdrop = drawerOpen.value && event.button === 0 && onBackdrop(event)
+}
+
+function releaseBackdrop(event: PointerEvent): void {
+  if (pressedBackdrop && onBackdrop(event)) closeDrawer()
+  pressedBackdrop = false
+}
+
+function selectDestination(event: MouseEvent): void {
+  // Modified link clicks still get the browser's normal link behavior.
+  if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) closeDrawer()
+}
+
+function launchFromNav(action: () => void): void {
+  // Close synchronously: ModalDialog records the focused opener in setup, and a hidden
+  // drawer control cannot be that opener. Desktop has no drawer, so its origin is unchanged.
+  closeDrawer()
+  action()
+}
+
+function openUpdate(): void {
+  launchFromNav(() => {
+    if (updates.running) updates.dialogOpen = true
+    else void updates.startFromButton()
+  })
+}
+
+function focusNavigation(): void {
+  if (compact.value) opener.value?.focus({ preventScroll: true })
+  else {
+    const target = panel.value?.querySelector<HTMLElement>('.nav-link-active') ??
+      panel.value?.querySelector<HTMLElement>('a[href]')
+    target?.focus()
+  }
+}
+
+function onCompactChange(event: MediaQueryListEvent): void {
+  const hadFocus = navigation.value?.contains(document.activeElement)
+  closeDrawer(false)
+  compact.value = event.matches
+  if (hadFocus) void nextTick(() => {
+    if (document.activeElement === document.body) focusNavigation()
+  })
+}
+
+let returnToNavigation = false
+watch(shellDialogOpen, (isOpen) => {
+  if (!isOpen) return
+  // The global Ctrl+K shortcut, update and task flows can open independently of the rail.
+  closeDrawer()
+  returnToNavigation = navigation.value?.contains(document.activeElement) ?? false
+}, { flush: 'sync' })
+watch(shellDialogOpen, (isOpen) => {
+  if (isOpen || !returnToNavigation) return
+  returnToNavigation = false
+  // If the dialog's opener disappeared across a resize, focus the replacement only after
+  // the dialog has had its chance to restore focus.
+  void nextTick(() => {
+    if (!shellDialogOpen.value && document.activeElement === document.body) focusNavigation()
+  })
+}, { flush: 'post' })
+watch(() => route.fullPath, () => closeDrawer(), { flush: 'sync' })
+
+onMounted(() => compactQuery?.addEventListener('change', onCompactChange))
+onBeforeUnmount(() => {
+  compactQuery?.removeEventListener('change', onCompactChange)
+  closeDrawer(false)
+})
 
 const builtinItems: NavItem[] = [
   // Explorer and Documents sit together at the top: both are the project's files — the
@@ -120,24 +263,15 @@ const builtinItems: NavItem[] = [
  * first measurement, so the mark never slides in from the top of the rail.
  *
  * Only a change of section *travels*. Rows also change height under the mark — a font
- * arriving, the text size knob, and the `auto` strip dropping its words as the pointer leaves,
- * which makes every row shorter at once — and there the rows jump in one frame, so a mark that
+ * arriving, the text size knob, and the rail switching between icons and labels,
+ * which can move rows — and there the rows jump in one frame, so a mark that
  * sprang after them would trail its own row. Those measurements land with the transition off.
  */
-const route = useRoute()
-const tooltip = ref<{ text: string; left: number; top: number } | null>(null)
-function showTooltip(event: PointerEvent | FocusEvent): void {
-  const item = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-nav-tip]') : null
-  if (!item?.dataset.navTip) return
-  const rect = item.getBoundingClientRect()
-  tooltip.value = { text: item.dataset.navTip, left: rect.right + 7, top: rect.top + rect.height / 2 }
-}
-
 const rows = ref<HTMLElement | null>(null)
 const mark = ref<CSSProperties | null>(null)
 
 function measureMark(travel = false): void {
-  const current = rows.value?.querySelector<HTMLElement>('.nav-link-active')
+  const current = !compact.value && rows.value?.querySelector<HTMLElement>('.nav-link-active')
   mark.value = current
     ? {
         '--vxs-mark-x': `${current.offsetLeft}px`,
@@ -161,13 +295,14 @@ watch(
 
 let rowsObserver: ResizeObserver | null = null
 
-onMounted(() => {
+watch([rows, compact], ([element, isCompact]) => {
+  rowsObserver?.disconnect()
   measureMark()
-  // The rows' box changes height whenever a row does.
-  if (typeof ResizeObserver === 'undefined' || !rows.value) return
+  if (isCompact || !element || typeof ResizeObserver === 'undefined') return
+  // The rows' box changes height whenever a row does (and is remounted at the breakpoint).
   rowsObserver = new ResizeObserver(() => measureMark())
-  rowsObserver.observe(rows.value)
-})
+  rowsObserver.observe(element)
+}, { flush: 'post' })
 
 onBeforeUnmount(() => rowsObserver?.disconnect())
 
@@ -196,153 +331,203 @@ const updateTitle = computed(() => {
 </script>
 
 <template>
-  <!-- In `auto` the rail's slot in the layout stays 48px wide and the rail itself is
-       positioned over the page, so widening it moves nothing else. -->
-  <div class="relative shrink-0" :class="sidebar === 'auto' ? 'w-12' : 'w-rail'">
-    <nav
-      class="vxs-pane vxs-rail rail flex h-full pt-2 flex-col"
-      :class="`rail-${sidebar}`"
-      @pointerover="showTooltip" @pointerout="tooltip = null"
-      @focusin="showTooltip" @focusout="tooltip = null" @keydown.esc="tooltip = null" @click="tooltip = null"
-    >
-      <!-- The search field, under the project it searches. A button drawn as a field rather
-           than an input: the rail is 48px wide in two of its three shapes, and the panel it
-           opens carries the real input at any width. -->
+  <div
+    ref="navigation"
+    class="relative shrink-0"
+    :class="compact ? 'nav-compact-slot' : ['nav-rail-slot w-rail', { 'nav-rail-slot--icons': !sidebarExpanded }]"
+  >
+    <div v-if="compact" class="compact-nav-bar">
       <button
-        v-if="search.available"
-        class="rail-search mx-2 mb-1.5 flex items-center gap-2 rounded-md bg-inset px-2 py-1.5 text-left text-muted hover:border-accent hover:text-primary"
-        :aria-label="t('nav.search.title')" :data-nav-tip="t('nav.search.title')"
-        @click="search.show()"
+        ref="opener"
+        type="button"
+        class="vxs-btn vxs-btn--text drawer-trigger"
+        :aria-label="t('nav.openNavigation')"
+        :aria-controls="drawerId"
+        :aria-expanded="drawerOpen"
+        aria-haspopup="dialog"
+        @click="openDrawer"
       >
-        <Search class="size-4 shrink-0" />
-        <span class="rail-label truncate">{{ t('nav.search.label') }}</span>
-        <kbd class="rail-label ml-auto shrink-0 font-mono text-[10px] text-faint">Ctrl K</kbd>
+        <Menu class="size-4 shrink-0" aria-hidden="true" />
+        {{ t('nav.navigation') }}
       </button>
+    </div>
 
-      <div @scroll.passive="tooltip = null" class="rail-scroll flex-1 overflow-x-hidden overflow-y-auto px-2">
-        <!-- One positioned box around the rows: the frame the travelling mark is measured and
-             drawn in (`measureMark`), and it scrolls with them. -->
-        <div ref="rows" class="rail-rows relative flex flex-col gap-1.5" :data-mark="mark ? '' : undefined">
-          <RouterLink
-            v-for="item in builtinItems"
-            :key="item.to"
-            :to="item.to"
-            class="nav-link"
-            active-class="nav-link-active"
-            :aria-label="t(item.labelKey)" :data-nav-tip="t(item.labelKey)"
+    <component
+      :is="compact ? 'dialog' : 'div'"
+      ref="panel"
+      :id="compact ? drawerId : undefined"
+      :aria-labelledby="compact ? drawerTitleId : undefined"
+      :class="compact ? 'nav-drawer' : 'h-full'"
+      @cancel.prevent="closeDrawer()"
+      @close="onDrawerClosed"
+      @keydown.esc="onDrawerEscape"
+      @pointerdown="pressBackdrop"
+      @pointerup="releaseBackdrop"
+      @pointercancel="pressedBackdrop = false"
+    >
+      <header v-if="compact" class="drawer-header">
+        <h2 :id="drawerTitleId" class="min-w-0 font-medium">{{ t('nav.navigation') }}</h2>
+        <button
+          type="button"
+          class="vxs-icon-btn drawer-close"
+          :aria-label="t('common.close')"
+          autofocus
+          @click="closeDrawer()"
+        >
+          <X class="size-5" aria-hidden="true" />
+        </button>
+      </header>
+      <nav
+        class="flex flex-col"
+        :class="compact ? 'drawer-nav' : ['vxs-pane vxs-rail rail h-full pt-2', `rail-${sidebar}`]"
+        :aria-label="t('nav.navigation')"
+      >
+        <!-- §7: the two actions sit above the destinations, never inside their scroller.
+             Do not remount the toggle on a mode change: keyboard focus stays on it. -->
+        <div v-if="search.available || !compact" class="rail-header">
+          <button
+            v-if="!compact"
+            type="button"
+            class="vxs-icon-btn vxs-icon-btn--tonal rail-toggle"
+            :aria-label="sidebarAction"
+            :aria-expanded="sidebarExpanded"
+            :aria-controls="destinationsId"
+            :data-vxs-tooltip="sidebarAction"
+            @click="toggleSidebar"
           >
-            <component :is="item.icon" class="size-4 shrink-0" :style="{ color: item.tint }" />
-            <span class="rail-label truncate">{{ t(item.labelKey) }}</span>
-          </RouterLink>
-
-          <template v-if="pluginNavItems.length">
-            <div class="my-1" aria-hidden="true" />
-            <p class="rail-label px-2 pb-1 text-small tracking-wide text-faint uppercase">
-              {{ t('nav.pluginPages') }}
-            </p>
-            <RouterLink
-              v-for="item in pluginNavItems"
-              :key="item.route"
-              :to="item.route"
-              class="nav-link"
-              active-class="nav-link-active"
-              :aria-label="item.title" :data-nav-tip="item.title"
-            >
-              <Blocks class="size-4 shrink-0" style="color: var(--vxs-nav-plugin-page)" />
-              <span class="rail-label truncate">{{ item.title }}</span>
-            </RouterLink>
-          </template>
-
-          <span v-if="mark" class="rail-mark" :style="mark" aria-hidden="true" />
+            <component :is="sidebarExpanded ? PanelLeftClose : PanelLeftOpen" class="size-[18px]" aria-hidden="true" />
+          </button>
+          <button
+            v-if="search.available"
+            type="button"
+            class="vxs-btn vxs-btn--outlined rail-search text-left"
+            :aria-label="t('nav.search.title')" :data-vxs-tooltip="compact ? undefined : t('nav.search.title')"
+            @click="launchFromNav(search.show)"
+          >
+            <Search class="size-[18px] shrink-0" aria-hidden="true" />
+            <span class="rail-label truncate">{{ t('nav.search.label') }}</span>
+            <kbd class="rail-label ml-auto shrink-0 font-mono text-[10px] text-faint">Ctrl K</kbd>
+          </button>
         </div>
-      </div>
 
-      <div class="rail-footer flex flex-col gap-1.5 p-2">
-        <!-- The original update position; desktop also uses it for manual checks. -->
-        <button
-          v-if="showUpdate"
-          class="nav-link nav-link-update w-full"
-          :aria-label="updateTitle" :data-nav-tip="updateTitle"
-          :disabled="updates.busy"
-          @click="updates.running ? (updates.dialogOpen = true) : updates.startFromButton()"
-        >
-          <Loader2 v-if="updates.running" class="size-4 shrink-0 animate-spin" />
-          <ArrowUpCircle v-else class="size-4 shrink-0" />
-          <span class="rail-label truncate">{{ updateLabel }}</span>
-        </button>
-        <!-- Between the update button and Settings, because the three are one thought: is
-             there a newer Studio, what came with this one, and where its knobs are. Unlike
-             the button above it this is always here — a build with nothing to update to
-             still has a history worth reading. -->
-        <button
-          class="nav-link w-full"
-          :aria-label="t('nav.changelog.title')" :data-nav-tip="t('nav.changelog.title')"
-          @click="showingChangelog = true"
-        >
-          <ScrollText class="size-4 shrink-0" />
-          <span class="rail-label truncate">{{ t('nav.changelog.label') }}</span>
-        </button>
-        <RouterLink
-          to="/settings"
-          class="nav-link"
-          active-class="nav-link-active"
-          :aria-label="t('nav.section.settings')" :data-nav-tip="t('nav.section.settings')"
-        >
-          <Settings class="size-4 shrink-0" />
-          <span class="rail-label">{{ t('nav.section.settings') }}</span>
-        </RouterLink>
-        <!-- Last, under Settings: who makes the Studio and on what terms. -->
-        <button class="nav-link w-full" :aria-label="t('nav.about.title')" :data-nav-tip="t('nav.about.title')" @click="showingAbout = true">
-          <Info class="size-4 shrink-0" />
-          <span class="rail-label truncate">{{ t('nav.about.label') }}</span>
-        </button>
-      </div>
-    </nav>
+        <div :id="compact ? undefined : destinationsId" class="rail-destinations">
+          <div class="rail-scroll px-1">
+            <!-- One positioned box around the rows: the frame the travelling mark is measured and
+                 drawn in (`measureMark`), and it scrolls with them. -->
+            <div ref="rows" class="rail-rows relative flex flex-col gap-1.5" :data-mark="mark ? '' : undefined">
+              <RouterLink
+                v-for="item in builtinItems"
+                :key="item.to"
+                :to="item.to"
+                class="vxs-list-action nav-link"
+                exact-active-class="nav-link-active"
+                :aria-label="t(item.labelKey)" :data-vxs-tooltip="compact ? undefined : t(item.labelKey)"
+                @click="selectDestination"
+              >
+                <component :is="item.icon" class="size-[18px] shrink-0" :style="{ color: item.tint }" aria-hidden="true" />
+                <span class="rail-label truncate">{{ t(item.labelKey) }}</span>
+              </RouterLink>
+
+              <template v-if="pluginNavItems.length">
+                <div class="my-1" aria-hidden="true" />
+                <p class="rail-label px-2 pb-1 text-small tracking-wide text-faint uppercase">
+                  {{ t('nav.pluginPages') }}
+                </p>
+                <RouterLink
+                  v-for="item in pluginNavItems"
+                  :key="item.route"
+                  :to="item.route"
+                  class="vxs-list-action nav-link"
+                  exact-active-class="nav-link-active"
+                  :aria-label="item.title" :data-vxs-tooltip="compact ? undefined : item.title"
+                  @click="selectDestination"
+                >
+                  <Blocks class="size-[18px] shrink-0" style="color: var(--vxs-nav-plugin-page)" aria-hidden="true" />
+                  <span class="rail-label truncate">{{ item.title }}</span>
+                </RouterLink>
+              </template>
+
+              <span v-if="mark" class="rail-mark" :style="mark" aria-hidden="true" />
+            </div>
+          </div>
+
+          <div class="rail-footer flex flex-col gap-1.5 px-1 py-2">
+            <!-- The original update position; desktop also uses it for manual checks. -->
+            <button
+              v-if="showUpdate"
+              type="button"
+              class="vxs-list-action nav-link nav-link-update w-full"
+              :aria-label="updateTitle" :data-vxs-tooltip="updateTitle"
+              :disabled="updates.busy"
+              @click="openUpdate"
+            >
+              <Loader2 v-if="updates.running" class="size-[18px] shrink-0 animate-spin" aria-hidden="true" />
+              <ArrowUpCircle v-else class="size-[18px] shrink-0" aria-hidden="true" />
+              <span class="rail-label truncate">{{ updateLabel }}</span>
+            </button>
+            <!-- Between the update button and Settings, because the three are one thought: is
+                 there a newer Studio, what came with this one, and where its knobs are. Unlike
+                 the button above it this is always here — a build with nothing to update to
+                 still has a history worth reading. -->
+            <button
+              type="button"
+              class="vxs-list-action nav-link w-full"
+              :aria-label="t('nav.changelog.title')" :data-vxs-tooltip="compact ? undefined : t('nav.changelog.title')"
+              @click="launchFromNav(() => { showingChangelog = true })"
+            >
+              <ScrollText class="size-[18px] shrink-0" aria-hidden="true" />
+              <span class="rail-label truncate">{{ t('nav.changelog.label') }}</span>
+            </button>
+            <RouterLink
+              to="/settings"
+              class="vxs-list-action nav-link"
+              exact-active-class="nav-link-active"
+              :aria-label="t('nav.section.settings')" :data-vxs-tooltip="compact ? undefined : t('nav.section.settings')"
+              @click="selectDestination"
+            >
+              <Settings class="size-[18px] shrink-0" aria-hidden="true" />
+              <span class="rail-label truncate">{{ t('nav.section.settings') }}</span>
+            </RouterLink>
+            <!-- Last, under Settings: who makes the Studio and on what terms. -->
+            <button type="button" class="vxs-list-action nav-link w-full" :aria-label="t('nav.about.title')" :data-vxs-tooltip="compact ? undefined : t('nav.about.title')" @click="launchFromNav(() => { showingAbout = true })">
+              <Info class="size-[18px] shrink-0" aria-hidden="true" />
+              <span class="rail-label truncate">{{ t('nav.about.label') }}</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </component>
+
+    <ChangelogDialog v-if="showingChangelog" @close="showingChangelog = false" />
+    <AboutDialog v-if="showingAbout" @close="showingAbout = false" />
+    <UpdateDialog v-if="updates.dialogOpen" @close="updates.dialogOpen = false" />
   </div>
-
-  <Teleport to="body">
-    <span v-if="tooltip" class="nav-tooltip" role="tooltip" :style="{ left: tooltip.left + 'px', top: tooltip.top + 'px' }">{{ tooltip.text }}</span>
-  </Teleport>
-  <ChangelogDialog v-if="showingChangelog" @close="showingChangelog = false" />
-  <AboutDialog v-if="showingAbout" @close="showingAbout = false" />
-  <UpdateDialog v-if="updates.dialogOpen" @close="updates.dialogOpen = false" />
 </template>
 
 <style scoped>
-.nav-tooltip {
-  position: fixed;
-  z-index: 90;
-  transform: translateY(-50%);
-  pointer-events: none;
-  max-width: min(26rem, 65vw);
-  padding: 4px 8px;
-  border-radius: var(--vxs-radius-sm);
-  background: var(--vxs-text-primary);
-  color: var(--vxs-bg-surface);
-  font-size: var(--vxs-text-small);
-}
 .nav-link {
   display: flex;
   align-items: center;
   gap: var(--vxs-space-2);
   padding: 7px var(--vxs-row-pad-x);
-  border-radius: var(--vxs-radius-md);
-  color: var(--vxs-text-muted);
+  border-radius: var(--vxs-radius-pill);
 }
 
-.nav-link:hover {
-  background: var(--vxs-bg-hover);
-  color: var(--vxs-text-primary);
+.rail :is(.nav-link, .rail-search, .rail-toggle) {
+  min-block-size: 36px;
+  min-inline-size: 36px;
+  block-size: 36px;
 }
+
+.rail .nav-link { padding-inline: 9px; }
 
 /* The current section: a grey pill on its own edge with a mark down its leading edge. The
    section's icon carries the colour and the mark carries the position, so the words stay
    plain — the row used to be named by accent-coloured lettering instead. */
-.nav-link-active,
-.nav-link-active:hover {
+.nav-link-active {
   position: relative;
-  background: var(--vxs-accent-container);
-  color: var(--vxs-text-on-accent-container);
+  --_control-bg: var(--vxs-accent-container);
+  --_control-fg: var(--vxs-text-on-accent-container);
 }
 
 .nav-link-active::before,
@@ -379,6 +564,14 @@ const updateTitle = computed(() => {
   pointer-events: none;
 }
 
+/* Forced colours may discard the active fill. Keep position visible without
+   overriding the user's colour choices or confusing selection with focus. */
+@media (forced-colors: active) {
+  .nav-link-active::before, .rail-mark {
+    border-inline-start: 2px solid Highlight;
+  }
+}
+
 /* The list says when there is more of it. With a few plugin pages installed the rows no longer
    fit a laptop's height, and the list simply stopped mid-row above the foot — which read as
    the last row being cut off rather than as a list that scrolls. Its edge fades instead, and
@@ -399,7 +592,7 @@ const updateTitle = computed(() => {
 }
 
 @supports (animation-timeline: scroll()) {
-  .rail-scroll {
+  .nav-rail-slot .rail-scroll:not(:focus-within) {
     mask-image: linear-gradient(
       to bottom,
       transparent,
@@ -432,46 +625,158 @@ const updateTitle = computed(() => {
 /* "There is a newer Studio" is the one announcement in the rail: a lifted row whose icon
    takes the green of news, because it is news and not a place. The words stay plain, like
    every other row's — the icon already says it is not a section. */
-.nav-link-update,
-.nav-link-update:hover {
-  background: var(--vxs-bg-hover);
-  color: var(--vxs-text-secondary);
-}
+.nav-link-update { --_control-bg: var(--vxs-bg-elevated); }
 
 .nav-link-update > svg {
   color: var(--vxs-nav-update);
 }
 
-/* Icons only: the strip keeps every control and drops the words; `title` carries them. */
-.rail-icons .rail-label,
-.rail-auto:not(:hover) .rail-label {
-  display: none;
+.rail-header {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--vxs-space-2);
+  padding: 0 var(--vxs-space-1) var(--vxs-space-2);
 }
 
-.rail-icons .nav-link,
-.rail-icons .rail-search,
-.rail-auto:not(:hover) .nav-link,
-.rail-auto:not(:hover) .rail-search {
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
+.rail .rail-destinations {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
 }
 
-/* Auto-collapse: the strip widens over the page while the pointer is on it. */
-.rail-auto {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 48px;
-  z-index: 30;
-  overflow: hidden;
-  transition:
-    width var(--vxs-motion-fast) var(--vxs-ease-out),
-    box-shadow var(--vxs-motion-fast) var(--vxs-ease-out);
+.rail .rail-scroll {
+  flex: 1;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  padding-block: var(--vxs-space-1);
 }
 
-.rail-auto:hover {
+.rail .rail-footer { flex: none; }
+
+/* Keep the footer reachable in a very short window, even at high zoom. Only the
+   destinations scroll here; the header keeps Search and the toggle above them. */
+@media (height < 400px) {
+  .rail .rail-destinations {
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+  }
+  .rail .rail-scroll { flex: none; overflow: visible; }
+}
+
+.rail-toggle {
+  inline-size: 36px;
+  block-size: 36px;
+}
+
+.rail-search {
+  inline-size: 100%;
+  justify-content: flex-start;
+  padding-inline: 9px;
+}
+
+/* §7: the rail and the workspace move together, rather than jumping between modes.
+   Animate the actual slot so the desktop tab seam's ResizeObserver follows every frame.
+   Reduced motion disables the transition through the shared motion rules. */
+.nav-rail-slot {
   width: var(--vxs-rail-width);
-  background: var(--vxs-bg-shell);
-  box-shadow: var(--vxs-shadow-lg);
+  transition: width var(--vxs-motion-slow) var(--vxs-ease-in-out);
 }
+
+/* Icons only: leave room for the targets, focus outline and classic scrollbars.
+   This is still the actual rail slot measured by the desktop tab seam (§5.3.4). */
+.nav-rail-slot--icons {
+  width: calc(36px + 2 * var(--vxs-space-1));
+}
+.rail-icons .rail-label { display: none; }
+.rail.rail-icons :is(.nav-link, .rail-search, .rail-toggle) {
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  inline-size: 36px;
+  block-size: 36px;
+}
+
+.rail-icons .rail-scroll {
+  scrollbar-width: none;
+  padding-inline: var(--vxs-space-1);
+}
+
+.rail-icons :is(.nav-link, .rail-search) {
+  justify-content: flex-start;
+}
+
+/* §6.1: a compact window with many destinations uses a modal drawer, not a bottom bar. */
+.compact-nav-bar {
+  padding-inline: var(--vxs-space-2);
+}
+
+.drawer-trigger {
+  min-block-size: var(--vxs-control-touch);
+  --_control-fg: var(--vxs-text-primary);
+}
+
+.nav-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline: 0 auto;
+  inline-size: min(360px, calc(100% - 48px));
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  border-start-end-radius: var(--vxs-radius-xl);
+  border-end-end-radius: var(--vxs-radius-xl);
+  color: var(--vxs-text-primary);
+  background: var(--vxs-bg-surface);
+}
+
+.nav-drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-drawer::backdrop {
+  background: color-mix(in srgb, var(--vxs-gray-950) 60%, transparent);
+}
+
+.drawer-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vxs-space-2);
+  padding: var(--vxs-space-1) var(--vxs-space-2) var(--vxs-space-1) var(--vxs-space-4);
+  border-bottom: 1px solid var(--vxs-border);
+  overflow-wrap: anywhere;
+}
+
+.drawer-close {
+  inline-size: var(--vxs-control-touch);
+  block-size: var(--vxs-control-touch);
+  min-block-size: var(--vxs-control-touch);
+}
+
+.drawer-nav {
+  min-height: 0;
+  padding-block: var(--vxs-space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.drawer-nav > * { flex-shrink: 0; }
+
+.drawer-nav :is(.nav-link, .rail-search) {
+  min-block-size: var(--vxs-control-touch);
+  border-radius: var(--vxs-radius-pill);
+}
+
+.drawer-nav .rail-label:not(kbd) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.drawer-nav kbd { display: none; }
+.drawer-nav .nav-link { padding-inline: var(--vxs-space-4); }
 </style>

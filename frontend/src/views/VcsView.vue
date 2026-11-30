@@ -244,17 +244,17 @@ async function showDiff(): Promise<void> {
 <template>
   <div class="h-full overflow-auto">
     <header class="vxs-pane border-b border-pane bg-surface px-pane py-2">
-      <h1 class="text-title font-medium">{{ t('vcs.page.title') }}</h1>
+      <h1 class="vxs-type-headline">{{ t('vcs.page.title') }}</h1>
       <p class="truncate text-small text-faint">
         {{ vcs.status?.root ?? active?.root ?? t('vcs.page.noWorkspace') }}
       </p>
     </header>
 
-    <p v-if="vcs.error" class="bg-danger-soft px-pane py-1 text-danger">{{ vcs.error }}</p>
-    <p v-if="formError" class="bg-danger-soft px-pane py-1 text-danger">{{ formError }}</p>
+    <p v-if="vcs.error" class="bg-danger-soft px-pane py-1 wrap-anywhere text-danger">{{ vcs.error }}</p>
+    <p v-if="formError" class="bg-danger-soft px-pane py-1 wrap-anywhere text-danger">{{ formError }}</p>
 
     <!-- Each section is one of the page's bands (`vxs-enter`, §7), arriving top-down. -->
-    <div class="max-w-3xl space-y-6 p-pane">
+    <div class="@container/catalog vxs-page-list space-y-6 p-pane">
       <LoadingBars v-if="vcs.loading && !vcs.overview" />
       <!-- Nothing to draw the page from. The banner above says why; inventing a "no
            version control detected" out of a failed read would be a different claim. -->
@@ -265,10 +265,10 @@ async function showDiff(): Promise<void> {
       <template v-else>
         <!-- Which system, and what follows from it -->
         <section class="vxs-enter">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="font-medium">{{ t('vcs.active.title') }}</h2>
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 class="vxs-type-title">{{ t('vcs.active.title') }}</h2>
             <button
-              class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+              class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
               :disabled="vcs.loading"
               @click="refreshAll"
             >
@@ -288,7 +288,7 @@ async function showDiff(): Promise<void> {
                 <span class="text-small text-faint">{{ chosenBy }}</span>
               </p>
 
-              <dl class="mt-2 grid grid-cols-[8rem_1fr] gap-1">
+              <dl class="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 wrap-anywhere @min-[26rem]/catalog:grid-cols-[8rem_minmax(0,1fr)]">
                 <dt class="text-muted">{{ t('vcs.active.workspace') }}</dt>
                 <dd class="font-mono break-all">{{ active.root }}</dd>
                 <dt class="text-muted">{{ t('vcs.active.branch') }}</dt>
@@ -324,24 +324,24 @@ async function showDiff(): Promise<void> {
         </section>
 
         <!-- Choosing one -->
-        <section class="vxs-enter">
-          <h2 class="mb-2 font-medium">{{ t('vcs.choose.title') }}</h2>
-          <p class="mb-3 text-small text-muted">{{ t('vcs.choose.intro') }}</p>
+        <section class="vxs-page-form vxs-enter">
+          <h2 class="mb-2 vxs-type-title">{{ t('vcs.choose.title') }}</h2>
+          <p class="vxs-page-prose mb-3 text-small text-muted">{{ t('vcs.choose.intro') }}</p>
           <div class="space-y-2">
             <label
-              class="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface p-3"
+              class="vxs-choice flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface p-3"
             >
               <input
                 type="radio"
                 name="vcs-backend"
-                class="mt-1 accent-[var(--vxs-accent)]"
+                class="vxs-radio mt-1"
                 :checked="choice === 'auto'"
                 :disabled="vcs.saving"
                 @change="choose('auto')"
               />
               <span>
                 {{ t('vcs.choose.auto') }}
-                <span class="block text-small text-faint">{{ t('vcs.choose.autoHint') }}</span>
+                <span class="vxs-page-prose block text-small text-faint">{{ t('vcs.choose.autoHint') }}</span>
               </span>
             </label>
 
@@ -351,11 +351,11 @@ async function showDiff(): Promise<void> {
               class="rounded-lg border border-line bg-surface p-3"
               :class="{ 'border-accent': backend.active }"
             >
-              <label class="flex cursor-pointer items-start gap-3">
+              <label class="vxs-choice flex cursor-pointer items-start gap-3">
                 <input
                   type="radio"
                   name="vcs-backend"
-                  class="mt-1 accent-[var(--vxs-accent)]"
+                  class="vxs-radio mt-1"
                   :checked="choice === backend.id"
                   :disabled="vcs.saving"
                   @change="choose(backend.id)"
@@ -389,7 +389,7 @@ async function showDiff(): Promise<void> {
                 </span>
               </label>
 
-              <form class="mt-3 space-y-3 pl-7" @submit.prevent="saveSettings(backend)">
+              <form class="mt-3 space-y-3 @min-[30rem]/catalog:pl-7" @submit.prevent="saveSettings(backend)">
                 <div v-for="field in backend.settings_fields" :key="field.key">
                   <label
                     :for="`vcs-${backend.id}-${field.key}`"
@@ -401,7 +401,7 @@ async function showDiff(): Promise<void> {
                     :id="`vcs-${backend.id}-${field.key}`"
                     v-model="settings[`${backend.id}.${field.key}`]"
                     type="text"
-                    class="w-full min-w-0 rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent disabled:opacity-50"
+                    class="vxs-field vxs-compact w-full min-w-0 font-mono"
                     :placeholder="field.default ?? (field.key === 'executable' ? backend.program : '')"
                     :aria-describedby="fieldHints[field.key] ? `vcs-${backend.id}-${field.key}-hint` : undefined"
                     :disabled="vcs.saving"
@@ -421,7 +421,7 @@ async function showDiff(): Promise<void> {
                 </p>
                 <button
                   type="submit"
-                  class="shrink-0 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+                  class="vxs-btn vxs-btn--filled shrink-0"
                   :disabled="vcs.saving"
                 >
                   {{ savingBackend === backend.id ? t('common.saving') : t('common.save') }}
@@ -430,12 +430,12 @@ async function showDiff(): Promise<void> {
             </div>
 
             <label
-              class="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface p-3"
+              class="vxs-choice flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface p-3"
             >
               <input
                 type="radio"
                 name="vcs-backend"
-                class="mt-1 accent-[var(--vxs-accent)]"
+                class="vxs-radio mt-1"
                 :checked="choice === 'none'"
                 :disabled="vcs.saving"
                 @change="choose('none')"
@@ -450,8 +450,8 @@ async function showDiff(): Promise<void> {
 
         <template v-if="vcs.backendId">
           <!-- Committing -->
-          <section class="vxs-enter">
-            <h2 class="mb-2 font-medium">{{ t('vcs.commit.title') }}</h2>
+          <section class="vxs-page-form vxs-enter">
+            <h2 class="mb-2 vxs-type-title">{{ t('vcs.commit.title') }}</h2>
             <div class="space-y-3 rounded-lg border border-line bg-surface p-3">
               <!-- Which files those are is the Explorer's answer, on the files themselves
                    (§6.2). This says how many, because "commit everything" has to. -->
@@ -464,14 +464,14 @@ async function showDiff(): Promise<void> {
                 v-model="message"
                 rows="3"
                 :placeholder="t('vcs.commit.placeholder')"
-                class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+                class="vxs-field w-full"
               />
 
-              <label class="flex cursor-pointer items-start gap-2">
+              <label class="vxs-choice flex cursor-pointer items-start gap-2">
                 <input
                   v-model="addUntracked"
                   type="checkbox"
-                  class="mt-1 accent-[var(--vxs-accent)]"
+                  class="vxs-check mt-1"
                 />
                 <span>
                   {{ t('vcs.commit.untracked') }}
@@ -481,9 +481,9 @@ async function showDiff(): Promise<void> {
                 </span>
               </label>
 
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <button
-                  class="inline-flex items-center gap-1.5 rounded-md border border-line bg-accent-soft px-3 py-1 hover:bg-hover disabled:opacity-50"
+                  class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
                   :disabled="committing || !message.trim()"
                   @click="commit"
                 >
@@ -502,13 +502,13 @@ async function showDiff(): Promise<void> {
 
           <!-- The diff -->
           <section class="vxs-enter">
-            <div class="mb-2 flex items-center gap-2">
-              <h2 class="font-medium">{{ t('vcs.diff.title') }}</h2>
+            <div class="mb-2 flex flex-wrap items-center gap-2">
+              <h2 class="vxs-type-title">{{ t('vcs.diff.title') }}</h2>
               <span v-if="diffOpen" class="min-w-0 truncate font-mono text-small text-faint">
                 {{ t('vcs.diff.scope') }}
               </span>
               <button
-                class="ml-auto inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+                class="vxs-btn vxs-btn--outlined vxs-compact ml-auto inline-flex items-center gap-1.5"
                 :disabled="diffLoading"
                 @click="diffOpen ? (diffOpen = false) : showDiff()"
               >

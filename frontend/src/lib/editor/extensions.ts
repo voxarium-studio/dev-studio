@@ -14,6 +14,7 @@ import CodeBlock from '@tiptap/extension-code-block'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Image } from '@tiptap/extension-image'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
+import { Plugin } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
 
@@ -134,6 +135,43 @@ const MarkdownTaskItem = TaskItem.extend({
       },
     }
   },
+
+  addNodeView() {
+    const renderTask = this.parent?.()
+    if (!renderTask) return null
+    return (props) => {
+      // Adapt only the generated control. Keep Tiptap's transaction, selection and
+      // clipboard behaviour; Markdown still owns the boolean/null state (§3.1).
+      const task = renderTask(props)
+      const checkbox = (task.dom as HTMLElement).querySelector<HTMLInputElement>('label input[type="checkbox"]')
+      if (!checkbox) return task
+      checkbox.classList.add('vxs-check')
+      checkbox.disabled = !props.editor.options.editable
+      const stop = task.stopEvent?.bind(task)
+      task.stopEvent = (event) => event.target === checkbox || (stop?.(event) ?? false)
+      return task
+    }
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      ...(this.parent?.() ?? []),
+      new Plugin({
+        view: ({ dom }) => {
+          // A lease/freeze transition uses setEditable(false, false); it deliberately
+          // emits no edit or save event. Match the new mode without editing the document.
+          const observer = new MutationObserver(() => {
+            const disabled = dom.getAttribute('contenteditable') !== 'true'
+            for (const checkbox of dom.querySelectorAll<HTMLInputElement>('li[data-checked] > label > .vxs-check')) {
+              checkbox.disabled = disabled
+            }
+          })
+          observer.observe(dom, { attributeFilter: ['contenteditable'] })
+          return { destroy: () => observer.disconnect() }
+        },
+      }),
+    ]
+  },
 })
 
 /** The document's code stays a normal Tiptap code block; only its view gains a copy control. */
@@ -225,7 +263,10 @@ export function createExtensions(options: EditorOptions) {
     // *inside* `<strong>` and `<em>` rather than around them.
     TextColor,
     TaskList,
-    MarkdownTaskItem.configure({ nested: true }),
+    MarkdownTaskItem.configure({
+      nested: true,
+      a11y: { checkboxLabel: (node) => node.firstChild?.textContent.trim() || t('editor.blocks.taskList') },
+    }),
     MarkdownTable.configure({ resizable: false }),
     TableRow,
     TableHeader,

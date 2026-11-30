@@ -1,0 +1,249 @@
+{
+  "samples": [
+    {
+      "surface": [
+        32,
+        32,
+        32
+      ],
+      "high": [
+        42,
+        42,
+        42
+      ],
+      "md": [
+        32,
+        32,
+        32
+      ],
+      "faintOnSelected": 2.948,
+      "statusOnSelected": {
+        "success": 3.658,
+        "warning": 3.681,
+        "danger": 2.772,
+        "info": 3.678
+      },
+      "primary": [
+        216,
+        210,
+        245
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 1248,
+      "viewport": 1440,
+      "mainTitle": "Settings",
+      "body": "14px",
+      "caption": "12px",
+      "overflow": [
+        1440,
+        1440
+      ],
+      "routesReady": true,
+      "id": "1440-dark-settings"
+    },
+    {
+      "surface": [
+        255,
+        255,
+        255
+      ],
+      "high": [
+        255,
+        255,
+        255
+      ],
+      "md": [
+        32,
+        32,
+        32
+      ],
+      "faintOnSelected": 3.944,
+      "statusOnSelected": {
+        "success": 3.704,
+        "warning": 3.55,
+        "danger": 3.905,
+        "info": 3.786
+      },
+      "primary": [
+        0,
+        48,
+        41
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 832,
+      "viewport": 1024,
+      "mainTitle": "Graph",
+      "body": "14px",
+      "caption": "12px",
+      "overflow": [
+        1024,
+        1024
+      ],
+      "routesReady": true,
+      "id": "1024-light-documents-graph"
+    },
+    {
+      "surface": [
+        255,
+        255,
+        255
+      ],
+      "high": [
+        255,
+        255,
+        255
+      ],
+      "md": [
+        32,
+        32,
+        32
+      ],
+      "faintOnSelected": 3.944,
+      "statusOnSelected": {
+        "success": 3.704,
+        "warning": 3.55,
+        "danger": 3.905,
+        "info": 3.786
+      },
+      "primary": [
+        0,
+        48,
+        41
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 168,
+      "viewport": 360,
+      "body": "18px",
+      "caption": "12px",
+      "overflow": [
+        360,
+        360
+      ],
+      "routesReady": true,
+      "id": "360-light-explorer"
+    },
+    {
+      "surface": [
+        32,
+        32,
+        32
+      ],
+      "high": [
+        42,
+        42,
+        42
+      ],
+      "md": [
+        32,
+        32,
+        32
+      ],
+      "faintOnSelected": 2.948,
+      "statusOnSelected": {
+        "success": 3.658,
+        "warning": 3.681,
+        "danger": 2.772,
+        "info": 3.678
+      },
+      "primary": [
+        216,
+        210,
+        245
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 128,
+      "viewport": 320,
+      "body": "22px",
+      "caption": "12px",
+      "overflow": [
+        340,
+        320
+      ],
+      "routesReady": true,
+      "id": "320-dark-explorer"
+    },
+    {
+      "surface": [
+        255,
+        255,
+        255
+      ],
+      "high": [
+        255,
+        255,
+        255
+      ],
+      "md": [
+        32,
+        32,
+        32
+      ],
+      "faintOnSelected": 3.944,
+      "statusOnSelected": {
+        "success": 3.704,
+        "warning": 3.55,
+        "danger": 3.905,
+        "info": 3.786
+      },
+      "primary": [
+        0,
+        48,
+        41
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 408,
+      "viewport": 600,
+      "body": "18px",
+      "caption": "12px",
+      "overflow": [
+        600,
+        600
+      ],
+      "routesReady": true,
+      "id": "600-light-documents"
+    },
+    {
+      "surface": [
+        255,
+        255,
+        255
+      ],
+      "high": [
+        255,
+        255,
+        255
+      ],
+      "md": [
+        32,
+        32,
+        32
+      ],
+      "faintOnSelected": 3.944,
+      "statusOnSelected": {
+        "success": 3.704,
+        "warning": 3.55,
+        "danger": 3.905,
+        "info": 3.786
+      },
+      "primary": [
+        0,
+        48,
+        41
+      ],
+      "drawerTrigger": "Synthetic Studio QA",
+      "workspace": 568,
+      "viewport": 760,
+      "mainTitle": "Граф",
+      "body": "18px",
+      "caption": "12px",
+      "overflow": [
+        760,
+        760
+      ],
+      "routesReady": true,
+      "id": "760-light-documents-graph"
+    }
+  ],
+  "errors": [],
+  "unmocked": []
+}

@@ -152,8 +152,9 @@ function indexOf(group: SearchGroup, position: number): number {
         ref="field"
         v-model="text"
         type="text"
-        class="min-w-0 flex-1 bg-transparent py-1 outline-none placeholder:text-faint"
+        class="vxs-field vxs-field--search vxs-compact min-w-0 flex-1"
         :placeholder="t('search.placeholder')"
+        :aria-label="t('common.search')"
         autocomplete="off"
         spellcheck="false"
         @input="onInput"
@@ -188,11 +189,11 @@ function indexOf(group: SearchGroup, position: number): number {
           <li v-for="(hit, position) in group.results" :key="position">
             <button
               type="button"
-              class="flex w-full items-center gap-3 px-4 py-1.5 text-left disabled:opacity-60"
-              :class="indexOf(group, position) === active ? 'bg-hover' : 'hover:bg-hover'"
+              class="vxs-list-action flex w-full items-center gap-3 text-left"
+              :aria-current="indexOf(group, position) === active ? 'true' : undefined"
               :data-active="indexOf(group, position) === active"
               :disabled="!hit.path"
-              :title="
+              :data-vxs-tooltip="
                 hit.path
                   ? hit.path.startsWith(docsPrefix)
                     ? t('search.openInDocuments', { path: hit.path.slice(docsPrefix.length) })

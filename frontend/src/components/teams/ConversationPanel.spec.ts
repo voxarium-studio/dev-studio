@@ -103,6 +103,44 @@ describe('the transcript widget', () => {
     return renderToString(app.use(pinia))
   }
 
+  it('projects only assistant chat answers, not tool results, users, thinking, summaries or tasks', async () => {
+    const block = (id: string) => '```genui\n' + JSON.stringify({
+      version: 1, root: { id, type: 'badge', label: id },
+    }) + '\n```\n'
+    const rows = [
+      message({ text: block('answer') }),
+      message({ role: 'user', text: block('user') }),
+      message({ kind: 'thinking', text: block('thought') }),
+      message({ kind: 'summary', text: block('summary') }),
+      call('Read', {}, 'call'),
+      message({ kind: 'tool_result', role: 'system', text: block('tool'), data: { tool_use_id: 'call' } }),
+    ]
+    const chat = await renderFeed(rows, 'verbose', 'done', true)
+    expect(chat.match(/class="genui-renderer"/g)).toHaveLength(1)
+    expect(chat).not.toContain('&quot;id&quot;:&quot;answer&quot;')
+    for (const untouched of ['user', 'thought', 'summary', 'tool']) {
+      expect(chat).toContain(`&quot;id&quot;:&quot;${untouched}&quot;`)
+    }
+    expect(await renderFeed(rows, 'verbose')).not.toContain('class="genui-renderer"')
+  })
+
+  it('does not reveal an unfinished assistant payload in the body, activity footer or tooltip', async () => {
+    const text = '**Visible prose**\n\n```genui\n{"version":1,"root":{"type":"input","label":"unseen payload'
+    const rows = [
+      message({ kind: 'system', role: 'system', text: 'OpenAI API session started' }),
+      message({ text: text.slice(0, 35) }),
+      message({ text: text.slice(35) }),
+    ]
+    const live = await renderFeed(rows, 'default', 'in_progress', true)
+    expect(live).toContain('<strong>Visible prose</strong>')
+    expect(live).toContain('data-genui-pending')
+    expect(live).not.toContain('unseen payload')
+    const restored = await renderFeed([...rows, message({ role: 'system', kind: 'cancelled' })], 'default', 'done', true)
+    expect(restored).toContain('data-genui-fallback')
+    expect(restored).not.toContain('data-genui-pending')
+    expect(restored).not.toContain('unseen payload')
+  })
+
   it('draws Studio tools as a violet dashed fold of their own', async () => {
     const html = await renderFeed(studioFeed(spawned), 'default')
     expect(html.match(/data-transcript-fold/g)).toHaveLength(2)

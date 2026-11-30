@@ -34,7 +34,7 @@ describe('project tab strip', () => {
       expect(counts[0]?.getAttribute('aria-label')).toBe('project.taskCounts.inProgress')
       expect(counts[1]?.getAttribute('aria-label')).toBe('project.taskCounts.needsReview')
       expect(tab.textContent).not.toContain('desktop.tabs.ready')
-      expect(tab.getAttribute('title')).toBe('D:/Projects/a')
+      expect(tab.getAttribute('data-vxs-tooltip')).toBe('D:/Projects/a')
       // Main publications update badges without replacing tabs or topology revisions.
       current.value = { ...current.value, tabs: current.value.tabs.map(item => ({
         ...item, task_counts: { in_progress: 0, needs_review: 0 },
@@ -104,7 +104,7 @@ describe('project tab strip', () => {
 })
 
 const cleanups: Array<() => void> = []
-afterEach(() => { cleanups.splice(0).forEach(dispose => dispose()); delete window.voxariumTabs; vi.restoreAllMocks() })
+afterEach(() => { cleanups.splice(0).forEach(dispose => dispose()); delete window.voxariumTabs; vi.restoreAllMocks(); vi.unstubAllGlobals() })
 async function flush() { for (let i = 0; i < 8; i++) { await Promise.resolve(); await nextTick() } }
 function mountGestures(pending: string[] = []) {
   const bridge = {
@@ -194,26 +194,50 @@ describe('production captured-pointer strip integration', () => {
     expect(f.activate).not.toHaveBeenCalled()
   })
 
-  it('blocks pending/crashed tabs, secondary pointers/buttons and touch', async () => {
+  it('blocks mouse drag for pending/crashed tabs and secondary pointers/buttons', async () => {
     const f = mountGestures(['D:/Projects/a'])
     pointer(f.tabs[0]!, 'pointerdown'); pointer(f.tabs[1]!, 'pointerdown')
     f.roots.value = []; await flush()
     pointer(f.tabs[0]!, 'pointerdown', { button: 2 })
     pointer(f.tabs[0]!, 'pointerdown', { isPrimary: false })
-    pointer(f.tabs[0]!, 'pointerdown', { pointerType: 'touch' })
     expect(f.bridge.beginDrag).not.toHaveBeenCalled()
     expect(f.host.querySelector('[data-detach-tab-id="b"]')?.hasAttribute('disabled')).toBe(true)
   })
 
+  it('leaves touch panning and tap clicks to the browser without arming a native tab move', async () => {
+    const f = mountGestures()
+    const tab = f.tabs[0]!
+    const source = readFileSync(resolve(process.cwd(), 'src/components/layout/ProjectTabStrip.vue'), 'utf8')
+    expect(source).toMatch(/\.project-tab-strip__tab\s*\{[^}]*touch-action:\s*pan-x;/)
+    // The browser cancels the pointer stream when it takes over a pan; jsdom does not scroll.
+    expect(pointer(tab, 'pointerdown', { pointerType: 'touch' }).defaultPrevented).toBe(false)
+    expect(pointer(tab, 'pointermove', { pointerType: 'touch', clientX: 10 }).defaultPrevented).toBe(false)
+    pointer(tab, 'pointercancel', { pointerType: 'touch' })
+    await flush()
+    expect(f.activate).not.toHaveBeenCalled()
+
+    pointer(tab, 'pointerdown', { pointerType: 'touch' })
+    pointer(tab, 'pointerup', { pointerType: 'touch' })
+    pointer(tab, 'click', { pointerType: 'touch', detail: 1 })
+    await flush()
+    expect(f.activate).toHaveBeenCalledExactlyOnceWith('a')
+    expect(tab.setPointerCapture).not.toHaveBeenCalled()
+    expect(f.bridge.beginDrag).not.toHaveBeenCalled()
+    expect(f.bridge.detachTab).not.toHaveBeenCalled()
+    expect(f.bridge.reorderTab).not.toHaveBeenCalled()
+  })
+
   it('reports clipped client-CSS geometry, revisions and no open/detach hit zones', async () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const x = this.getAttribute('data-tab-id') === 'a' ? -20 : this.getAttribute('data-tab-id') === 'b' ? 168 : this.classList.contains('project-tab-strip__open') ? 280 : 0
+      // Non-zero start at the occupied rail: a scrolled tab cannot report a
+      // drop zone over the titlebar logo/drag area or its decorative shoulder.
+      const x = this.getAttribute('data-tab-id') === 'a' ? 172 : this.getAttribute('data-tab-id') === 'b' ? 360 : this.classList.contains('project-tab-strip__open') ? 472 : 192
       const width = this.hasAttribute('data-tab-id') ? 160 : this.classList.contains('project-tab-strip__open') ? 44 : this.classList.contains('project-tab-strip') ? 600 : 280
       return { x, y: 0, width, height: 44, left: x, top: 0, right: x + width, bottom: 44, toJSON() {} }
     })
     const f = mountGestures(); await flush()
-    expect(f.bridge.setDragGeometry).toHaveBeenLastCalledWith({ windowId: 'w', windowRevision: 1, appendStart: 324, appendEnd: 600, tabs: [
-      { tabId: 'a', x: 0, y: 0, width: 140, height: 44 }, { tabId: 'b', x: 168, y: 0, width: 112, height: 44 },
+    expect(f.bridge.setDragGeometry).toHaveBeenLastCalledWith({ windowId: 'w', windowRevision: 1, appendStart: 516, appendEnd: 792, tabs: [
+      { tabId: 'a', x: 192, y: 0, width: 140, height: 44 }, { tabId: 'b', x: 360, y: 0, width: 112, height: 44 },
     ] })
     expect(f.host.querySelector('[data-detach-tab-id]')?.getAttribute('role')).not.toBe('tab')
     f.current.value = { ...state, window: { ...state.window, revision: 9 } }; await flush()
@@ -224,6 +248,28 @@ describe('production captured-pointer strip integration', () => {
     expect(f.bridge.setDragGeometry.mock.calls.length).toBeGreaterThan(count + 1)
     const source = readFileSync(resolve(process.cwd(), 'src/components/layout/ProjectTabStrip.vue'), 'utf8')
     expect(source).toMatch(/\.project-tab-strip button\s*\{[^}]*-webkit-app-region: no-drag/)
+  })
+
+  it('keeps the keyboard target in view when the tab viewport shrinks for a wider rail', async () => {
+    let resize!: () => void
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { resize = callback }
+      observe() {}
+      disconnect() {}
+    })
+    const f = mountGestures()
+    const list = f.host.querySelector('[role="tablist"]')!
+    let width = 300
+    Object.defineProperties(list, { clientWidth: { get: () => width }, scrollWidth: { value: 400 } })
+    const target = f.host.querySelector<HTMLButtonElement>('[data-close-tab-id="b"]')!
+    target.scrollIntoView = vi.fn()
+    target.focus()
+    expect(document.activeElement).toBe(target)
+    resize()
+    width = 156; resize()
+    await flush()
+    expect(target.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', inline: 'nearest' })
+    expect(document.activeElement).toBe(target)
   })
 
   it('cancels capture on main revision and pending-operation changes', async () => {
@@ -259,7 +305,7 @@ describe('production captured-pointer strip integration', () => {
     const f = mountGestures()
     const close = f.host.querySelector<HTMLButtonElement>('[data-close-tab-id="a"]')!
     expect(close.getAttribute('aria-label')).toBe('desktop.tabs.close: a')
-    expect(close.getAttribute('title')).toBe('desktop.tabs.close')
+    expect(close.getAttribute('data-vxs-tooltip')).toBe('desktop.tabs.close')
     expect(close.getAttribute('role')).not.toBe('tab')
     close.focus(); expect(document.activeElement).toBe(close)
     pointer(f.tabs[0]!, 'pointerdown')

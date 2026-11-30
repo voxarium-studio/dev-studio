@@ -575,6 +575,8 @@ export interface TeamTask {
   /** Times a Producer reopened this task's Done result; counted, never reset (§10.11). */
   reopen_count?: number
   attachments?: (TaskAttachment & { reference: string })[]
+  required_skills?: string[]
+  required_documents?: string[]
   id: string
   /**
    * Sequential per managed project, assigned on creation and never editable (§10.2).
@@ -705,9 +707,15 @@ export interface AgentMessage {
 export type ProducerPolicy = 'careful' | 'independent'
 export type ProducerEffortMode = 'agent' | 'auto'
 
-export interface AgentChat {
+/** §10.9: null inherits; 'auto' asks the Orchestrator to choose. An empty model
+ * uses the selected backend's default rather than the member's model. */
+export interface ChatRunSettings {
   agent_backend?: string | null
   model?: string | null
+  effort?: string | null
+}
+
+export interface AgentChat extends ChatRunSettings {
   producer_mode?: boolean
   /** Producer workspace chats keep their mode enabled until deletion (§10.11). */
   producer_workspace?: boolean
@@ -813,7 +821,7 @@ export interface ChatContext {
   selection: string | null
 }
 
-export interface ChatCreate {
+export interface ChatCreate extends ChatRunSettings {
   member_id: string
   title?: string
   producer_mode?: boolean
@@ -876,6 +884,8 @@ export interface RemoteControlLink {
 export interface TaskCreate {
   summary_locale?: 'en' | 'ru' | null
   attachments?: string[]
+  required_skills?: string[]
+  required_documents?: string[]
   assignee_id: string
   title: string
   brief?: string
@@ -904,6 +914,8 @@ export interface TaskCreate {
 export interface TaskUpdate {
   summary_locale?: 'en' | 'ru' | null
   attachments?: string[]
+  required_skills?: string[]
+  required_documents?: string[]
   title?: string
   brief?: string
   /** Replaces the write list; [] clears it. Cannot change during a run (§10.5). */
@@ -1327,12 +1339,8 @@ export interface ThemeConfig {
   /** Body text in px, or null to take the app's own size — `docs.font_size`'s arrangement. */
   text_size: number | null
   mono_font: 'cascadia' | 'jetbrains' | 'fira' | 'system'
-  sidebar: 'labels' | 'icons' | 'auto'
-  canvas_grid: 'dots' | 'lines' | 'none'
-  /** How strongly a canvas node's header takes its category colour, in percent. */
-  node_tint: number
+  sidebar: 'labels' | 'icons'
   status_palette: 'default' | 'accessible'
-  custom_tokens: Record<string, string>
 }
 
 export interface ConcurrencyConfig {
@@ -1877,8 +1885,19 @@ export interface SettingsUpdate {
 }
 
 /** Settings shared by every managed project, persisted in the user config (§5.1). */
+export interface ApplicationSettings {
+  theme: Omit<ThemeConfig, 'accent'>
+  updates: UpdatesConfig
+  node_cache_enabled: boolean
+  show_data_dir: boolean
+  language: 'en' | 'ru' | null
+  respond_language: string
+  orchestrator_models: OrchestratorModels
+}
+
 export interface ApplicationSettingsUpdate {
   orchestrator_models?: OrchestratorModels
+  orchestrator_models_patch?: Record<string, Partial<OrchestratorModels[string]>>
   theme?: Partial<Omit<ThemeConfig, 'accent'>>
   updates?: Partial<UpdatesConfig>
   node_cache_enabled?: boolean

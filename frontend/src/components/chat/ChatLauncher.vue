@@ -1,14 +1,11 @@
 <script setup lang="ts">
 /**
- * The round corner button every website chat has: it folds the popup out and back.
+ * The tonal corner disclosure folds the popup out and back.
  *
  * It is the one chat control that belongs to the shell rather than to a page, so it is on
  * screen everywhere (§10.9). Beside a floating popup it sits under it, in the widget's own
  * column; where the widget is docked inside a page — the Producer workspace — it stays in
  * the corner and lifts the conversation out of its slot into a popup of its own (§10.11).
- *
- * The primary action's grey with a lit edge rather than an accent fill, its icon keeping
- * the accent, since an icon is where colour goes.
  */
 import { ChevronDown, MessageCircle } from 'lucide-vue-next'
 
@@ -20,10 +17,12 @@ const chat = useChatStore()
 
 <template>
   <button
-    class="chat-launcher pointer-events-auto relative grid size-12 place-items-center rounded-full"
-    :title="chat.open ? t('chat.minimiseChat') : t('chat.label')"
+    type="button"
+    class="vxs-fab vxs-fab--tonal chat-launcher pointer-events-auto relative"
+    :data-vxs-tooltip="chat.open ? t('chat.minimiseChat') : t('chat.label')"
     :aria-expanded="chat.open"
-    :aria-label="t('chat.label')"
+    :aria-label="chat.open ? t('chat.minimiseChat') : t('chat.label')"
+    :aria-description="!chat.open && chat.unreadCount ? t('chat.unreadCount', { count: chat.unreadCount }) : undefined"
     @click="chat.toggle()"
   >
     <ChevronDown v-if="chat.open" class="size-5" />
@@ -31,27 +30,14 @@ const chat = useChatStore()
     <!-- `vxs-pop`: the count lands on the button when a reply does. -->
     <span
       v-if="!chat.open && chat.unreadCount"
-      class="vxs-pop absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-pill bg-danger px-1 text-small font-medium text-on-accent"
+      class="vxs-badge vxs-pop launcher-count absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-pill px-1 text-small font-medium"
+      aria-hidden="true"
     >
-      {{ chat.unreadCount }}
+      {{ chat.unreadCount > 99 ? '99+' : chat.unreadCount }}
     </span>
   </button>
 </template>
 
 <style scoped>
-.chat-launcher {
-  background: var(--vxs-accent-gradient);
-  color: var(--vxs-accent);
-  box-shadow:
-    inset 0 0 0 1px var(--vxs-border-strong),
-    var(--vxs-shadow-lg);
-}
-
-/* The ground and the edge each step up, as the primary button's do (`base.css`). */
-.chat-launcher:hover {
-  background: var(--vxs-accent-gradient-hover);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--vxs-border-strong), var(--vxs-text-primary) 12%),
-    var(--vxs-shadow-lg);
-}
+.launcher-count { background: var(--vxs-control-error); color: var(--vxs-control-on-error); }
 </style>

@@ -28,11 +28,15 @@ class ChatCreate(BaseModel):
     title: str = ""
     producer_mode: bool = False
     locale: Literal["en", "ru"] = "en"
+    agent_backend: str | None = None
+    model: str | None = None
+    effort: str | None = None
 
 
 class ChatModel(BaseModel):
     agent_backend: str | None = None
     model: str | None = None
+    effort: str | None = None
 
 
 class ChatContextIn(BaseModel):
@@ -107,6 +111,7 @@ async def create_chat(body: ChatCreate, ctx: Ctx) -> dict[str, Any]:
     try:
         chat = await ctx.chats.create_chat(
             body.member_id, title=body.title, producer_mode=body.producer_mode, locale=body.locale,
+            agent_backend=body.agent_backend, model=body.model, effort=body.effort,
         )
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
@@ -126,7 +131,13 @@ async def get_chat(chat_id: str, ctx: Ctx) -> dict[str, Any]:
 @router.patch("/{chat_id}/model")
 async def set_chat_model(chat_id: str, body: ChatModel, ctx: Ctx) -> dict[str, Any]:
     try:
-        chat = await ctx.chats.set_model(chat_id, body.agent_backend, body.model)
+        fields = body.model_fields_set
+        # Keep the legacy backend/model replacement shape unless only effort was sent.
+        chat = await ctx.chats.set_model(
+            chat_id, body.agent_backend, body.model,
+            effort=body.effort if "effort" in fields else ...,
+            preserve_model=fields == {"effort"},
+        )
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ChatBusy as exc:

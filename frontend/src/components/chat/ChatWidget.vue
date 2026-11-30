@@ -25,13 +25,14 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import type { ChatContext, TeamMember } from '@/api/types'
 import MemberMark from '@/components/teams/MemberMark.vue'
 import MemberSelect from '@/components/teams/MemberSelect.vue'
-import { t } from '@/i18n'
+import TaskLauncher from '@/components/teams/TaskLauncher.vue'
+import { hasMessage, t } from '@/i18n'
 import {
   DEFAULT_CHAT_SIZE,
   dragChatSize,
@@ -42,13 +43,16 @@ import {
 } from '@/lib/chat-size'
 import { basename, describeLocation, pageLabelOnScreen, selectedText } from '@/lib/user-context'
 import AttachmentPicker from '@/components/ui/AttachmentPicker.vue'
+import ModelSelector from '@/components/ui/ModelSelector.vue'
 import type { UploadedAttachment } from '@/api/client'
 import { useCloseGuard } from '@/desktop/close-barrier'
+import { dialogEscape, type EscapeConsumer } from '@/lib/dialog'
 import { readDraft, useChatStore, writeDraft } from '@/stores/chat'
 import { useDocsStore } from '@/stores/docs'
 import { useTeamsStore } from '@/stores/teams'
 
 import ConversationPanel from '@/components/teams/ConversationPanel.vue'
+import type { GenUiUserAction } from '@/components/genui'
 import SessionStatus from '@/components/teams/SessionStatus.vue'
 import { subagents } from '@/lib/subagents'
 import ChatLauncher from './ChatLauncher.vue'
@@ -57,12 +61,15 @@ import ChatHeaderChips from './ChatHeaderChips.vue'
 import ProducerControls from './ProducerControls.vue'
 import ProducerTaskStatus from './ProducerTaskStatus.vue'
 
+defineProps<{ launchersTo?: string }>()
+
 const chat = useChatStore()
 const teams = useTeamsStore()
 const docs = useDocsStore()
 const route = useRoute()
 // One mounted widget moves into the page so drafts and pending uploads survive (§10.9).
 const fullscreen = computed(() => route.name === 'chats')
+const conversationPage = computed(() => fullscreen.value && chat.view !== 'list')
 const producerRoute = computed(() => route.name === 'producer')
 /**
  * The Chats page *is* the widget, so it always holds it. The Producer page holds its
@@ -77,11 +84,92 @@ const docked = computed(() => fullscreen.value || (producerRoute.value && !chat.
  * when the conversation is docked in the page.
  */
 const producerPage = computed(() => docked.value && producerRoute.value)
+const dockTarget = computed(() => producerPage.value ? '#producer-chat' : fullscreen.value ? '#chats-page' : null)
 const visible = computed(() => docked.value || chat.open)
+// §10.9: mount the conversation lazily, then keep the same scroll and draft DOM
+// through popup reversals and moves into and out of a dock.
+const hasShown = ref(visible.value)
+watch(visible, shown => { if (shown) hasShown.value = true }, { flush: 'sync' })
 watch(docked, value => chat.pageVisible = value, { immediate: true, flush: 'sync' })
 
 const root = ref<HTMLElement | null>(null)
+const panel = ref<HTMLElement | null>(null)
+const launchers = ref<HTMLElement | null>(null)
 const composer = ref<HTMLTextAreaElement | null>(null)
+const memberPicker = ref<InstanceType<typeof MemberSelect> | null>(null)
+// Only the current member picker registers. Its body-teleported listbox must
+// close separately when the retained panel becomes inert.
+let dismissMemberList: EscapeConsumer | undefined
+provide(dialogEscape, dismiss => { dismissMemberList = dismiss })
+function closeMemberList(): boolean {
+  return Boolean(memberPicker.value && dismissMemberList?.())
+}
+
+// ---- reading position (§10.9)
+
+interface ReadingPosition {
+  transcript: HTMLElement
+  scrollTop: number
+  tailDistance: number
+  anchor?: { row: Element; offset: number; height: number }
+}
+// Match ConversationPanel's definition of being at the latest message.
+const NEAR_TAIL_PX = 32
+let positionBeforeMove: ReadingPosition | undefined
+
+function transcriptGeometry(transcript: HTMLElement) {
+  const rect = transcript.getBoundingClientRect()
+  // The popup can be partway through a scale transition. Measure in scroll pixels,
+  // not visual pixels, so the anchor does not drift when that transform goes away.
+  const scale = (transcript.offsetHeight && rect.height / transcript.offsetHeight) || 1
+  return { top: rect.top + transcript.clientTop * scale, scale }
+}
+
+// Read synchronously: the routed view can remove the outgoing target before ChatWidget patches.
+watch(dockTarget, () => {
+  positionBeforeMove = undefined
+  const transcript = panel.value?.querySelector<HTMLElement>('[data-conversation-transcript]')
+  if (!transcript?.isConnected) return
+
+  const { scrollTop, scrollHeight, clientHeight } = transcript
+  const tailDistance = Math.max(0, scrollHeight - scrollTop - clientHeight)
+  const position: ReadingPosition = { transcript, scrollTop, tailDistance }
+  // When reading history, anchor to the first visible row: the number of pixels
+  // above it can change as the text wraps.
+  if (tailDistance >= NEAR_TAIL_PX) {
+    const { top, scale } = transcriptGeometry(transcript)
+    for (const row of transcript.children) {
+      const rect = row.getBoundingClientRect()
+      if (rect.height && rect.bottom > top) {
+        position.anchor = { row, offset: (rect.top - top) / scale, height: rect.height / scale }
+        break
+      }
+    }
+  }
+  positionBeforeMove = position
+}, { flush: 'sync' })
+
+watch(dockTarget, () => {
+  const position = positionBeforeMove
+  positionBeforeMove = undefined
+  if (!position) return
+  const { transcript, anchor, scrollTop, tailDistance } = position
+  if (!transcript.isConnected || !panel.value?.contains(transcript)) return
+
+  // Reparenting can reset scrollTop even though Teleport preserves the DOM nodes.
+  if (tailDistance < NEAR_TAIL_PX) {
+    transcript.scrollTop = transcript.scrollHeight - transcript.clientHeight - tailDistance
+  } else if (anchor?.row.parentElement === transcript) {
+    const { top, scale } = transcriptGeometry(transcript)
+    const rect = anchor.row.getBoundingClientRect()
+    // If we were partway through a message that rewrapped, keep its relative depth.
+    const rowHeight = rect.height / scale
+    const offset = anchor.offset < 0 ? anchor.offset * rowHeight / anchor.height : anchor.offset
+    transcript.scrollTop += (rect.top - top) / scale - offset
+  } else {
+    transcript.scrollTop = scrollTop
+  }
+}, { flush: 'post' })
 
 // ---- who
 
@@ -103,6 +191,25 @@ const readOnlyHistory = computed(() => chat.view === 'chat' && activeMember.valu
 const showStatus = computed(() => fullscreen.value && chat.view === 'chat' && Boolean(chat.activeChatId))
 const chatSubagents = computed(() => (showStatus.value ? subagents(chat.activeMessages) : []))
 const newMember = computed(() => memberOf(chat.newMemberId))
+
+// §10.9: chat replies have their own runtime settings, independent of the
+// Producer's policy for scoring and launching tasks.
+const runMember = computed(() => chat.view === 'new' ? newMember.value : activeMember.value)
+const runSettings = computed(() => chat.view === 'new' ? chat.newRunSettings : chat.activeChat)
+const showRunSettings = computed(() => chat.view !== 'list' && runMember.value?.kind === 'agent')
+const effortLevels = computed(() => [...new Set(teams.options?.effort_levels ?? [])]
+  .filter(level => level && level !== 'auto'))
+const effortValue = computed(() => runSettings.value?.effort ?? '')
+const storedEffortUnknown = computed(() => effortValue.value && effortValue.value !== 'auto'
+  && !effortLevels.value.includes(effortValue.value))
+watch(() => visible.value && showRunSettings.value, show => {
+  if (show) void teams.loadOptions()
+}, { immediate: true })
+
+function effortLabel(level: string): string {
+  const key = `chat.runSettings.levels.${level}`
+  return hasMessage(key) ? t(key) : level
+}
 
 const producerName = computed(() => (chat.view === 'new' ? newMember.value : activeMember.value)?.name ?? t('chat.theMember'))
 
@@ -145,12 +252,15 @@ const chosenSize = ref<ChatSize>(
   ),
 )
 const viewport = ref({ width: window.innerWidth, height: window.innerHeight })
+const compact = computed(() => viewport.value.width < 600)
 const size = computed(() =>
   fitChatSize(chosenSize.value, viewport.value.width, viewport.value.height),
 )
+// Keep the desktop dimensions available at every width. CSS switches sizing and
+// placement together, so crossing 600px never briefly unbounds the transcript.
 const panelStyle = computed(() => ({
-  width: `${size.value.width}px`,
-  height: `${size.value.height}px`,
+  '--chat-width': `${size.value.width}px`,
+  '--chat-height': `${size.value.height}px`,
 }))
 const resizing = ref(false)
 
@@ -258,6 +368,18 @@ useCloseGuard(async () => {
 
 const draftRows = computed(() => Math.min(6, Math.max(1, draft.value.split('\n').length)))
 
+// §10.4: use the existing project/conversation-bound composer only. This never
+// calls send(), changes run settings, overwrites a draft, or targets another chat.
+const canOfferGenUiDraft = computed(() => visible.value && chat.view === 'chat'
+  && !!currentDraftKey.value && !readOnlyHistory.value && activeMember.value?.kind === 'agent'
+  && draft.value === '' && !attached.value.length && !uploadingAttachments.value)
+
+function offerGenUiDraft(conversationId: string, messageId: string, action: GenUiUserAction) {
+  if (!canOfferGenUiDraft.value || !composer.value || chat.activeChatId !== conversationId
+    || !chat.canSuggestFrom(conversationId, messageId) || action.kind !== 'suggest-message') return
+  draft.value = action.text
+}
+
 /** Addressed to whoever the message would go to — the picked member, or the open chat's. */
 const composerPlaceholder = computed(() => {
   const member = chat.view === 'new' ? newMember.value : activeMember.value
@@ -282,17 +404,19 @@ const placeChip = computed(() => {
   return null
 })
 
+function inWidget(node: Node | null): boolean {
+  return !!node && !!(root.value?.contains(node) || launchers.value?.contains(node))
+}
+
 function onSelectionChange(): void {
-  const text = selectedText(document.getSelection(), (node) =>
-    Boolean(root.value && node instanceof Node && root.value.contains(node)),
-  )
+  const text = selectedText(document.getSelection(), node => node instanceof Node && inWidget(node))
   if (text) {
     chat.setSelection(text)
     return
   }
   // An empty selection made *on the page* is the user letting go of it; one that merely
   // collapsed because they clicked into the popup keeps what they had selected.
-  if (!(root.value && root.value.contains(document.activeElement))) chat.clearSelection()
+  if (!inWidget(document.activeElement)) chat.clearSelection()
 }
 
 // A different page is a different context; a selection from the last one would mislead.
@@ -332,7 +456,7 @@ async function submit(): Promise<void> {
         if (key) writeDraft(key, '')
       }
       await nextTick()
-      if (key === currentDraftKey.value) composer.value?.focus()
+      if (key === currentDraftKey.value && visible.value) composer.value?.focus()
     } else if (key && readDraft(key) === text) {
       writeDraft(key, '')
     }
@@ -355,19 +479,46 @@ async function deleteActive(): Promise<void> {
 
 // ---- focus and lifecycle
 
-function focusComposer(): void {
-  void nextTick(() => composer.value?.focus({ preventScroll: true }))
+function focusConversation(): void {
+  void nextTick(() => {
+    if (!visible.value) return
+    // A newly opened list has no composer. Focus the named non-modal popup
+    // itself, so its next Tab/Escape does not travel through the workspace.
+    const target = (chat.view !== 'list' && composer.value) || (!docked.value && panel.value)
+    if (target) target.focus({ preventScroll: true })
+  })
 }
 
 watch(
-  () => [visible.value, chat.view] as const,
-  ([open, view]) => {
-    if (open && view !== 'list') focusComposer()
+  () => [visible.value, chat.view, docked.value] as const,
+  ([open]) => {
+    if (open) {
+      focusConversation()
+      return
+    }
+    const focused = document.activeElement
+    // ChatList's body-teleported context menu dismisses on focusout.
+    const ownsMenuFocus = focused?.closest('[role="menu"]')
+      && panel.value?.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')
+    const memberListClosed = closeMemberList()
+    if (panel.value?.contains(focused) || ownsMenuFocus || memberListClosed) {
+      // The pre-render watcher runs before the retained panel becomes inert/aria-hidden.
+      focusLauncher()
+    }
   },
 )
 
+function focusLauncher(): void {
+  launchers.value?.querySelector<HTMLButtonElement>('.chat-launcher')?.focus({ preventScroll: true })
+}
+
+function minimise(): void {
+  focusLauncher()
+  chat.hide()
+}
+
 function onEscape(): void {
-  if (!docked.value) chat.hide()
+  if (!docked.value && !closeMemberList()) minimise()
 }
 
 // The roster is needed only once the popup shows — a name on a row, the picker, a mark —
@@ -385,7 +536,7 @@ onMounted(() => {
   void chat.load()
   document.addEventListener('selectionchange', onSelectionChange)
   window.addEventListener('resize', onViewportResize)
-  if (visible.value && chat.view !== 'list') focusComposer()
+  if (visible.value) focusConversation()
 })
 
 onBeforeUnmount(() => {
@@ -401,23 +552,24 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport defer :disabled="!docked" :to="producerPage ? '#producer-chat' : fullscreen ? '#chats-page' : 'body'">
+  <Teleport defer :disabled="!dockTarget" :to="dockTarget ?? 'body'">
     <div
       ref="root"
       class="vxs-chat"
-      :class="docked ? 'h-full min-h-0' : 'pointer-events-none absolute right-5 bottom-5 z-40 max-h-[calc(100%_-_2.5rem)] flex flex-col items-end gap-3'"
+      :class="docked ? 'h-full min-h-0' : 'chat-floating pointer-events-none absolute right-5 bottom-20 z-40 flex max-h-[calc(100%_-_6.25rem)] flex-col items-end'"
       data-chat-widget
     >
-      <!-- `vxs-chat-panel` (`base.css`, the motion section): the popup folds out of the round
-           button under it and back into it, on transitions, so a second click on the button
-           while it is still moving turns it round. -->
-      <Transition :name="docked ? undefined : 'vxs-chat-panel'">
       <section
-        v-if="visible"
-        class="pointer-events-auto relative flex bg-surface"
-        :class="[docked ? 'h-full min-h-0' : 'vxs-card flex-col rounded-xl border border-card shadow-card', resizing ? 'select-none' : '']"
+        v-if="hasShown"
+        ref="panel"
+        class="pointer-events-auto relative flex"
+        :class="[docked ? ['h-full min-h-0', { 'bg-surface': !conversationPage }] : 'chat-popup vxs-dialog flex-col', resizing ? 'select-none' : '']"
         :style="docked ? undefined : panelStyle"
         :role="docked ? 'region' : 'dialog'"
+        :tabindex="docked ? undefined : -1"
+        :data-open="docked ? undefined : chat.open"
+        :inert="!visible || undefined"
+        :aria-hidden="!visible ? 'true' : undefined"
         :aria-label="t('chat.label')"
         @keydown.esc.stop.prevent="onEscape"
       >
@@ -427,21 +579,21 @@ onBeforeUnmount(() => {
              outside the clipped content below, reaching a few pixels past the border: the
              rounded corner would otherwise cut the corner handle out of hit-testing. -->
         <div
-          v-if="!docked"
+          v-if="!docked && !compact"
           class="absolute -left-1 top-3 bottom-3 z-10 w-2 cursor-ew-resize"
-          :title="t('chat.resize.edge')"
+          :data-vxs-tooltip="t('chat.resize.edge')"
           @pointerdown="startResize('left', $event)"
         />
         <div
-          v-if="!docked"
+          v-if="!docked && !compact"
           class="absolute -top-1 right-3 left-3 z-10 h-2 cursor-ns-resize"
-          :title="t('chat.resize.edge')"
+          :data-vxs-tooltip="t('chat.resize.edge')"
           @pointerdown="startResize('top', $event)"
         />
         <div
-          v-if="!docked"
+          v-if="!docked && !compact"
           class="absolute -top-1 -left-1 z-10 size-5 cursor-nwse-resize"
-          :title="t('chat.resize.corner')"
+          :data-vxs-tooltip="t('chat.resize.corner')"
           @pointerdown="startResize('corner', $event)"
           @dblclick="resetSize"
         />
@@ -454,22 +606,29 @@ onBeforeUnmount(() => {
           <header class="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
             <MessageCircle class="size-4 shrink-0 text-faint" />
             <h1 class="min-w-0 flex-1 truncate font-medium">{{ t('chat.chats') }}</h1>
-            <button v-if="agents.length" class="flex h-8 items-center gap-1 rounded-md px-2 text-small hover:bg-hover" @click="chat.startNew()">
+            <button v-if="agents.length" class="vxs-btn vxs-btn--text vxs-compact text-small" @click="chat.startNew()">
               <Plus class="size-4" />
               <span>{{ t('chat.newChat') }}</span>
             </button>
           </header>
-          <ChatList />
+          <ChatList variant="page" />
         </aside>
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[inherit]" :class="fullscreen && chat.view === 'list' ? 'max-sm:hidden' : ''">
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col rounded-[inherit]"
+          :class="[
+            producerPage || conversationPage ? 'overflow-y-auto' : 'overflow-hidden',
+            fullscreen && chat.view === 'list' ? 'max-sm:hidden' : '',
+            conversationPage ? '@container/catalog vxs-page-list' : '',
+          ]"
+          :data-conversation-page="conversationPage || undefined">
         <!-- Header: where we are in the popup, and the way out. -->
         <header v-if="!producerPage" class="shrink-0 border-b border-line">
           <div class="flex h-12 items-center gap-2 px-2">
             <button
               v-if="chat.view !== 'list'"
               :class="fullscreen ? 'sm:hidden' : ''"
-              class="grid size-8 shrink-0 place-items-center rounded-md hover:bg-hover"
-              :title="t('chat.allChats')"
+              class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+              :data-vxs-tooltip="t('chat.allChats')"
+              :aria-label="t('chat.allChats')"
               @click="chat.showList()"
             >
               <ArrowLeft class="size-4" />
@@ -484,8 +643,8 @@ onBeforeUnmount(() => {
                 </p>
               </div>
               <button
-                class="grid size-8 shrink-0 place-items-center rounded-md hover:bg-hover"
-                :title="t('chat.delete.action')"
+                class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+                :data-vxs-tooltip="t('chat.delete.action')"
                 :disabled="chat.busy"
                 :aria-label="t('chat.delete.action')"
                 @click="deleteActive"
@@ -507,8 +666,8 @@ onBeforeUnmount(() => {
               <p class="min-w-0 flex-1 truncate font-medium">{{ t('chat.chats') }}</p>
               <button
                 v-if="!docked && agents.length"
-                class="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-small hover:bg-hover"
-                :title="t('chat.startChat')"
+                class="vxs-btn vxs-btn--text vxs-compact shrink-0 text-small"
+                :data-vxs-tooltip="t('chat.startChat')"
                 @click="chat.startNew()"
               >
                 <Plus class="size-4" />
@@ -516,20 +675,39 @@ onBeforeUnmount(() => {
               </button>
             </template>
 
-            <RouterLink v-if="!docked" to="/chats" class="grid size-8 shrink-0 place-items-center rounded-md hover:bg-hover" :title="t('chat.openPage')" :aria-label="t('chat.openPage')">
+            <RouterLink v-if="!docked" to="/chats" class="vxs-icon-btn vxs-icon-btn--compact shrink-0" :data-vxs-tooltip="t('chat.openPage')" :aria-label="t('chat.openPage')">
               <Maximize2 class="size-4" />
             </RouterLink>
             <button
               v-if="!docked"
-              class="grid size-8 shrink-0 place-items-center rounded-md hover:bg-hover"
-              :title="t('chat.minimise')"
-              @click="chat.hide()"
+              class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+              :data-vxs-tooltip="t('chat.minimise')"
+              :aria-label="t('chat.minimise')"
+              @click="minimise"
             >
               <ChevronDown class="size-4" />
             </button>
           </div>
+          <div v-if="showRunSettings && runMember"
+            class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-2" data-chat-run-settings>
+            <ModelSelector class="min-w-40 max-w-80 flex-1"
+              :backend="runSettings?.agent_backend ?? null" :model="runSettings?.model ?? null"
+              :inherited-backend="runMember.agent_backend" :inherited-model="runMember.model"
+              :options="teams.options" :disabled="chat.runSettingsBusy" allow-inherit allow-auto
+              @change="chat.setModel" />
+            <label class="flex max-w-full flex-wrap items-center gap-1 text-small text-faint">
+              <span>{{ t('chat.runSettings.effort') }}</span>
+              <select class="vxs-field vxs-compact min-w-0" :value="effortValue" :disabled="chat.runSettingsBusy"
+                @change="chat.setEffort(($event.target as HTMLSelectElement).value || null)">
+                <option value="">{{ t('chat.runSettings.inheritEffort') }}</option>
+                <option value="auto">{{ t('chat.runSettings.autoEffort') }}</option>
+                <option v-if="storedEffortUnknown" :value="effortValue" disabled>{{ effortLabel(effortValue) }}</option>
+                <option v-for="level in effortLevels" :key="level" :value="level">{{ effortLabel(level) }}</option>
+              </select>
+            </label>
+          </div>
           <ChatHeaderChips v-if="chat.view === 'chat' && chat.activeChat && activeMember?.kind === 'agent'"
-            :chat="chat.activeChat" :member="activeMember" :messages="chat.activeMessages" :levels="teams.options?.effort_levels" />
+            :chat="chat.activeChat" :messages="chat.activeMessages" />
         </header>
 
           <ProducerControls v-if="!producerPage" />
@@ -538,20 +716,23 @@ onBeforeUnmount(() => {
           <p>{{ t('chat.chooseConversation') }}</p>
         </div>
 
-        <!-- The Producer page opens on its own composer, so its "new" screen is the empty
-             transcript rather than a member picker. -->
+        <!-- Keep one conversation across the popup and both docks (§10.9, §10.11).
+             The Producer's "new" screen still shows an empty transcript. -->
         <ConversationPanel
-          v-else-if="producerPage"
+          v-else-if="producerPage || chat.view === 'chat'"
           :conversation-id="chat.view === 'chat' ? chat.activeChatId : null"
           :messages="chat.view === 'chat' ? chat.activeMessages : []"
-          :chat="{ name: producerName, running, compacting }"
+          :chat="{ name: producerName, running, compacting: producerPage && compacting }"
+          :can-suggest-message="canOfferGenUiDraft"
           :empty-text="t(chat.view === 'new' ? 'chat.new.hint' : 'chat.transcript.empty', { name: producerName })"
+          @suggest-message="offerGenUiDraft"
         />
 
         <!-- A chat that does not exist yet: who, then the first message. -->
-        <div v-else-if="chat.view === 'new'" class="flex min-h-0 flex-1 flex-col">
+        <div v-else class="flex min-h-0 flex-1 flex-col">
           <div class="border-b border-line px-3 py-3">
             <MemberSelect
+              ref="memberPicker"
               v-model="newMemberModel"
               :members="agents"
               :label="t('chat.new.talkTo')"
@@ -563,20 +744,10 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <!-- The conversation, in the same widget as a task's transcript and the Producer's
-             (§10.9): one verbosity dial, the same folded thinking and tool blocks. -->
-        <ConversationPanel
-          v-else
-          :conversation-id="chat.activeChatId"
-          :messages="chat.activeMessages"
-          :chat="{ name: producerName, running }"
-          :empty-text="t('chat.transcript.empty', { name: producerName })"
-        />
-
         <ProducerTaskStatus v-if="!producerPage" />
 
         <!-- The composer, under the list too — but only where something can be sent. -->
-        <p v-if="readOnlyHistory" class="shrink-0 border-t border-line p-3 text-small text-faint">
+        <p v-if="readOnlyHistory" :data-chat-read-only="conversationPage || undefined" class="shrink-0 border-t border-line p-3 text-small text-faint">
           {{ t('chat.removedAgentHistory') }}
         </p>
         <footer v-else-if="chat.view !== 'list'" class="shrink-0 border-t border-line px-3 pt-2 pb-3">
@@ -584,27 +755,28 @@ onBeforeUnmount(() => {
 
           <!-- What goes with the message: the page, what is open there, what is selected. -->
           <p class="mb-2 flex flex-wrap items-center gap-1 text-small text-faint">
-            <span class="rounded-pill bg-inset px-2 leading-5" :title="location.route">
+            <span class="rounded-pill bg-inset px-2 leading-5" :data-vxs-tooltip="location.route">
               {{ pageLabelOnScreen(location.page) }}
             </span>
             <span
               v-if="placeChip"
               class="max-w-[10rem] truncate rounded-pill bg-inset px-2 leading-5"
-              :title="placeChip.title"
+              :data-vxs-tooltip="placeChip.title"
             >
               {{ placeChip.label }}
             </span>
             <span
               v-if="chat.selection"
               class="flex max-w-[12rem] items-center gap-1 rounded-pill bg-accent-soft px-2 leading-5 text-primary"
-              :title="chat.selection.slice(0, 400)"
+              :data-vxs-tooltip="chat.selection.slice(0, 400)"
             >
               <span class="truncate">
                 {{ t('chat.context.selection', { count: chat.selection.length }) }}
               </span>
               <button
-                class="grid size-4 shrink-0 place-items-center rounded-full hover:bg-hover"
-                :title="t('chat.composer.withoutSelection')"
+                class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+                :data-vxs-tooltip="t('chat.composer.withoutSelection')"
+                :aria-label="t('chat.composer.withoutSelection')"
                 @click="chat.clearSelection()"
               >
                 <X class="size-3" />
@@ -618,22 +790,25 @@ onBeforeUnmount(() => {
               ref="composer"
               v-model="draft"
               :rows="draftRows"
-              class="min-h-9 flex-1 resize-none rounded-md border border-line bg-inset px-3 py-1.5 outline-none focus:border-accent"
+              class="vxs-field min-w-0 flex-1 resize-none"
               :placeholder="composerPlaceholder"
+              :aria-label="composerPlaceholder"
               @keydown="onComposerKeydown"
             />
             <button
               v-if="running && chat.activeChatId"
-              class="grid size-9 shrink-0 place-items-center rounded-md border border-line hover:bg-hover"
-              :title="t('chat.composer.stop')"
+              class="vxs-btn vxs-btn--danger vxs-compact shrink-0"
+              :data-vxs-tooltip="t('chat.composer.stop')"
+              :aria-label="t('chat.composer.stop')"
               @click="chat.stop(chat.activeChatId)"
             >
               <Square class="size-3.5" />
             </button>
             <button
-              class="vxs-btn-primary grid size-9 shrink-0 place-items-center disabled:opacity-50"
+              class="vxs-icon-btn vxs-icon-btn--tonal shrink-0"
               :disabled="!canSend"
-              :title="running ? t('chat.composer.sendQueued', { name: producerName }) : t('chat.composer.send')"
+              :data-vxs-tooltip="running ? t('chat.composer.sendQueued', { name: producerName }) : t('chat.composer.send')"
+              :aria-label="running ? t('chat.composer.sendQueued', { name: producerName }) : t('chat.composer.send')"
               @click="submit"
             >
               <Send class="size-4" />
@@ -648,15 +823,90 @@ onBeforeUnmount(() => {
           <SessionStatus :messages="chat.activeMessages" :subagents="chatSubagents" />
         </aside>
       </section>
-      </Transition>
 
-      <!-- The round button under the popup it folds out of. -->
-      <ChatLauncher v-if="!docked" />
     </div>
   </Teleport>
-  <!-- Where the widget itself is docked inside a page, the button still belongs to the
-       shell's corner, so it can lift the conversation back out. -->
-  <div v-if="docked" class="pointer-events-none absolute right-5 bottom-5 z-40">
-    <ChatLauncher />
-  </div>
+  <!-- The same controls keep focus when the conversation docks or the window resizes. -->
+  <!-- The host target is a sibling in this same render; resolve it after the
+       shell has entered the document, including on a cold direct-route load. -->
+  <Teleport defer :to="launchersTo ?? 'body'" :disabled="!launchersTo">
+    <div ref="launchers" class="flex items-center gap-2">
+      <TaskLauncher />
+      <ChatLauncher />
+    </div>
+  </Teleport>
 </template>
+
+<style scoped>
+/* §10.9: a stable surface retargets from the current frame, rather than replaying
+   enter/exit classes. A closed popup stays laid out (scroll/draft), but is inert
+   immediately and stops being visible only after its fade. */
+.chat-popup {
+  --popup-duration: var(--vxs-motion-base);
+  --popup-hide-delay: 0s;
+  width: var(--chat-width);
+  height: var(--chat-height);
+  opacity: 1;
+  visibility: visible;
+  animation: none; /* No generic dialog keyframe, including on undock. */
+  transition:
+    opacity var(--popup-duration) var(--vxs-ease-out),
+    visibility 0s linear var(--popup-hide-delay);
+}
+
+.chat-popup[data-open='false'] {
+  --popup-duration: var(--vxs-motion-fast);
+  --popup-hide-delay: var(--popup-duration);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@starting-style {
+  /* Only the first mount needs a starting style; later toggles use the live values. */
+  .chat-popup[data-open='true'] { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-popup {
+    /* Desktop launcher center: 24px in from the right, 36px below the panel. */
+    transform-origin: calc(100% - 24px) calc(100% + 36px);
+    scale: 1;
+    transition:
+      opacity var(--popup-duration) var(--vxs-ease-out),
+      scale var(--popup-duration) var(--vxs-ease-out),
+      visibility 0s linear var(--popup-hide-delay);
+  }
+  .chat-popup[data-open='false'] { scale: .96; }
+  @starting-style {
+    .chat-popup[data-open='true'] { scale: .96; }
+  }
+  @media (width < 600px) {
+    .chat-popup { transform-origin: top right; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-popup[data-open] {
+    --popup-duration: var(--vxs-motion-quick);
+    /* Opt into opacity alone despite the global reduced-motion duration reset. */
+    transition:
+      opacity var(--popup-duration) linear,
+      visibility 0s linear var(--popup-hide-delay) !important;
+  }
+}
+
+@media (width < 600px) {
+  .chat-floating {
+    grid-area: 2 / 1 / 3 / -1;
+    inset: var(--vxs-space-1) var(--vxs-space-2) 0;
+    max-block-size: none;
+    align-items: stretch;
+  }
+  .chat-popup {
+    width: auto;
+    height: 100%;
+    min-block-size: 0;
+  }
+}
+</style>

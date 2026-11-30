@@ -61,7 +61,7 @@ describe('global API backend settings', () => {
     await state.save()
     expect(mocks.saveApiBackend).toHaveBeenCalledWith(expect.objectContaining({
       models: ['model-new', 'model-extra'], api_mode: 'responses', use_limits: true, tpm: 50000, api_key: undefined,
-    }))
+    }), true)
   })
   it('lists independent connections and keeps the saved key when only the label/icon changes', async () => {
     const state = await mount()
@@ -74,18 +74,18 @@ describe('global API backend settings', () => {
     await state.save()
     expect(mocks.saveApiBackend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       id: first.id, name: 'Renamed', icon: 'star', context_window: 65536, api_key: undefined,
-    }))
+    }), true)
   })
   it('replaces and explicitly clears credentials', async () => {
     const state = await mount()
     state.edit(first)
     state.draft.api_key = 'replacement'
     await state.save()
-    expect(mocks.saveApiBackend).toHaveBeenLastCalledWith(expect.objectContaining({ api_key: 'replacement' }))
+    expect(mocks.saveApiBackend).toHaveBeenLastCalledWith(expect.objectContaining({ api_key: 'replacement' }), true)
     state.edit(first)
     state.clearKey = true
     await state.save()
-    expect(mocks.saveApiBackend).toHaveBeenLastCalledWith(expect.objectContaining({ api_key: '' }))
+    expect(mocks.saveApiBackend).toHaveBeenLastCalledWith(expect.objectContaining({ api_key: '' }), true)
   })
   it('still saves the key after TPM is emptied and limits are disabled', async () => {
     const state = await mount()
@@ -101,7 +101,17 @@ describe('global API backend settings', () => {
     await state.save()
     expect(mocks.saveApiBackend).toHaveBeenCalledWith(expect.objectContaining({
       api_key: 'new-test-key', use_limits: false, tpm: undefined,
-    }))
+    }), true)
+  })
+  it('does not submit stale untouched fields from an open editor', async () => {
+    const state = await mount()
+    state.edit(first)
+    apiConnections.value = [{ ...first, model: 'from-another-tab', tpm: 23000 }, second]
+    state.draft.name = 'Renamed here'
+    await state.save()
+    expect(mocks.saveApiBackend).toHaveBeenCalledExactlyOnceWith({
+      id: first.id, name: 'Renamed here', api_key: undefined,
+    }, true)
   })
   it('reopens the saved settings even if a stale catalogue read finishes and the refresh fails', async () => {
     const previous = { ...first, has_api_key: false }

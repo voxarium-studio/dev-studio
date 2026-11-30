@@ -288,7 +288,7 @@ const commitNote = computed(() => {
     <header class="flex items-center">
       <button
         type="button"
-        class="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm py-0.5 text-small font-medium text-faint hover:bg-hover hover:text-primary"
+        class="vxs-disclosure flex min-w-0 flex-1 items-center gap-1.5 text-small"
         :aria-expanded="open"
         data-files-toggle
         @click="open = !open"
@@ -315,7 +315,7 @@ const commitNote = computed(() => {
                rather than leaving the reader to infer it from a heading that is not there. -->
           <p
             class="flex items-baseline gap-1.5 px-3 pt-2 pb-0.5 text-small font-medium text-faint"
-            :title="
+            :data-vxs-tooltip="
               group.key === 'outside'
                 ? t('tasks.changes.group.outsideHint', { workdir: changes?.workdir ?? '' })
                 : group.key === 'studio'
@@ -332,9 +332,9 @@ const commitNote = computed(() => {
           <button
             v-for="row in group.rows"
             :key="row.path"
-            class="flex w-full items-baseline gap-2 px-3 py-1 text-left hover:bg-hover"
-            :class="selected === row.path ? 'bg-active' : ''"
-            :title="
+            class="vxs-list-action flex w-full items-baseline gap-2 px-3 text-left"
+            :aria-pressed="selected === row.path"
+            :data-vxs-tooltip="
               !row.temp && changes?.source === 'workspace'
                 ? t('tasks.changes.rowTitle', { kind: row.mark.label, path: row.path })
                 : row.path
@@ -361,7 +361,7 @@ const commitNote = computed(() => {
             <span
               v-if="row.evidence === 'observed' || row.evidence === 'tools_and_observed'"
               class="shrink-0 text-small text-faint"
-              :title="t(row.evidence === 'observed' ? 'tasks.changes.observedHint' : 'tasks.changes.bothHint')"
+              :data-vxs-tooltip="t(row.evidence === 'observed' ? 'tasks.changes.observedHint' : 'tasks.changes.bothHint')"
             >
               {{ t(row.evidence === 'observed' ? 'tasks.changes.observed' : 'tasks.changes.both') }}
             </span>
@@ -410,7 +410,7 @@ const commitNote = computed(() => {
         >
           <span v-if="changes?.branch" class="flex items-center gap-1.5">
             <FileDiff class="size-3 shrink-0 text-info" />
-            <span class="truncate font-mono text-info" :title="changes.root">
+            <span class="truncate font-mono text-info" :data-vxs-tooltip="changes.root">
               {{ changes.branch }}
             </span>
           </span>
@@ -441,8 +441,9 @@ const commitNote = computed(() => {
           </span>
         </span>
         <button
-          class="grid size-5 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary disabled:opacity-50"
-          :title="t('tasks.commit.regenerate')"
+          class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+          :data-vxs-tooltip="t('tasks.commit.regenerate')"
+          :aria-label="t('tasks.commit.regenerate')"
           :disabled="!proposal || proposal.generating"
           @click="regenerate"
         >
@@ -456,7 +457,7 @@ const commitNote = computed(() => {
       <template v-if="proposal">
         <label class="block">
           <span class="block text-small text-faint">{{ t('tasks.commit.titleLabel') }}</span>
-          <span class="block truncate font-mono text-small text-primary" :title="proposal.title">
+          <span class="block truncate font-mono text-small text-primary" :data-vxs-tooltip="proposal.title">
             {{ proposal.title }}
           </span>
         </label>
@@ -466,7 +467,7 @@ const commitNote = computed(() => {
           <textarea
             v-model="message"
             rows="4"
-            class="mt-0.5 w-full resize-y rounded-md border border-line bg-inset px-2 py-1 text-small disabled:opacity-50"
+            class="vxs-field vxs-compact mt-0.5 w-full resize-y text-small"
             :placeholder="t('tasks.commit.messagePlaceholder')"
             :disabled="proposal.generating || committing"
           />
@@ -492,13 +493,13 @@ const commitNote = computed(() => {
         <p
           v-if="committed?.skipped?.length"
           class="text-small text-faint"
-          :title="committed.skipped.join('\n')"
+          :data-vxs-tooltip="committed.skipped.join('\n')"
         >
           {{ t('tasks.commit.skipped', { count: committed.skipped.length }) }}
         </p>
 
         <button
-          class="flex items-center justify-center gap-1.5 vxs-btn-primary px-3 py-1.5 text-small font-medium text-on-accent disabled:opacity-50"
+          class="vxs-btn vxs-btn--filled text-small"
           :disabled="!canCommit"
           @click="commit"
         >

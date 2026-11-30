@@ -1,0 +1,638 @@
+{
+  "version": "53072eb",
+  "vite": "8.3.5",
+  "sources": {
+    "backend/plugins_builtin/unreal/frontend/SettingsPage.js": "c47ab9cfd88db1b08930da0cb60c69c49a8a5479e563f888ad4d85e92c024993",
+    "frontend/src/components/teams/TaskComposerDialog.vue": "d8fd946cbbb0485189f8c4af4f12fe837ffd7a7e4daa115e647d7d4255353b7e",
+    "frontend/src/components/ui/ModalDialog.vue": "4bc013c1fe78262b9ee0647fa58b3683342501b588384726a69a54e9d8e15692",
+    "frontend/src/components/teams/TaskLauncher.vue": "d6643ce00ee663aec36f0618b9de4af165afd82f6023b4f2717bc18d8675ebf5"
+  },
+  "assets": {
+    "index.html": "75823c07f97df06aa1ed697cb1e33ec9cc68c589dc911a935bf954be54a06608",
+    "assets/index-OlbWPEER.js": "cbf9e2e790d96ef03e3227154a74379694cb19937b5250a4145499111d6283ef",
+    "assets/runtime-core.esm-bundler-DZo3dYLJ.js": "3f1ab73ffcc9131f1f2390e52fb1448610c415b0a69ec4c5b0c420b58953eb69",
+    "assets/preload-helper-BLdHbfdN.js": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee",
+    "assets/i18n-CddldciO.js": "52938b8a7b3e8724dd0ad11c19a8262468aac4eb224eb556236992ebb673b732",
+    "assets/index-HkasPseN.css": "5eab242231f4f88501d6bad2e2800d5deba0b25fb0b99707f12fa6c1d6aaab33"
+  },
+  "cases": [
+    {
+      "kind": "create",
+      "status": 201,
+      "move": false,
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/teams/team-qa/tasks",
+          "body": {
+            "assignee_id": "developer",
+            "title": "Synthetic C2 task",
+            "brief": "",
+            "write_paths": [],
+            "attachments": [],
+            "required_skills": [],
+            "required_documents": [],
+            "created_by": null,
+            "depends_on": [],
+            "auto_start": true,
+            "model": null,
+            "agent_backend": null,
+            "effort": null,
+            "summary_locale": "en"
+          },
+          "status": 201,
+          "delayMs": 659
+        }
+      ],
+      "unmapped": [],
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "before": {
+        "control": "create",
+        "tag": "BUTTON",
+        "name": "Create task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "pending": {
+        "control": "dialog",
+        "tag": "DIV",
+        "name": "New task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "buttonDisabled": true,
+      "observedStatus": 201,
+      "feedback": "dialog closed",
+      "after": {
+        "control": "launcher",
+        "tag": "BUTTON",
+        "name": "New task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "focusEvents": [
+        {
+          "atMs": 317,
+          "control": "dialog",
+          "tag": "DIV",
+          "name": "New task",
+          "disabled": false,
+          "focusVisible": true
+        },
+        {
+          "atMs": 922,
+          "control": "launcher",
+          "tag": "BUTTON",
+          "name": "New task",
+          "disabled": false,
+          "focusVisible": true
+        }
+      ],
+      "dialogOpen": false,
+      "expected": "launcher",
+      "pass": true
+    },
+    {
+      "kind": "create",
+      "status": 201,
+      "move": true,
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/teams/team-qa/tasks",
+          "body": {
+            "assignee_id": "developer",
+            "title": "Synthetic C2 task",
+            "brief": "",
+            "write_paths": [],
+            "attachments": [],
+            "required_skills": [],
+            "required_documents": [],
+            "created_by": null,
+            "depends_on": [],
+            "auto_start": true,
+            "model": null,
+            "agent_backend": null,
+            "effort": null,
+            "summary_locale": "en"
+          },
+          "status": 201,
+          "delayMs": 666
+        }
+      ],
+      "unmapped": [],
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "before": {
+        "control": "create",
+        "tag": "BUTTON",
+        "name": "Create task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "pending": {
+        "control": "dialog",
+        "tag": "DIV",
+        "name": "New task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "buttonDisabled": true,
+      "moved": {
+        "control": "autoStart",
+        "tag": "INPUT",
+        "name": null,
+        "disabled": false,
+        "focusVisible": true
+      },
+      "observedStatus": 201,
+      "feedback": "dialog closed",
+      "after": {
+        "control": "launcher",
+        "tag": "BUTTON",
+        "name": "New task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "focusEvents": [
+        {
+          "atMs": 226,
+          "control": "dialog",
+          "tag": "DIV",
+          "name": "New task",
+          "disabled": false,
+          "focusVisible": true
+        },
+        {
+          "atMs": 326,
+          "control": "autoStart",
+          "tag": "INPUT",
+          "name": null,
+          "disabled": false,
+          "focusVisible": true
+        },
+        {
+          "atMs": 893,
+          "control": "launcher",
+          "tag": "BUTTON",
+          "name": "New task",
+          "disabled": false,
+          "focusVisible": true
+        }
+      ],
+      "dialogOpen": false,
+      "expected": "launcher",
+      "pass": true
+    },
+    {
+      "kind": "create",
+      "status": 503,
+      "move": false,
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/teams/team-qa/tasks",
+          "body": {
+            "assignee_id": "developer",
+            "title": "Synthetic C2 task",
+            "brief": "",
+            "write_paths": [],
+            "attachments": [],
+            "required_skills": [],
+            "required_documents": [],
+            "created_by": null,
+            "depends_on": [],
+            "auto_start": true,
+            "model": null,
+            "agent_backend": null,
+            "effort": null,
+            "summary_locale": "en"
+          },
+          "status": 503,
+          "delayMs": 659
+        }
+      ],
+      "unmapped": [],
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "before": {
+        "control": "create",
+        "tag": "BUTTON",
+        "name": "Create task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "pending": {
+        "control": "dialog",
+        "tag": "DIV",
+        "name": "New task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "buttonDisabled": true,
+      "observedStatus": 503,
+      "feedback": "Fixture: create rejected",
+      "after": {
+        "control": "create",
+        "tag": "BUTTON",
+        "name": "Create task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "focusEvents": [
+        {
+          "atMs": 214,
+          "control": "dialog",
+          "tag": "DIV",
+          "name": "New task",
+          "disabled": false,
+          "focusVisible": true
+        },
+        {
+          "atMs": 874,
+          "control": "create",
+          "tag": "BUTTON",
+          "name": "Create task",
+          "disabled": false,
+          "focusVisible": true
+        }
+      ],
+      "dialogOpen": true,
+      "expected": "create",
+      "pass": true
+    },
+    {
+      "kind": "create",
+      "status": 503,
+      "move": true,
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/teams/team-qa/tasks",
+          "body": {
+            "assignee_id": "developer",
+            "title": "Synthetic C2 task",
+            "brief": "",
+            "write_paths": [],
+            "attachments": [],
+            "required_skills": [],
+            "required_documents": [],
+            "created_by": null,
+            "depends_on": [],
+            "auto_start": true,
+            "model": null,
+            "agent_backend": null,
+            "effort": null,
+            "summary_locale": "en"
+          },
+          "status": 503,
+          "delayMs": 655
+        }
+      ],
+      "unmapped": [],
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "before": {
+        "control": "create",
+        "tag": "BUTTON",
+        "name": "Create task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "pending": {
+        "control": "dialog",
+        "tag": "DIV",
+        "name": "New task",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "buttonDisabled": true,
+      "moved": {
+        "control": "autoStart",
+        "tag": "INPUT",
+        "name": null,
+        "disabled": false,
+        "focusVisible": true
+      },
+      "observedStatus": 503,
+      "feedback": "Fixture: create rejected",
+      "after": {
+        "control": "autoStart",
+        "tag": "INPUT",
+        "name": null,
+        "disabled": false,
+        "focusVisible": true
+      },
+      "focusEvents": [
+        {
+          "atMs": 200,
+          "control": "dialog",
+          "tag": "DIV",
+          "name": "New task",
+          "disabled": false,
+          "focusVisible": true
+        },
+        {
+          "atMs": 291,
+          "control": "autoStart",
+          "tag": "INPUT",
+          "name": null,
+          "disabled": false,
+          "focusVisible": true
+        }
+      ],
+      "dialogOpen": true,
+      "expected": "autoStart",
+      "pass": true
+    },
+    {
+      "kind": "save",
+      "status": 200,
+      "move": false,
+      "writes": [
+        {
+          "method": "PUT",
+          "path": "/api/plugins/unreal/settings",
+          "body": {
+            "settings": {
+              "project": "D:/Synthetic/Changed.uproject",
+              "transport": "auto"
+            }
+          },
+          "status": 200,
+          "delayMs": 652
+        }
+      ],
+      "unmapped": [],
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "realUnrealModule": true,
+      "before": {
+        "control": "save",
+        "tag": "BUTTON",
+        "name": "Save",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "pending": {
+        "control": "body",
+        "tag": "BODY",
+        "name": null,
+        "disabled": false,
+        "focusVisible": false
+      },
+      "buttonDisabled": true,
+      "observedStatus": 200,
+      "feedback": "Saved at 6:22:06 PM",
+      "after": {
+        "control": "save",
+        "tag": "BUTTON",
+        "name": "Save",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "focusEvents": [
+        {
+          "atMs": 857,
+          "control": "save",
+          "tag": "BUTTON",
+          "name": "Save",
+          "disabled": false,
+          "focusVisible": true
+        }
+      ],
+      "dialogOpen": false,
+      "expected": "save",
+      "pass": true
+    },
+    {
+      "kind": "save",
+      "status": 200,
+      "move": true,
+      "writes": [
+        {
+          "method": "PUT",
+          "path": "/api/plugins/unreal/settings",
+          "body": {
+            "settings": {
+              "project": "D:/Synthetic/Changed.uproject",
+              "transport": "auto"
+            }
+          },
+          "status": 200,
+          "delayMs": 654
+        }
+      ],
+      "unmapped": [],
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "realUnrealModule": true,
+      "before": {
+        "control": "save",
+        "tag": "BUTTON",
+        "name": "Save",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "pending": {
+        "control": "body",
+        "tag": "BODY",
+        "name": null,
+        "disabled": false,
+        "focusVisible": false
+      },
+      "buttonDisabled": true,
+      "moved": {
+        "control": "transport",
+        "tag": "SELECT",
+        "name": null,
+        "disabled": false,
+        "focusVisible": true
+      },
+      "observedStatus": 200,
+      "feedback": "Saved at 6:22:07 PM",
+      "after": {
+        "control": "transport",
+        "tag": "SELECT",
+        "name": null,
+        "disabled": false,
+        "focusVisible": true
+      },
+      "focusEvents": [
+        {
+          "atMs": 285,
+          "control": "transport",
+          "tag": "SELECT",
+          "name": null,
+          "disabled": false,
+          "focusVisible": true
+        }
+      ],
+      "dialogOpen": false,
+      "expected": "transport",
+      "pass": true
+    },
+    {
+      "kind": "save",
+      "status": 503,
+      "move": false,
+      "writes": [
+        {
+          "method": "PUT",
+          "path": "/api/plugins/unreal/settings",
+          "body": {
+            "settings": {
+              "project": "D:/Synthetic/Changed.uproject",
+              "transport": "auto"
+            }
+          },
+          "status": 503,
+          "delayMs": 656
+        }
+      ],
+      "unmapped": [],
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "realUnrealModule": true,
+      "before": {
+        "control": "save",
+        "tag": "BUTTON",
+        "name": "Save",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "pending": {
+        "control": "body",
+        "tag": "BODY",
+        "name": null,
+        "disabled": false,
+        "focusVisible": false
+      },
+      "buttonDisabled": true,
+      "observedStatus": 503,
+      "feedback": "Fixture: save rejected",
+      "after": {
+        "control": "save",
+        "tag": "BUTTON",
+        "name": "Save",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "focusEvents": [
+        {
+          "atMs": 822,
+          "control": "save",
+          "tag": "BUTTON",
+          "name": "Save",
+          "disabled": false,
+          "focusVisible": true
+        }
+      ],
+      "dialogOpen": false,
+      "expected": "save",
+      "pass": true
+    },
+    {
+      "kind": "save",
+      "status": 503,
+      "move": true,
+      "writes": [
+        {
+          "method": "PUT",
+          "path": "/api/plugins/unreal/settings",
+          "body": {
+            "settings": {
+              "project": "D:/Synthetic/Changed.uproject",
+              "transport": "auto"
+            }
+          },
+          "status": 503,
+          "delayMs": 653
+        }
+      ],
+      "unmapped": [],
+      "blocked": [
+        "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap",
+        "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+      ],
+      "pageErrors": [],
+      "realUnrealModule": true,
+      "before": {
+        "control": "save",
+        "tag": "BUTTON",
+        "name": "Save",
+        "disabled": false,
+        "focusVisible": true
+      },
+      "pending": {
+        "control": "body",
+        "tag": "BODY",
+        "name": null,
+        "disabled": false,
+        "focusVisible": false
+      },
+      "buttonDisabled": true,
+      "moved": {
+        "control": "transport",
+        "tag": "SELECT",
+        "name": null,
+        "disabled": false,
+        "focusVisible": true
+      },
+      "observedStatus": 503,
+      "feedback": "Fixture: save rejected",
+      "after": {
+        "control": "transport",
+        "tag": "SELECT",
+        "name": null,
+        "disabled": false,
+        "focusVisible": true
+      },
+      "focusEvents": [
+        {
+          "atMs": 277,
+          "control": "transport",
+          "tag": "SELECT",
+          "name": null,
+          "disabled": false,
+          "focusVisible": true
+        }
+      ],
+      "dialogOpen": false,
+      "expected": "transport",
+      "pass": true
+    }
+  ],
+  "chromium": "158.0.8127.88",
+  "options": {
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "locale": "en-US",
+    "colorScheme": "dark",
+    "serviceWorkers": "block"
+  }
+}

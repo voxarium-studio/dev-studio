@@ -14,10 +14,10 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { ApiError, api } from '@/api/client'
-import type { AgentChat, AgentChatMessage, ChatContext, ProducerEffortMode } from '@/api/types'
+import type { AgentChat, AgentChatMessage, ChatContext, ChatRunSettings, ProducerEffortMode } from '@/api/types'
 import { locale, t } from '@/i18n'
 import { parseUtc } from '@/lib/status'
-import { onEvent } from '@/ws/connection'
+import { isLiveEvent, onEvent } from '@/ws/connection'
 import { rendererSession } from '@/session/project-session'
 import { projectStorageKey, readProjectValue, writeProjectValue } from '@/desktop/project-storage'
 import { useSessionStore } from './session'
@@ -108,6 +108,9 @@ export const useChatStore = defineStore('chat', () => {
   const activeChatId = ref<string | null>(initial.chatId)
   /** Who the "new chat" screen is addressed to. */
   const newMemberId = ref<string | null>(initial.memberId)
+  // §10.9: overrides belong to this draft and addressee, not to the next new chat.
+  const newRunSettings = ref<ChatRunSettings>({})
+  watch(newMemberId, () => { newRunSettings.value = {} }, { flush: 'sync' })
   /** The last text selected on the page outside the popup — sent with the next message. */
   const selection = ref('')
 
@@ -130,12 +133,29 @@ export const useChatStore = defineStore('chat', () => {
   const activeChat = computed(
     () => chats.value.find((chat) => chat.id === activeChatId.value) ?? null,
   )
+  const runSettingsBusy = computed(() => busy.value || (view.value === 'chat' &&
+    Boolean(activeChat.value?.is_running || activeChat.value?.is_compacting)))
   const activeMessages = computed(() =>
     activeChatId.value ? (messages.value[activeChatId.value] ?? []) : [],
   )
   const unreadCount = computed(() => unread.value.size)
 
   const currentDraftKey = computed(() => draftKey(storageRoot.value, view.value, activeChatId.value))
+
+  // §10.4: a draft offer is a transient capability of the visible conversation,
+  // never inferred from persisted text, REST history, or a replay watermark.
+  const liveAssistantIds = ref(new Set<string>())
+  let readingHistory: number | null = null
+  function showingChat(chatId: string): boolean {
+    return (open.value || pageVisible.value) && view.value === 'chat' && activeChatId.value === chatId
+  }
+  function canSuggestFrom(chatId: string, messageId: string): boolean {
+    return showingChat(chatId) && liveAssistantIds.value.has(messageId)
+      && activeMessages.value.some(message => message.id === messageId)
+  }
+  watch([() => open.value || pageVisible.value, view, activeChatId], () => {
+    liveAssistantIds.value.clear()
+  }, { flush: 'sync' })
 
   watch(() => session.project?.root, root => {
     if (!root || storageRoot.value !== null) return
@@ -192,6 +212,7 @@ export const useChatStore = defineStore('chat', () => {
 
   function startNew(memberId: string | null = null): void {
     openRequest++
+    newRunSettings.value = {}
     if (memberId) newMemberId.value = memberId
     view.value = 'new'
     error.value = null
@@ -199,6 +220,8 @@ export const useChatStore = defineStore('chat', () => {
 
   async function openChat(chatId: string): Promise<void> {
     const request = ++openRequest
+    readingHistory = request
+    liveAssistantIds.value.clear()
     view.value = 'chat'
     activeChatId.value = chatId
     unread.value.delete(chatId)
@@ -211,12 +234,19 @@ export const useChatStore = defineStore('chat', () => {
       const { messages: fetched, ...chat } = detail
       // The fetch may predate a live update or an action in this same chat.
       if (previous === chats.value.find(entry => entry.id === chatId)) upsert(chat)
-      // Events may have appended while the fetch was in flight; keep what they brought.
+      // A stream may have appended to an existing ID while this REST read was in
+      // flight. Do not rewind its visible text or reset the validated controls.
       const known = messages.value[chatId] ?? []
       const seen = new Set(fetched.map((message) => message.id))
+      const merged = known.reduce((rows, message) => {
+        if (!seen.has(message.id) || (message.role === 'assistant' && typeof message.data?.stream_id === 'string')) {
+          return upsertTranscript(rows, message)
+        }
+        return rows
+      }, fetched)
       messages.value = {
         ...messages.value,
-        [chatId]: compactedMessages([...fetched, ...known.filter((message) => !seen.has(message.id))]),
+        [chatId]: compactedMessages(merged),
       }
     } catch (cause) {
       if (request !== openRequest || activeChatId.value !== chatId || view.value !== 'chat') return
@@ -226,6 +256,8 @@ export const useChatStore = defineStore('chat', () => {
         return
       }
       error.value = cause instanceof Error ? cause.message : String(cause)
+    } finally {
+      if (readingHistory === request) readingHistory = null
     }
   }
 
@@ -353,7 +385,7 @@ export const useChatStore = defineStore('chat', () => {
           error.value = t('chat.errors.pickMember')
           return false
         }
-        const created = await api.createChat({ member_id: newMemberId.value,
+        const created = await api.createChat({ member_id: newMemberId.value, ...newRunSettings.value,
           ...(producerMode ? { producer_mode: true, locale: locale.value } : {}) })
         action.created(created)
         chatId = created.id
@@ -396,7 +428,7 @@ export const useChatStore = defineStore('chat', () => {
       let current = activeChat.value
       if (action === 'start' && (view.value === 'new' || !current)) {
         if (!newMemberId.value) return
-        current = await api.createChat({ member_id: newMemberId.value })
+        current = await api.createChat({ member_id: newMemberId.value, ...newRunSettings.value })
         request.created(current)
       }
       if (!current) return
@@ -420,9 +452,27 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   async function setModel(backend: string | null, model: string | null): Promise<void> {
+    if (runSettingsBusy.value) return
+    if (view.value === 'new' && newMemberId.value) {
+      newRunSettings.value = { ...newRunSettings.value, agent_backend: backend, model }
+      return
+    }
     const current = activeChat.value
-    if (!current) return
-    return runAction(undefined, async () => updateExisting(await api.setChatModel(current.id, backend, model)))
+    if (view.value !== 'chat' || !current) return
+    return runAction(undefined, async () => updateExisting(await api.setChatModel(
+      current.id, { agent_backend: backend, model },
+    )))
+  }
+
+  async function setEffort(effort: string | null): Promise<void> {
+    if (runSettingsBusy.value) return
+    if (view.value === 'new' && newMemberId.value) {
+      newRunSettings.value = { ...newRunSettings.value, effort }
+      return
+    }
+    const current = activeChat.value
+    if (view.value !== 'chat' || !current) return
+    return runAction(undefined, async () => updateExisting(await api.setChatModel(current.id, { effort })))
   }
 
   async function setProducerEffortMode(mode: ProducerEffortMode): Promise<void> {
@@ -549,21 +599,35 @@ export const useChatStore = defineStore('chat', () => {
     if (subscribed) return
     subscribed = true
 
+    onEvent('system.hello', () => liveAssistantIds.value.clear())
     onEvent('system.dropped', (payload, envelope) => {
+      liveAssistantIds.value.clear()
       if (payload.resync && !rendererSession.isLegacy && envelope && rendererSession.matches(envelope)) {
         void resync()
       }
     })
 
-    onEvent('team.chat.updated', (chat) => upsert(chat))
+    onEvent('team.chat.updated', (chat) => {
+      if (showingChat(chat.id) && chat.is_running && !activeChat.value?.is_running) liveAssistantIds.value.clear()
+      upsert(chat)
+    })
 
     onEvent('team.chat.deleted', ({ chat_id }) => forget(chat_id))
 
-    onEvent('team.chat.message', (message) => {
+    onEvent('team.chat.message', (message, envelope) => {
+      const showing = showingChat(message.chat_id)
+      const fresh = showing && readingHistory !== openRequest && envelope && isLiveEvent(envelope)
+      if ((fresh && message.role === 'user') || (showing && message.kind === 'producer_compacted')) {
+        liveAssistantIds.value.clear()
+      }
+      const known = messages.value[message.chat_id]
+      const newAnswer = fresh && message.role === 'assistant' && message.kind === 'text'
+        && known && !known.some(row => row.id === message.id)
       appendMessage(message)
-      const showing =
-        (open.value || pageVisible.value) && view.value === 'chat' && activeChatId.value === message.chat_id
-      if (!showing && message.role === 'assistant' && message.kind === 'text') {
+      if (newAnswer && messages.value[message.chat_id]?.some(row => row.id === message.id)) {
+        liveAssistantIds.value.add(message.id)
+      }
+      if (!showingChat(message.chat_id) && message.role === 'assistant' && message.kind === 'text') {
         unread.value.add(message.chat_id)
       }
     })
@@ -576,16 +640,19 @@ export const useChatStore = defineStore('chat', () => {
     view,
     activeChatId,
     newMemberId,
+    newRunSettings,
     selection,
     chats,
     messages,
     loaded,
     loading,
     busy,
+    runSettingsBusy,
     error: visibleError,
     unread,
     activeChat,
     activeMessages,
+    canSuggestFrom,
     unreadCount,
     show,
     hide,
@@ -601,6 +668,7 @@ export const useChatStore = defineStore('chat', () => {
     producerAction,
     setProducerPolicy,
     setModel,
+    setEffort,
     setProducerEffortMode,
     setProducerEstimateTaskCost,
     remove,

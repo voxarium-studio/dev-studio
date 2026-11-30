@@ -160,7 +160,6 @@ function submit(): void {
   emit('save', outgoing.value)
 }
 
-const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent'
 </script>
 
 <template>
@@ -174,10 +173,9 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
     <div class="min-h-0 flex-1 space-y-4 overflow-auto p-4">
       <label class="block">
         <span class="mb-1 block text-small text-muted">{{ t('automations.form.name') }}</span>
-        <input
+        <input class="vxs-field vxs-compact w-full"
           ref="nameField"
           v-model="draft.name"
-          :class="field"
           maxlength="120"
           :placeholder="t('automations.form.namePlaceholder')"
         />
@@ -196,8 +194,7 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
             :aria-label="t('automations.form.category')"
             @update:model-value="setCategory"
           />
-          <select
-            :class="field"
+          <select class="vxs-field vxs-compact w-full"
             :value="draft.trigger.kind"
             :aria-label="t('automations.form.event')"
             @change="setTriggerKind(($event.target as HTMLSelectElement).value as AutomationTriggerKind)"
@@ -210,7 +207,7 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
           <template v-if="draft.trigger.kind === 'task.status_changed'">
             <label class="block">
               <span class="mb-1 block text-small text-muted">{{ t('automations.form.statusTo') }}</span>
-              <select v-model="draft.trigger.status" :class="field">
+              <select class="vxs-field vxs-compact w-full" v-model="draft.trigger.status">
                 <option :value="null">{{ t('automations.form.anyStatus') }}</option>
                 <option v-for="status in TASK_STATUSES" :key="status" :value="status">
                   {{ statusLabel(status) }}
@@ -222,25 +219,23 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
           <template v-else-if="draft.trigger.kind === 'path.changed'">
             <label class="block">
               <span class="mb-1 block text-small text-muted">{{ t('automations.form.path') }}</span>
-              <input
+              <input class="vxs-field vxs-compact w-full font-mono"
                 v-model="draft.trigger.path"
-                :class="[field, 'font-mono']"
                 placeholder="./models/"
                 spellcheck="false"
               />
             </label>
             <label class="block">
               <span class="mb-1 block text-small text-muted">{{ t('automations.form.pattern') }}</span>
-              <input
+              <input class="vxs-field vxs-compact w-full font-mono"
                 v-model="draft.trigger.pattern"
-                :class="[field, 'font-mono']"
                 placeholder="*.fbx"
                 spellcheck="false"
               />
             </label>
             <div class="flex flex-wrap gap-x-4 gap-y-1">
-              <label v-for="kind in CHANGE_KINDS" :key="kind" class="inline-flex items-center gap-1.5">
-                <input
+              <label v-for="kind in CHANGE_KINDS" :key="kind" class="vxs-choice inline-flex items-center gap-1.5">
+                <input class="vxs-check"
                   type="checkbox"
                   :checked="draft.trigger.changes.includes(kind)"
                   @change="toggleChange(kind, ($event.target as HTMLInputElement).checked)"
@@ -254,7 +249,7 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
           <template v-else-if="draft.trigger.kind === 'run.finished'">
             <label class="block">
               <span class="mb-1 block text-small text-muted">{{ t('automations.form.pipeline') }}</span>
-              <select v-model="draft.trigger.pipeline_id" :class="field">
+              <select class="vxs-field vxs-compact w-full" v-model="draft.trigger.pipeline_id">
                 <option :value="null">{{ t('automations.form.anyPipeline') }}</option>
                 <option v-for="pipeline in pipelines" :key="pipeline.id" :value="pipeline.id">
                   {{ pipeline.name || pipeline.id }}
@@ -263,7 +258,7 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
             </label>
             <label class="block">
               <span class="mb-1 block text-small text-muted">{{ t('automations.form.outcome') }}</span>
-              <select v-model="draft.trigger.outcome" :class="field">
+              <select class="vxs-field vxs-compact w-full" v-model="draft.trigger.outcome">
                 <option value="any">{{ t('automations.form.outcomeAny') }}</option>
                 <option value="success">{{ t('automations.form.outcomeSuccess') }}</option>
                 <option value="failed">{{ t('automations.form.outcomeFailed') }}</option>
@@ -275,8 +270,7 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
         <!-- do -->
         <fieldset class="min-w-0 space-y-3 rounded-lg border border-line p-3">
           <legend class="px-1 text-small text-muted">{{ t('automations.form.then') }}</legend>
-          <select
-            :class="field"
+          <select class="vxs-field vxs-compact w-full"
             :value="draft.action.kind"
             :aria-label="t('automations.form.then')"
             @change="setActionKind(($event.target as HTMLSelectElement).value as AutomationActionKind)"
@@ -294,18 +288,16 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
           <template v-if="draft.action.kind === 'notify'">
             <label class="block">
               <span class="mb-1 block text-small text-muted">{{ t('automations.form.notifyTitle') }}</span>
-              <input
+              <input class="vxs-field vxs-compact w-full"
                 v-model="draft.action.title"
-                :class="field"
                 maxlength="120"
                 :placeholder="t('automations.form.notifyAuto')"
               />
             </label>
             <label class="block">
               <span class="mb-1 block text-small text-muted">{{ t('automations.form.notifyMessage') }}</span>
-              <textarea
+              <textarea class="vxs-field w-full"
                 v-model="draft.action.message"
-                :class="field"
                 rows="2"
                 maxlength="2000"
                 :placeholder="t('automations.form.notifyAuto')"
@@ -322,7 +314,7 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
           <template v-else-if="draft.action.kind === 'pipeline.run'">
             <label class="block">
               <span class="mb-1 block text-small text-muted">{{ t('automations.form.pipeline') }}</span>
-              <select v-model="draft.action.pipeline_id" :class="field">
+              <select class="vxs-field vxs-compact w-full" v-model="draft.action.pipeline_id">
                 <option v-if="!pipelines.length" value="" disabled>
                   {{ t('automations.form.noPipelines') }}
                 </option>
@@ -334,8 +326,8 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
                 </option>
               </select>
             </label>
-            <label class="inline-flex items-center gap-1.5">
-              <input v-model="draft.action.use_cache" type="checkbox" />
+            <label class="vxs-choice inline-flex items-center gap-1.5">
+              <input class="vxs-check" v-model="draft.action.use_cache" type="checkbox" />
               {{ t('automations.form.useCache') }}
             </label>
             <p v-if="draft.trigger.kind === 'path.changed'" class="text-small text-faint">
@@ -346,7 +338,7 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
           <template v-else>
             <label class="block">
               <span class="mb-1 block text-small text-muted">{{ t('automations.form.pluginAction') }}</span>
-              <select v-model="pluginChoice" :class="field">
+              <select class="vxs-field vxs-compact w-full" v-model="pluginChoice">
                 <option
                   v-for="offered in pluginActions"
                   :key="`${offered.plugin_id}.${offered.action_id}`"
@@ -369,20 +361,20 @@ const field = 'w-full rounded-md border border-line bg-inset px-2 py-1 outline-n
         </span>
       </p>
 
-      <label class="inline-flex items-center gap-1.5">
-        <input v-model="draft.enabled" type="checkbox" />
+      <label class="vxs-choice inline-flex items-center gap-1.5">
+        <input class="vxs-check" v-model="draft.enabled" type="checkbox" />
         {{ t('automations.form.enabled') }}
       </label>
     </div>
 
     <footer class="flex shrink-0 items-center gap-2 border-t border-line px-4 py-3">
-      <p class="min-w-0 flex-1 truncate text-small" :class="error ? 'text-danger' : 'text-faint'" :title="error ?? undefined">
+      <p class="min-w-0 flex-1 truncate text-small" :class="error ? 'text-danger' : 'text-faint'" :data-vxs-tooltip="error ?? undefined">
         {{ error ?? (problem ? t(problem) : '') }}
       </p>
-      <button type="button" class="rounded-md border border-line px-3 py-1 hover:bg-hover" @click="emit('close')">
+      <button type="button" class="vxs-btn vxs-btn--outlined vxs-compact" @click="emit('close')">
         {{ t('common.cancel') }}
       </button>
-      <button type="submit" class="vxs-btn-primary px-3 py-1 disabled:opacity-50" :disabled="!!problem || saving">
+      <button type="submit" class="vxs-btn vxs-btn--filled" :disabled="!!problem || saving">
         {{ saving ? t('common.saving') : t('common.save') }}
       </button>
     </footer>

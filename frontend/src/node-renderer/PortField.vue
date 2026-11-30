@@ -16,7 +16,7 @@
  * included — which is why a plugin does not have to ship a picker to be aimable.
  */
 import { FolderOpen, Pipette } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import ProjectPathPicker from '@/components/pipeline/ProjectPathPicker.vue'
 import type { PortSchema } from '@/api/types'
@@ -25,8 +25,11 @@ import { t } from '@/i18n'
 const props = defineProps<{ port: PortSchema; modelValue: unknown }>()
 const emit = defineEmits<{ 'update:modelValue': [unknown] }>()
 
-const inputClass =
-  'w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent'
+const inputClass = 'vxs-field vxs-compact min-w-0 w-full'
+const fieldId = useId()
+const errorId = `${fieldId}-error`
+const descriptionId = `${fieldId}-description`
+const description = computed(() => props.port.description ? descriptionId : undefined)
 
 /** JSON is edited as text and only committed when it parses, so a half-typed object
  *  does not clobber the stored value. */
@@ -111,9 +114,15 @@ const PICKER_MODE = { file: 'file', directory: 'directory', path: 'path' } as co
 
 const pickerMode = computed(() => PICKER_MODE[props.port.type as keyof typeof PICKER_MODE])
 const picking = ref(false)
+const browse = ref<HTMLButtonElement | null>(null)
+
+function closePicker() {
+  picking.value = false
+  void nextTick(() => browse.value?.focus({ preventScroll: true }))
+}
 
 function pick(value: string) {
-  picking.value = false
+  closePicker()
   emit('update:modelValue', value)
 }
 
@@ -126,18 +135,22 @@ const placeholder = computed(() => {
 </script>
 
 <template>
-  <label class="block">
-    <span class="mb-1 flex items-baseline gap-1">
-      <span class="font-medium">{{ port.label || port.id }}</span>
-      <span v-if="port.required" class="text-danger" :title="t('pipelines.field.required')">*</span>
+  <div class="block">
+    <div class="mb-1 flex items-center gap-1">
+      <label :for="fieldId" class="font-medium">
+        {{ port.label || port.id }}
+        <span v-if="port.required" class="text-danger" :data-vxs-tooltip="t('pipelines.field.required')">*</span>
+      </label>
       <span class="ml-auto font-mono text-[10px] text-faint">{{ port.type }}</span>
       <!-- Whoever owns the node instance puts the pin toggle here: the port's *type* is
            this component's business, and whether it is pinned is the instance's. -->
       <slot name="actions" />
-    </span>
+    </div>
 
     <textarea
       v-if="port.type === 'text'"
+      :id="fieldId"
+      :aria-describedby="description"
       :value="(modelValue as string) ?? ''"
       rows="4"
       :placeholder="placeholder"
@@ -147,16 +160,21 @@ const placeholder = computed(() => {
 
     <template v-else-if="port.type === 'json'">
       <textarea
+        :id="fieldId"
+        :aria-invalid="!!jsonError"
+        :aria-describedby="[description, jsonError ? errorId : null].filter(Boolean).join(' ') || undefined"
         :value="jsonText"
         rows="4"
         :class="[inputClass, 'resize-y font-mono']"
         @input="commitJson(($event.target as HTMLTextAreaElement).value)"
       />
-      <span v-if="jsonError" class="mt-1 block text-small text-danger">{{ jsonError }}</span>
+      <span v-if="jsonError" :id="errorId" class="mt-1 block text-small text-danger">{{ jsonError }}</span>
     </template>
 
     <select
       v-else-if="port.type === 'enum'"
+      :id="fieldId"
+      :aria-describedby="description"
       :value="(modelValue as string) ?? ''"
       :class="inputClass"
       @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
@@ -167,12 +185,14 @@ const placeholder = computed(() => {
 
     <label
       v-else-if="port.type === 'boolean'"
-      class="flex cursor-pointer items-center gap-2 py-1"
+      class="vxs-choice flex cursor-pointer items-center gap-2 py-1"
     >
       <input
         type="checkbox"
+        :id="fieldId"
+        :aria-describedby="description"
         :checked="Boolean(modelValue)"
-        class="accent-[var(--vxs-accent)]"
+        class="vxs-check"
         @change="emit('update:modelValue', ($event.target as HTMLInputElement).checked)"
       />
       <span class="text-muted">
@@ -183,6 +203,8 @@ const placeholder = computed(() => {
     <input
       v-else-if="port.type === 'number' || port.type === 'integer'"
       type="number"
+      :id="fieldId"
+      :aria-describedby="description"
       :value="numberValue"
       :min="port.minimum ?? undefined"
       :max="port.maximum ?? undefined"
@@ -196,12 +218,15 @@ const placeholder = computed(() => {
       <input
         type="color"
         :value="swatchValue"
-        class="h-[26px] w-9 shrink-0 cursor-pointer rounded-md border border-line bg-inset p-0.5"
-        :title="swatchValue"
+        class="vxs-swatch shrink-0"
+        :aria-label="`${t('docs.menu.colour')}: ${port.label || port.id}`"
+        :data-vxs-tooltip="swatchValue"
         @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       />
       <input
         type="text"
+        :id="fieldId"
+        :aria-describedby="description"
         :value="(modelValue as string) ?? ''"
         :placeholder="placeholder"
         :class="[inputClass, 'font-mono']"
@@ -210,8 +235,9 @@ const placeholder = computed(() => {
       <button
         v-if="screenPicker"
         type="button"
-        class="flex shrink-0 items-center gap-1 rounded-md border border-line px-2 hover:bg-hover"
-        :title="t('pipelines.field.pickColour')"
+        class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+        :data-vxs-tooltip="t('pipelines.field.pickColour')"
+        :aria-label="t('pipelines.field.pickColour')"
         @click.stop.prevent="pickFromScreen"
       >
         <Pipette class="size-3.5" />
@@ -221,15 +247,19 @@ const placeholder = computed(() => {
     <div v-else-if="pickerMode" class="flex gap-1">
       <input
         type="text"
+        :id="fieldId"
+        :aria-describedby="description"
         :value="(modelValue as string) ?? ''"
         :placeholder="placeholder"
         :class="[inputClass, 'font-mono']"
         @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       />
       <button
+        ref="browse"
         type="button"
-        class="flex shrink-0 items-center gap-1 rounded-md border border-line px-2 hover:bg-hover"
-        :title="t('pipelines.field.browse')"
+        class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+        :data-vxs-tooltip="t('pipelines.field.browse')"
+        :aria-label="t('pipelines.field.browse')"
         @click.stop.prevent="picking = true"
       >
         <FolderOpen class="size-3.5" />
@@ -239,13 +269,15 @@ const placeholder = computed(() => {
     <input
       v-else
       type="text"
+      :id="fieldId"
+      :aria-describedby="description"
       :value="(modelValue as string) ?? ''"
       :placeholder="placeholder"
       :class="inputClass"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
     />
 
-    <span v-if="port.description" class="mt-1 block text-small text-faint">
+    <span v-if="port.description" :id="descriptionId" class="mt-1 block text-small text-faint">
       {{ port.description }}
     </span>
 
@@ -255,7 +287,7 @@ const placeholder = computed(() => {
       :initial="((modelValue as string) ?? '').trim()"
       :accept="port.accept"
       @submit="pick"
-      @cancel="picking = false"
+      @cancel="closePicker"
     />
-  </label>
+  </div>
 </template>

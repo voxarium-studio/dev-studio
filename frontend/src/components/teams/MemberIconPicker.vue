@@ -29,9 +29,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'update:modelValue': [string | null] }>()
 
-/** Icons per row, which is also how far `ArrowUp` and `ArrowDown` move inside a group. */
-const COLUMNS = 8
-
+const trigger = ref<HTMLButtonElement | null>(null)
 const open = ref(false)
 const grid = ref<HTMLElement | null>(null)
 
@@ -44,7 +42,7 @@ async function toggle(): Promise<void> {
   await nextTick()
   // The chosen cell, or the first one, so the keyboard starts where the eye does.
   const target =
-    grid.value?.querySelector<HTMLElement>('[aria-checked="true"]') ??
+    grid.value?.querySelector<HTMLElement>('[aria-selected="true"]') ??
     grid.value?.querySelector<HTMLElement>('[data-icon-cell]')
   target?.focus()
 }
@@ -52,33 +50,30 @@ async function toggle(): Promise<void> {
 function pick(name: string | null): void {
   emit('update:modelValue', name)
   // Clearing is usually a step on the way to picking, so only a real choice closes.
-  if (name !== null) open.value = false
+  if (name !== null) closeAndRestore()
 }
 
-/**
- * One handler rather than `@keydown.left` and friends, on `DocTreeMenu`'s pattern: Vue's
- * `.left` / `.right` modifiers are *mouse button* modifiers as well as arrow-key aliases,
- * and a control whose navigation depends on which meaning wins is one to write out by hand.
- */
-const STEPS: Record<string, number> = {
-  ArrowLeft: -1,
-  ArrowRight: 1,
-  ArrowUp: -COLUMNS,
-  ArrowDown: COLUMNS,
+function closeAndRestore(): void {
+  open.value = false
+  trigger.value?.focus()
 }
 
+/** Use the rendered column count for vertical arrows, including touch-sized grids. */
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     event.preventDefault()
     event.stopPropagation()
-    open.value = false
+    closeAndRestore()
     return
   }
-  const step = STEPS[event.key]
+  const target = event.target as HTMLElement
+  const iconRow = target.closest<HTMLElement>('[data-icon-row]')
+  const columns = iconRow ? getComputedStyle(iconRow).gridTemplateColumns.trim().split(/\s+/).length : 1
+  const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns } as Record<string, number>)[event.key]
   if (step === undefined) return
   event.preventDefault()
   const cells = [...(grid.value?.querySelectorAll<HTMLElement>('[data-icon-cell]') ?? [])]
-  const from = cells.indexOf(event.target as HTMLElement)
+  const from = cells.indexOf(target)
   if (from < 0) return
   const next = Math.min(cells.length - 1, Math.max(0, from + step))
   cells[next]?.focus()
@@ -88,10 +83,12 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
   <div>
     <button
+      ref="trigger"
       type="button"
-      class="flex w-full items-center gap-2 rounded-md border border-line bg-inset px-2 py-1 text-left hover:bg-hover"
+      aria-haspopup="listbox"
+      class="vxs-btn vxs-btn--outlined vxs-compact w-full text-left"
       :aria-expanded="open"
-      :title="
+      :data-vxs-tooltip="
         current
           ? t('teams.iconPicker.change', { label: current.label })
           : t('teams.iconPicker.pick')
@@ -115,7 +112,7 @@ function onKeydown(event: KeyboardEvent): void {
     <div
       v-if="open"
       ref="grid"
-      class="mt-1 max-h-56 space-y-2 overflow-y-auto rounded-md border border-line bg-inset p-2"
+      class="vxs-menu mt-1 max-h-56 space-y-2 overflow-y-auto p-2"
       role="listbox"
       :aria-label="t('teams.iconPicker.listLabel')"
       @keydown="onKeydown"
@@ -124,10 +121,8 @@ function onKeydown(event: KeyboardEvent): void {
         type="button"
         role="option"
         data-icon-cell
-        class="flex w-full items-center gap-2 rounded-md px-1 py-0.5 text-small hover:bg-hover"
-        :class="modelValue === null ? 'bg-active' : 'text-faint'"
+        class="vxs-list-action flex w-full items-center gap-2 text-small"
         :aria-selected="modelValue === null"
-        :aria-checked="modelValue === null"
         @click="pick(null)"
       >
         <Ban class="size-3.5 shrink-0" />
@@ -138,19 +133,16 @@ function onKeydown(event: KeyboardEvent): void {
         <p class="mb-1 text-small font-semibold tracking-wide text-faint uppercase">
           {{ group.label }}
         </p>
-        <div class="grid grid-cols-8 gap-1">
+        <div class="member-icon-grid grid gap-1" data-icon-row>
           <button
             v-for="entry in group.icons"
             :key="entry.name"
             type="button"
             role="option"
             data-icon-cell
-            class="grid size-7 place-items-center rounded-md hover:bg-hover"
-            :class="modelValue === entry.name ? 'bg-active ring-1 ring-line-strong' : ''"
-            :style="modelValue === entry.name ? { color: swatch } : {}"
+            class="vxs-icon-btn vxs-icon-btn--compact"
             :aria-selected="modelValue === entry.name"
-            :aria-checked="modelValue === entry.name"
-            :title="entry.label"
+            :data-vxs-tooltip="entry.label"
             :aria-label="entry.label"
             @click="pick(entry.name)"
           >
@@ -161,3 +153,14 @@ function onKeydown(event: KeyboardEvent): void {
     </div>
   </div>
 </template>
+
+<style scoped>
+.member-icon-grid {
+  grid-template-columns: repeat(auto-fill, minmax(var(--vxs-control-compact), 1fr));
+}
+@media (pointer: coarse) {
+  .member-icon-grid {
+    grid-template-columns: repeat(auto-fill, minmax(var(--vxs-control-touch), 1fr));
+  }
+}
+</style>

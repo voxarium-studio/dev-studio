@@ -1,8 +1,10 @@
-import { createApp } from 'vue'
+import { createApp, type App as VueApp } from 'vue'
 
 import { captureTokenFromUrl } from './api/auth'
 import { initI18n } from './i18n'
 import { checkedDesktopBootstrap } from './desktop/tabs'
+import { installPlainTooltips } from './lib/plain-tooltip'
+import { installTouchPress } from './lib/touch-press'
 
 // Vue Flow's own styles first, so `base.css` can restyle its internals afterwards.
 // These are CSS only; the project runtime stays behind the checked role below.
@@ -19,6 +21,12 @@ import './styles/index.css'
 // client and the WebSocket handshake alike.
 captureTokenFromUrl()
 
+function mountStudio(app: VueApp) {
+  app.onUnmount(installPlainTooltips(document))
+  app.onUnmount(installTouchPress(document))
+  app.mount('#app')
+}
+
 // The interface language is restored before the first render, so a session in another
 // language never paints a frame of English first.
 void initI18n().then(async () => {
@@ -29,12 +37,12 @@ void initI18n().then(async () => {
     desktop = await checkedDesktopBootstrap(window.voxariumTabs, window.location.pathname)
   } catch {
     const { default: DesktopShell } = await import('./DesktopShell.vue')
-    createApp(DesktopShell).mount('#app')
+    mountStudio(createApp(DesktopShell))
     return
   }
   if (desktop?.role === 'shell') {
     const { default: DesktopShell } = await import('./DesktopShell.vue')
-    createApp(DesktopShell).mount('#app')
+    mountStudio(createApp(DesktopShell))
     return
   }
   if (desktop?.role === 'project') document.body.classList.add('desktop-project')
@@ -42,5 +50,6 @@ void initI18n().then(async () => {
   const [{ default: App }, { createPinia }, { router }] = await Promise.all([
     import('./App.vue'), import('pinia'), import('./router'),
   ])
-  createApp(App).use(createPinia()).use(router).mount('#app')
+  mountStudio(createApp(App, desktop?.role === 'project' ? { desktopTabId: desktop.tab.tabId } : undefined)
+    .use(createPinia()).use(router))
 })

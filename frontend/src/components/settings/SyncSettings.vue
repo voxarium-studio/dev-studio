@@ -999,19 +999,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="vxs-card space-y-3 rounded-lg border border-card bg-surface p-4 shadow-card">
+  <div class="vxs-card @container/sync-settings space-y-3 rounded-lg border border-card bg-surface p-4 shadow-card">
     <p class="text-small text-faint">{{ t('sync.identity.intro') }}</p>
-    <dl class="grid grid-cols-[8rem_1fr] gap-1">
+    <dl class="sync-facts">
       <dt class="text-muted">{{ t(needsRefresh || sync.remotePending ? 'sync.identity.lastObserved' : 'sync.identity.current') }}</dt>
-      <dd data-testid="remote-id-current" class="font-mono break-all">{{ remote?.persistent_id ?? t('sync.identity.missing') }}</dd>
+      <dd data-testid="remote-id-current" class="font-mono">{{ remote?.persistent_id ?? t('sync.identity.missing') }}</dd>
       <dt class="text-muted">{{ t('sync.settings.url') }}</dt>
-      <dd class="font-mono break-all">{{ remote?.url || t('sync.identity.noServer') }}</dd>
+      <dd class="font-mono">{{ remote?.url || t('sync.identity.noServer') }}</dd>
       <dt class="text-muted">{{ t('sync.identity.status') }}</dt>
       <dd>{{ remote ? t(stateKeys[remote.state]) : t('sync.identity.unavailable') }}</dd>
       <dt class="text-muted">{{ t('sync.project.profileId') }}</dt>
-      <dd data-testid="remote-project-profile-id" class="font-mono break-all">{{ remote?.profile_id || t('sync.project.none') }}</dd>
+      <dd data-testid="remote-project-profile-id" class="font-mono">{{ remote?.profile_id || t('sync.project.none') }}</dd>
       <dt class="text-muted">{{ t('sync.project.instance') }}</dt>
-      <dd data-testid="remote-project-instance" class="font-mono break-all">{{ remote?.space_instance_id || t('sync.project.none') }}</dd>
+      <dd data-testid="remote-project-instance" class="font-mono">{{ remote?.space_instance_id || t('sync.project.none') }}</dd>
     </dl>
     <p v-if="remote?.reason" class="text-small text-warning">{{ t(message(new ApiError(409, '', remote.reason))) }}</p>
     <p v-if="offlineIdAttempt" data-testid="remote-id-offline-attempt" class="text-small text-warning">{{ t('sync.identity.offlineAttempt') }}</p>
@@ -1019,20 +1019,20 @@ onBeforeUnmount(() => {
       <h3 class="font-medium">{{ t('sync.project.recovery.title') }}</h3>
       <p data-testid="remote-recovery-reason" class="text-small text-warning">{{ t('sync.project.recovery.reason', { operation: t(recoveryOperation) }) }}</p>
       <p data-testid="remote-recovery-outcome" class="text-small">{{ t(recovery.outcome === 'commit' ? 'sync.project.recovery.outcome.commit' : 'sync.project.recovery.outcome.previous') }}</p>
-      <dl class="grid grid-cols-[8rem_1fr] gap-1">
+      <dl class="sync-facts">
         <dt class="text-muted">{{ t('sync.project.recovery.targetId') }}</dt>
-        <dd data-testid="remote-recovery-id" class="font-mono break-all">{{ recovery.target?.persistent_id ?? t('sync.project.recovery.legacyId') }}</dd>
+        <dd data-testid="remote-recovery-id" class="font-mono">{{ recovery.target?.persistent_id ?? t('sync.project.recovery.legacyId') }}</dd>
         <dt class="text-muted">{{ t('sync.settings.url') }}</dt>
-        <dd data-testid="remote-recovery-url" class="font-mono break-all">{{ recovery.target?.url || t('sync.identity.noServer') }}</dd>
+        <dd data-testid="remote-recovery-url" class="font-mono">{{ recovery.target?.url || t('sync.identity.noServer') }}</dd>
       </dl>
       <p v-if="recovery.phase" class="text-small text-faint break-all">{{ t('sync.project.recovery.phase', { phase: recovery.phase }) }}</p>
       <p v-if="recoveryBlocked" data-testid="remote-recovery-unavailable" role="alert" class="text-small text-warning">{{ t(recoveryBlocked) }}</p>
       <button v-else-if="!recoveryStep" data-testid="remote-recovery-start" type="button" :disabled="!canRecover" @click="reviewRecovery"
-        class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50">{{ t('sync.project.recovery.recover') }}</button>
+        class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.recovery.recover') }}</button>
       <div v-if="recoveryStep && recoveryReview" data-testid="remote-recovery-review" class="space-y-2 rounded-md border border-line p-3">
         <p class="font-medium">{{ t('sync.project.recovery.reviewTitle') }}</p>
         <p class="text-small">{{ t(recoveryReview.recovery.outcome === 'commit' ? 'sync.project.recovery.outcome.commit' : 'sync.project.recovery.outcome.previous') }}</p>
-        <dl class="grid grid-cols-[8rem_1fr] gap-1 font-mono break-all">
+        <dl class="sync-facts font-mono">
           <dt>{{ t('sync.project.recovery.targetId') }}</dt>
           <dd data-testid="remote-recovery-review-id">{{ recoveryReview.recovery.target.persistent_id ?? t('sync.project.recovery.legacyId') }}</dd>
           <dt>{{ t('sync.settings.url') }}</dt>
@@ -1040,11 +1040,11 @@ onBeforeUnmount(() => {
         </dl>
         <p class="text-small">{{ t('sync.project.recovery.reviewHint') }}</p>
         <p v-if="recoveryStep === 'recovering'" role="status">{{ t('sync.project.recovery.recovering') }}</p>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button data-testid="remote-recovery-confirm" type="button" :disabled="recoveryStep !== 'review'" @click="confirmRecovery"
-            class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50">{{ t('sync.project.recovery.confirm') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.recovery.confirm') }}</button>
           <button data-testid="remote-recovery-cancel" type="button" :disabled="recoveryStep !== 'review'" @click="cancelRecovery"
-            class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50">{{ t('common.cancel') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('common.cancel') }}</button>
         </div>
       </div>
     </section>
@@ -1055,83 +1055,83 @@ onBeforeUnmount(() => {
         <span class="mb-1 block text-muted">{{ t('sync.identity.newId') }}</span>
         <input v-model="id" data-testid="remote-id-input" type="text" autocomplete="off" spellcheck="false"
           :disabled="!!intent || loading" :aria-invalid="!valid" aria-describedby="remote-id-hint"
-          class="w-full rounded-md border border-line bg-inset px-2 py-1 font-mono outline-none focus:border-accent" />
+          class="vxs-field vxs-compact w-full font-mono" />
       </label>
       <p id="remote-id-hint" class="text-small text-faint">{{ t('sync.identity.invalid') }}</p>
       <button data-testid="remote-id-review" type="submit" :disabled="!canReview"
-        class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50">{{ t('sync.identity.review') }}</button>
+        class="vxs-btn vxs-btn--filled">{{ t('sync.identity.review') }}</button>
     </form>
     <div v-if="intent" class="space-y-3 rounded-md border border-line p-3">
       <p class="font-medium">{{ t(intentText[intent.operation].title) }}</p>
       <p class="text-small">{{ t(intentText[intent.operation].hint) }}</p>
-      <dl class="grid grid-cols-[8rem_1fr] gap-1 font-mono break-all">
+      <dl class="sync-facts font-mono">
         <dt>{{ t('sync.identity.current') }}</dt><dd>{{ intent.snapshot.persistent_id ?? t('sync.identity.missing') }}</dd>
         <dt>{{ t('sync.identity.newId') }}</dt><dd>{{ intent.target }}</dd>
         <dt>{{ t('sync.settings.url') }}</dt><dd>{{ intent.targetUrl || t('sync.identity.noServer') }}</dd>
       </dl>
       <p v-if="phase && phase !== 'review' && phase !== 'blocked'" role="status">{{ t(phase === 'committing' ? 'sync.identity.committing' : phase === 'cancelling' ? 'sync.identity.cancelling' : 'sync.identity.draining') }}</p>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <button v-if="phase === 'review'" data-testid="remote-id-confirm" type="button" @click="confirm"
-          class="rounded-md border border-line px-3 py-1.5 hover:bg-hover">{{ t(intentText[intent.operation].confirm) }}</button>
+          class="vxs-btn vxs-btn--outlined vxs-compact">{{ t(intentText[intent.operation].confirm) }}</button>
         <button data-testid="remote-id-cancel" type="button" :disabled="phase === 'committing' || phase === 'cancelling'" @click="cancel"
-          class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50">{{ t('common.cancel') }}</button>
+          class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('common.cancel') }}</button>
       </div>
     </div>
     <p v-if="error" data-testid="remote-id-error" role="alert" class="text-small text-danger">{{ t(error) }}</p>
     <p v-if="notice" data-testid="remote-id-notice" role="status" class="text-small">{{ t(notice) }}</p>
     <button data-testid="remote-id-refresh" type="button" :disabled="!!intent || loading || recoveryStep === 'recovering'" @click="refresh"
-      class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50">{{ t('sync.identity.refresh') }}</button>
+      class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.identity.refresh') }}</button>
     <p class="text-small text-faint">{{ t('sync.identity.closed') }}</p>
     <section class="space-y-3 border-t border-line pt-3" :aria-label="t('sync.project.title')">
       <h3 class="font-medium">{{ t('sync.project.title') }}</h3>
       <p class="text-small text-faint">{{ t('sync.project.hint') }}</p>
       <button data-testid="remote-project-servers" type="button" :disabled="!panelIdle" @click="loadServers"
-        class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.loadServers') }}</button>
+        class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.loadServers') }}</button>
       <label v-if="servers.loaded" class="block">
         {{ t('sync.project.server') }}
         <select v-model="profileId" data-testid="remote-project-profile" :disabled="!panelIdle"
-          class="w-full rounded-md border border-line bg-inset px-2 py-1">
+          class="vxs-field vxs-compact w-full">
           <option value="">{{ t('sync.identity.noServer') }}</option>
           <option v-for="profile in servers.items" :key="profile.profile_id" :value="profile.profile_id">{{ profile.name }} — {{ profile.url }}</option>
         </select>
       </label>
       <button data-testid="remote-project-catalog" type="button"
         :disabled="!panelIdle || !selectedProfile?.has_token || !sameProfile(selectedProfile)" @click="loadCatalog()"
-        class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.loadCatalog') }}</button>
+        class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.loadCatalog') }}</button>
       <p v-if="!catalogCurrent()" class="text-small text-muted">{{ t('sync.project.catalogGate') }}</p>
       <ul v-else class="space-y-2">
         <li v-for="project in catalog!.items" :key="project.id" class="rounded-md border border-line p-2">
-          <p><bdi>{{ project.display_name }}</bdi></p>
+          <p class="wrap-anywhere"><bdi>{{ project.display_name }}</bdi></p>
           <p class="font-mono break-all"><bdi>{{ project.id }}</bdi> — {{ catalog!.profile.url }}</p>
           <button data-testid="remote-project-select" type="button" :disabled="!canChange" @click="selectProject(project)"
-            class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.select') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.select') }}</button>
         </li>
       </ul>
       <button v-if="catalogCurrent() && catalog?.next" data-testid="remote-project-more" type="button"
-        :disabled="!panelIdle" @click="loadCatalog(true)" class="rounded-md border border-line px-3 py-1.5">{{ t('sync.project.more') }}</button>
+        :disabled="!panelIdle" @click="loadCatalog(true)" class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.more') }}</button>
       <form class="space-y-2" @submit.prevent="createProject()">
         <p class="font-medium">{{ t('sync.project.create') }}</p>
         <p class="text-small text-faint">{{ t('sync.project.createHint') }}</p>
         <label class="block">{{ t('sync.project.createId') }}
           <input v-model="createId" data-testid="remote-project-create-id" :disabled="!panelIdle || !catalogCurrent() || !!createIntent"
-            class="w-full rounded-md border border-line bg-inset px-2 py-1 font-mono" autocomplete="off" spellcheck="false" /></label>
+            class="vxs-field vxs-compact w-full font-mono" autocomplete="off" spellcheck="false" /></label>
         <label class="block">{{ t('sync.project.createName') }}
           <input v-model="createName" data-testid="remote-project-create-name" :disabled="!panelIdle || !catalogCurrent() || !!createIntent"
-            class="w-full rounded-md border border-line bg-inset px-2 py-1" autocomplete="off" /></label>
+            class="vxs-field vxs-compact w-full" autocomplete="off" /></label>
         <button data-testid="remote-project-create" type="submit"
           :disabled="!panelIdle || !catalogCurrent() || !!createIntent || !/^[a-z0-9][a-z0-9._-]{0,63}(?![\s\S])/.test(createId)"
-          class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.create') }}</button>
+          class="vxs-btn vxs-btn--filled">{{ t('sync.project.create') }}</button>
         <template v-if="createIntent">
           <p class="font-mono break-all">{{ createIntent.id }} — {{ createIntent.profile.url }}</p>
           <p v-if="createResult" data-testid="remote-project-create-result" role="status">{{ t(`sync.project.outcome.${createResult.state}`) }}</p>
           <button data-testid="remote-project-observe" type="button" :disabled="!panelIdle || !catalogCurrent() || !sameProfile(createIntent.profile)" @click="createProject(true)"
-            class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.observe') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.observe') }}</button>
           <button data-testid="remote-project-new-create" type="button" :disabled="!panelIdle" @click="newCreateIntent"
-            class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.newCreate') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.newCreate') }}</button>
         </template>
       </form>
       <button data-testid="remote-project-preview" type="button" :disabled="!canPreview" @click="readPreview"
-        class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.preview') }}</button>
+        class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.preview') }}</button>
       <p v-if="!remote?.profile_id || !remote?.space_instance_id" class="text-small text-muted">{{ t('sync.project.previewGate') }}</p>
       <div v-if="preview" data-testid="remote-project-preview-result" role="status" class="space-y-1 rounded-md border border-line p-2">
         <p>{{ t('sync.project.previewResult', { conflicts: preview.result.conflicts.length }) }}</p>
@@ -1149,30 +1149,30 @@ onBeforeUnmount(() => {
           ? 'sync.project.archive.epoch_mismatch' : 'sync.project.archive.cursor_rollback') }}</p>
         <p class="text-small">{{ t('sync.project.archive.hint') }}</p>
         <button data-testid="remote-project-archive" type="button" :disabled="!canArchive || !!archiveStep" @click="reviewArchive"
-          class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.archive.archive') }}</button>
+          class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.archive.archive') }}</button>
       </div>
       <div v-if="archiveStep && archiveTarget" data-testid="remote-project-archive-review" class="space-y-2 rounded-md border border-line p-3">
         <p class="font-medium">{{ t('sync.project.archive.reviewTitle') }}</p>
-        <dl class="grid grid-cols-[8rem_1fr] gap-1 font-mono break-all">
+        <dl class="sync-facts font-mono">
           <dt>{{ t('sync.identity.current') }}</dt><dd data-testid="remote-project-archive-id">{{ archiveTarget.persistent_id }}</dd>
           <dt>{{ t('sync.settings.url') }}</dt><dd data-testid="remote-project-archive-url">{{ archiveTarget.url }}</dd>
         </dl>
         <p class="text-small">{{ t('sync.project.archive.reviewHint') }}</p>
         <p v-if="archiveStep === 'archiving'" role="status">{{ t('sync.project.archive.archiving') }}</p>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button data-testid="remote-project-archive-confirm" type="button" :disabled="archiveStep !== 'review' || !canArchive"
-            @click="confirmArchive" class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.archive.confirm') }}</button>
+            @click="confirmArchive" class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.archive.confirm') }}</button>
           <button data-testid="remote-project-archive-cancel" type="button" :disabled="archiveStep !== 'review'" @click="cancelArchive"
-            class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('common.cancel') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('common.cancel') }}</button>
         </div>
       </div>
       <button data-testid="remote-project-enable" type="button" :disabled="!canEnable || !!enableStep" @click="reviewEnable"
-        class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.enable') }}</button>
+        class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.enable') }}</button>
       <p v-if="!canEnable && !enableStep && !archiveBase" class="text-small text-warning">{{ t('sync.project.enableGate') }}</p>
       <div v-if="enableStep" data-testid="remote-project-enable-review" class="space-y-2 rounded-md border border-line p-3">
         <p class="font-medium">{{ t('sync.project.enableTitle') }}</p>
         <p class="text-small">{{ t('sync.project.enableHint') }}</p>
-        <dl v-if="preview" class="grid grid-cols-[8rem_1fr] gap-1 font-mono break-all">
+        <dl v-if="preview" class="sync-facts font-mono">
           <dt>{{ t('sync.identity.current') }}</dt><dd data-testid="remote-project-enable-id">{{ preview.snapshot.persistent_id }}</dd>
           <dt>{{ t('sync.settings.url') }}</dt><dd data-testid="remote-project-enable-url">{{ preview.snapshot.url }}</dd>
           <dt>{{ t('sync.project.profileId') }}</dt><dd>{{ preview.snapshot.profile_id }}</dd>
@@ -1190,15 +1190,15 @@ onBeforeUnmount(() => {
             count: preview.result.conflicts.length - MAX_SHOWN_CONFLICTS }) }}</p>
         </template>
         <p v-if="enableStep === 'enabling'" role="status">{{ t('sync.project.enabling') }}</p>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button data-testid="remote-project-enable-confirm" type="button" :disabled="enableStep !== 'review' || !canEnable"
-            @click="confirmEnable" class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.enableConfirm') }}</button>
+            @click="confirmEnable" class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.enableConfirm') }}</button>
           <button data-testid="remote-project-enable-cancel" type="button" :disabled="enableStep !== 'review'" @click="cancelEnable"
-            class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('common.cancel') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('common.cancel') }}</button>
         </div>
       </div>
       <button v-if="remote?.enabled" data-testid="remote-project-disable" type="button" :disabled="!canChange || !remote.persistent_id"
-        @click="reviewDisable" class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.disable') }}</button>
+        @click="reviewDisable" class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.disable') }}</button>
       <p v-if="projectNotice" data-testid="remote-project-notice" role="status" class="text-small">{{ t(projectNotice) }}</p>
       <p v-if="catalogBusy" role="status">{{ t('sync.project.loading') }}</p>
       <p v-if="catalogError" data-testid="remote-project-error" role="alert" class="text-small text-danger">{{ t(catalogError) }}</p>
@@ -1207,13 +1207,13 @@ onBeforeUnmount(() => {
       <h3 class="font-medium">{{ t('sync.migration.title') }}</h3>
       <p class="text-small text-faint">{{ t('sync.migration.hint') }}</p>
       <button data-testid="remote-migration-load" type="button" :disabled="!migrationIdle" @click="loadMigration"
-        class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.migration.load') }}</button>
+        class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.migration.load') }}</button>
       <template v-if="migration">
-        <dl class="grid grid-cols-[8rem_1fr] gap-1">
+        <dl class="sync-facts">
           <dt class="text-muted">{{ t('sync.migration.legacyUrl') }}</dt>
-          <dd data-testid="remote-migration-url" class="font-mono break-all">{{ migration.plan.legacy_url || t('sync.project.none') }}</dd>
+          <dd data-testid="remote-migration-url" class="font-mono">{{ migration.plan.legacy_url || t('sync.project.none') }}</dd>
           <dt class="text-muted">{{ t('sync.migration.legacySelector') }}</dt>
-          <dd data-testid="remote-migration-selector" class="font-mono break-all"><bdi>{{ migration.plan.legacy_selector || t('sync.project.none') }}</bdi></dd>
+          <dd data-testid="remote-migration-selector" class="font-mono"><bdi>{{ migration.plan.legacy_selector || t('sync.project.none') }}</bdi></dd>
           <dt class="text-muted">{{ t('sync.migration.legacyKey') }}</dt>
           <dd>{{ t(migration.plan.has_legacy_key === true ? 'sync.migration.keyPresent'
             : migration.plan.has_legacy_key === false ? 'sync.migration.keyAbsent' : 'sync.migration.keyUnknown') }}</dd>
@@ -1227,10 +1227,10 @@ onBeforeUnmount(() => {
         <form v-if="migration.plan.state === 'needs_profile'" class="space-y-2" @submit.prevent="saveMigrationProfile">
           <p class="font-medium">{{ t('sync.migration.profileStep') }}</p>
           <button data-testid="remote-migration-servers" type="button" :disabled="!migrationIdle || !!migration.profile" @click="loadServers"
-            class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.project.loadServers') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.project.loadServers') }}</button>
           <label class="block">{{ t('sync.migration.profileExisting') }}
             <select v-model="migrationProfileId" data-testid="remote-migration-profile" :disabled="!migrationIdle || !!migration.profile"
-              class="w-full rounded-md border border-line bg-inset px-2 py-1">
+              class="vxs-field vxs-compact w-full">
               <option value="">{{ t('sync.migration.profileNew') }}</option>
               <option v-for="profile in matchingProfiles" :key="profile.profile_id" :value="profile.profile_id">{{ profile.name }} — {{ profile.url }} — {{ profile.profile_id }}</option>
             </select>
@@ -1238,31 +1238,31 @@ onBeforeUnmount(() => {
           <p v-if="!matchingProfiles.length" class="text-small text-muted">{{ t('sync.migration.noMatching') }}</p>
           <label v-if="!migrationProfileId" class="block">{{ t('sync.migration.profileName') }}
             <input v-model="migrationName" data-testid="remote-migration-name" :disabled="!migrationIdle || !!migration.profile"
-              class="w-full rounded-md border border-line bg-inset px-2 py-1" autocomplete="off" /></label>
-          <label class="flex items-center gap-2">
-            <input v-model="migrationImport" data-testid="remote-migration-import" type="checkbox"
+              class="vxs-field vxs-compact w-full" autocomplete="off" /></label>
+          <label class="vxs-choice flex items-center gap-2">
+            <input class="vxs-check" v-model="migrationImport" data-testid="remote-migration-import" type="checkbox"
               :disabled="!migrationIdle || !!migration.profile || migration.plan.has_legacy_key !== true" />
             {{ t('sync.migration.importKey') }}</label>
-          <label class="flex items-center gap-2">
-            <input v-model="migrationUrlConfirmed" data-testid="remote-migration-url-confirm" type="checkbox"
+          <label class="vxs-choice flex items-center gap-2">
+            <input class="vxs-check" v-model="migrationUrlConfirmed" data-testid="remote-migration-url-confirm" type="checkbox"
               :disabled="!migrationIdle || !!migration.profile" />
             <span class="break-all">{{ t('sync.migration.confirmUrl', { url: migration.plan.legacy_url ?? '' }) }}</span></label>
           <button data-testid="remote-migration-profile-submit" type="submit" :disabled="!canSaveProfile"
-            class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.migration.profileSubmit') }}</button>
+            class="vxs-btn vxs-btn--filled">{{ t('sync.migration.profileSubmit') }}</button>
         </form>
         <template v-if="migration.profile">
-          <dl data-testid="remote-migration-profile-result" class="grid grid-cols-[8rem_1fr] gap-1">
-            <dt class="text-muted">{{ t('sync.project.profileId') }}</dt><dd class="font-mono break-all">{{ migration.profile.profile_id }}</dd>
-            <dt class="text-muted">{{ t('sync.settings.url') }}</dt><dd class="font-mono break-all">{{ migration.profile.url }}</dd>
+          <dl data-testid="remote-migration-profile-result" class="sync-facts">
+            <dt class="text-muted">{{ t('sync.project.profileId') }}</dt><dd class="font-mono">{{ migration.profile.profile_id }}</dd>
+            <dt class="text-muted">{{ t('sync.settings.url') }}</dt><dd class="font-mono">{{ migration.profile.url }}</dd>
             <dt class="text-muted">{{ t('sync.migration.profileKey') }}</dt><dd>{{ t(credentialKeys[migration.profile.credential]) }}</dd>
           </dl>
           <p class="font-medium">{{ t('sync.migration.resolveStep') }}</p>
           <p v-if="migration.profile.credential === 'missing'" class="text-small text-warning">{{ t('sync.migration.resolveNeedsKey') }}</p>
           <button data-testid="remote-migration-resolve" type="button" :disabled="!canResolve" @click="resolveMigration"
-            class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.migration.resolve') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.migration.resolve') }}</button>
         </template>
         <template v-if="migration.resolution">
-          <dl data-testid="remote-migration-resolution" class="grid grid-cols-[8rem_1fr] gap-1 font-mono break-all">
+          <dl data-testid="remote-migration-resolution" class="sync-facts font-mono">
             <dt>{{ t('sync.migration.legacySelector') }}</dt><dd><bdi>{{ migration.resolution.legacy_selector }}</bdi></dd>
             <dt>{{ t('sync.migration.catalogId') }}</dt><dd>{{ migration.resolution.catalog_id }}</dd>
             <dt>{{ t('sync.project.instance') }}</dt><dd>{{ migration.resolution.space_instance_id }}</dd>
@@ -1272,10 +1272,35 @@ onBeforeUnmount(() => {
             t('sync.migration.resolveConflicts', { count: migration.resolution.conflicts.length }) }}</p>
           <p class="font-medium">{{ t('sync.migration.applyStep') }}</p>
           <button data-testid="remote-migration-apply" type="button" :disabled="!canApply" @click="reviewMigration"
-            class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50">{{ t('sync.migration.apply') }}</button>
+            class="vxs-btn vxs-btn--outlined vxs-compact">{{ t('sync.migration.apply') }}</button>
         </template>
       </template>
       <p v-if="migrationError" data-testid="remote-migration-error" role="alert" class="text-small text-danger">{{ t(migrationError) }}</p>
     </section>
   </div>
 </template>
+
+<style scoped>
+.sync-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--vxs-space-1);
+  overflow-wrap: anywhere;
+}
+
+.sync-facts > dd:not(:last-child) {
+  margin-block-end: var(--vxs-space-2);
+}
+
+/* §7: labels stay with their values; split the row only if there is room to read both. */
+@container sync-settings (inline-size >= 30rem) {
+  .sync-facts {
+    grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+    column-gap: var(--vxs-space-3);
+  }
+
+  .sync-facts > dd:not(:last-child) {
+    margin-block-end: 0;
+  }
+}
+</style>

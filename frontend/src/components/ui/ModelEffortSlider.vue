@@ -51,7 +51,7 @@ function update(event: Event): void {
     class="model-effort"
     :class="{ 'model-effort--editable': !readonly }"
     :style="style"
-    :title="description"
+    :data-vxs-tooltip="description"
     :role="readonly ? 'img' : undefined"
     :aria-label="readonly ? description : undefined"
   >
@@ -77,8 +77,8 @@ function update(event: Event): void {
 
 <style scoped>
 .model-effort {
-  --effort-muted: #9589a4;
-  --effort-bright: #a66aff;
+  --effort-muted: var(--vxs-text-muted);
+  --effort-bright: var(--vxs-control-primary);
   --effort-color: color-mix(in oklab, var(--effort-muted), var(--effort-bright) var(--effort-mix));
   position: relative;
   display: inline-flex;
@@ -150,8 +150,8 @@ function update(event: Event): void {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px #0004;
+  background: var(--vxs-control-primary);
+  box-shadow: var(--vxs-shadow-sm);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -166,14 +166,13 @@ function update(event: Event): void {
   background: color-mix(in oklab, var(--effort-muted) 30%, transparent);
 }
 
-[data-theme='light'] .model-effort {
-  --effort-muted: #776780;
-  --effort-bright: #802de0;
+@media (pointer: coarse) {
+  .model-effort--editable { min-block-size: var(--vxs-control-touch); }
 }
 
 @media (forced-colors: active) {
   .model-effort { color: CanvasText; }
   .model-effort__track { border: 1px solid CanvasText; }
-  .model-effort__fill { background: Highlight; forced-color-adjust: none; }
+  .model-effort__fill, .model-effort__thumb { background: Highlight; forced-color-adjust: none; }
 }
 </style>

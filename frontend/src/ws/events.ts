@@ -45,6 +45,12 @@ export interface EventPayloads {
    */
   'system.dropped': { count: number; resync: boolean; reason?: string }
 
+  // §5.2: invalidations only; credentials and project fields never enter these events.
+  'application.settings_changed': Record<string, never>
+  'application.api_backends_changed': Record<string, never>
+  'application.remote_servers_changed': Record<string, never>
+  'application.ai_access_changed': Record<string, never>
+
   'run.started': {
     run_id: string
     pipeline_id: string

@@ -55,13 +55,13 @@ const label = computed(() => [...metrics.value.map(metric => metric.label), cost
       v-for="metric in metrics"
       :key="metric.key"
       class="inline-flex items-center gap-0.5"
-      :title="metric.title"
+      :data-vxs-tooltip="metric.title"
       :aria-label="metric.label"
     >
       <component :is="metric.icon" class="size-3 shrink-0 text-faint" aria-hidden="true" />
       <span class="font-mono tabular-nums">{{ metric.value }}</span>
     </span>
-    <span class="inline-flex items-center gap-0.5" :title="cost.title" :aria-label="cost.label">
+    <span class="inline-flex items-center gap-0.5" :data-vxs-tooltip="cost.title" :aria-label="cost.label">
       <DollarSign class="size-3 shrink-0 text-faint" aria-hidden="true" />
       <span class="font-mono tabular-nums">{{ cost.value }}</span>
     </span>

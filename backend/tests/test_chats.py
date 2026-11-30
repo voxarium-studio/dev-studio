@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 from sqlmodel import select
 
+from voxarium_studio.ai_access.protocol import ErrorCode, ProtocolError, RemoteActor
 from voxarium_studio.core.context import AppContext
 from voxarium_studio.core.prompts import default as default_prompt
 from voxarium_studio.models.teams import AgentChat, AgentChatMessage, TeamMember
@@ -264,6 +267,42 @@ async def test_chat_model_switch_uses_selected_backend_and_saved_history(chats: 
     assert request.model == "alt-model"
     assert request.resume_session_id is None
     assert "first question" in request.prompt
+
+
+@pytest.mark.parametrize('model, effort', [('auto', None), ('fixed-model', 'auto')])
+async def test_remote_send_rejects_chat_orchestrator_use(chats: AppContext, model, effort):
+    chat = await chats.chats.create_chat(DEV, model=model, effort=effort)
+    user, registration, grant, command, run = (str(uuid4()) for _ in range(5))
+    actor = RemoteActor(user, registration, grant, grant_revision=1, command_id=command)
+    async with chats.db.session() as session:
+        with pytest.raises(ProtocolError) as caught:
+            await chats.chats.remote_reserve_chat_send(session, chat.id, actor=actor, run_id=run, text='work')
+    assert caught.value.code == ErrorCode.DENIED
+    assert not chats.jobs.is_running(chat.id)
+    assert await chats.chats.messages(chat.id) == []
+
+
+async def test_existing_chat_without_effort_column_inherits_after_database_open(chats: AppContext):
+    chat = await chats.chats.create_chat(DEV, title='Legacy', model='fixed-model')
+    async with chats.db.session() as session:
+        await session.exec(text('ALTER TABLE agent_chat DROP COLUMN effort'))
+    await chats.db.create_all()
+    migrated = await chats.chats.get_chat(chat.id)
+    assert (migrated.title, migrated.model, migrated.effort) == ('Legacy', 'fixed-model', None)
+
+
+@pytest.mark.parametrize('member_effort', [None, 'low'])
+async def test_clearing_antigravity_effort_only_rotates_if_restoring_cli_default(chats, member_effort):
+    chat = await chats.chats.create_chat(DEV, agent_backend='antigravity', model='fixed-model', effort='high')
+    async with chats.db.session() as session:
+        member = await session.get(TeamMember, DEV)
+        member.effort = member_effort
+        stored = await session.get(AgentChat, chat.id)
+        stored.agent_session_id = 'previous-session'
+        session.add(stored)
+    updated = await chats.chats.set_model(chat.id, 'antigravity', 'fixed-model', effort=None)
+    assert updated.effort is None
+    assert updated.agent_session_id == ('previous-session' if member_effort else None)
 
 
 async def test_a_chat_above_the_project_keeps_the_project_as_a_write_root(chats: AppContext) -> None:
@@ -593,6 +632,7 @@ def test_the_chat_endpoints(client) -> None:
     assert created.status_code == 201, created.text
     chat = created.json()
     assert chat["is_running"] is False and chat["title"] == ""
+    assert chat["effort"] is None
 
     chosen = client.patch(f"/api/chats/{chat['id']}/model", json={
         "agent_backend": "chat_alt", "model": "alt-model",
@@ -621,6 +661,13 @@ def test_the_chat_endpoints(client) -> None:
     assert [m["kind"] for m in detail["messages"]] == ["text", "text", "result"]
     assert detail["agent_session_id"] == "chat_sess"
 
+    effort_only = client.patch(f"/api/chats/{chat['id']}/model", json={"effort": "high"})
+    assert effort_only.status_code == 200, effort_only.text
+    selected = effort_only.json()
+    assert (selected["agent_backend"], selected["model"], selected["effort"], selected["agent_session_id"]) == (
+        "chat_alt", "alt-model", "high", "chat_sess",
+    )
+
     empty = client.post(f"/api/chats/{chat['id']}/messages", json={"text": "   "})
     assert empty.status_code == 400
     assert client.get("/api/chats/nope").status_code == 404
@@ -630,6 +677,45 @@ def test_the_chat_endpoints(client) -> None:
     assert client.delete(f"/api/chats/{chat['id']}").json()["deleted"] is True
     assert client.delete(f"/api/chats/{chat['id']}").status_code == 404
     assert ctx.jobs.get(chat["id"]) is None
+
+
+def test_chat_runtime_overrides_are_persisted_and_independent_over_http(client):
+    response = client.post('/api/chats', json={
+        'member_id': DEV, 'agent_backend': 'chat_alt', 'model': ' new.model_1 ', 'effort': 'high',
+    })
+    assert response.status_code == 201, response.text
+    chat = response.json()
+    assert (chat['agent_backend'], chat['model'], chat['effort']) == ('chat_alt', 'new.model_1', 'high')
+    path = f'/api/chats/{chat["id"]}'
+    assert client.get(path).json()['effort'] == 'high'
+    assert client.get('/api/chats').json()[0]['effort'] == 'high'
+
+    # Existing model-only clients leave the new setting unchanged.
+    response = client.patch(f'{path}/model', json={'agent_backend': 'chat_alt', 'model': 'auto'})
+    assert response.status_code == 200, response.text
+    assert (response.json()['model'], response.json()['effort']) == ('auto', 'high')
+
+    for effort in ('auto', None):
+        response = client.patch(f'{path}/model', json={'effort': effort})
+        assert response.status_code == 200, response.text
+        updated = response.json()
+        assert (updated['agent_backend'], updated['model'], updated['effort']) == ('chat_alt', 'auto', effort)
+        assert client.get(path).json()['effort'] == effort
+
+    # An old call clearing the model override still clears the backend and model.
+    response = client.patch(f'{path}/model', json={})
+    assert response.status_code == 200, response.text
+    assert (response.json()['agent_backend'], response.json()['model']) == (None, None)
+
+
+@pytest.mark.parametrize('invalid', [{'effort': 'huge'}, {'model': 'bad/model'}, {'agent_backend': 'unknown'}])
+def test_invalid_chat_runtime_overrides_do_not_write(client, invalid):
+    created = client.post('/api/chats', json={'member_id': DEV, 'effort': 'medium'})
+    path = f'/api/chats/{created.json()["id"]}'
+    assert client.post('/api/chats', json={'member_id': DEV, **invalid}).status_code == 400
+    assert client.patch(f'{path}/model', json=invalid).status_code == 400
+    assert len(client.get('/api/chats').json()) == 1
+    assert client.get(path).json()['effort'] == 'medium'
 
 
 async def test_chat_counter_is_replaced_not_appended(chats: AppContext):

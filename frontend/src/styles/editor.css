@@ -15,11 +15,11 @@
   scroll-padding-top: var(--vxs-space-4);
   /* Room to bring the last line up to the middle of the pane, on the scroller rather than at
      the foot of the column. */
-  padding-bottom: 40vh;
+  padding-bottom: var(--vxs-doc-bottom-space, 40vh);
   /* What the gutter occupies, declared once and read by both the thing that reserves the
-     room and the thing that sits in it. Two buttons of 1.25rem, their 1px gap, and a little
-     air. Keeping it in one place is the whole lesson of the bug below. */
-  --vxs-doc-gutter-reserve: 2.75rem;
+     room and the thing that sits in it. Two 24px buttons with separated hit areas and a little breathing room. The
+     gutter is hover-driven; the block menu also has a keyboard entry point. */
+  --vxs-doc-gutter-reserve: 3.5rem;
 }
 
 /* §4.10: a fixed, centred column, with room in the margins for the gutter and the drag
@@ -31,7 +31,9 @@
      no margin for the gutter to sit in and it lands on the first characters of every line —
      which is what a 32px padding against a 44px gutter did. Wide enough and the centring
      provides the room anyway; this only bites once the column stops reaching its maximum. */
-  padding: var(--vxs-space-5) max(var(--vxs-space-6), calc(var(--vxs-doc-gutter-reserve) + var(--vxs-space-1)));
+  --vxs-doc-column-inset: max(var(--vxs-space-6), calc(var(--vxs-doc-gutter-reserve) + var(--vxs-space-1)));
+  padding-block: var(--vxs-space-5);
+  padding-inline: var(--vxs-doc-column-inset) var(--vxs-doc-column-end-inset, var(--vxs-doc-column-inset));
   /* The reading size. Declared here rather than inherited, because a document is prose and
      the app around it is chrome: unset, it is one point *above* whatever the §7 density
      knob makes `--vxs-text-size`, and the Documents header's stepper overrides that with
@@ -58,6 +60,19 @@
 .block-editor {
   outline: none;
   max-width: none;
+}
+
+/* §7: prose shares its leading edge with the gutter and structured blocks.
+   Keep that edge stable when the user inserts a table, code block or image. */
+@media (width >= 1200px) {
+  .block-editor > :is(p, ul, ol, blockquote):not(:has(table, pre, .doc-image)) {
+    max-inline-size: var(--vxs-page-prose-max, 75ch);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (width >= 1600px) {
+  .block-editor-column { max-inline-size: 84rem; }
 }
 
 .block-editor :is(h1, h2, h3, h4, h5, h6):first-child {
@@ -91,7 +106,18 @@
 }
 
 .block-editor ul[data-type='taskList'] > li > label {
+  display: inline-grid;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  place-items: center;
   flex: none;
+}
+
+@media (pointer: coarse) {
+  .block-editor ul[data-type='taskList'] > li > label {
+    min-inline-size: var(--vxs-control-touch);
+    min-block-size: var(--vxs-control-touch);
+  }
 }
 
 .block-editor ul[data-type='taskList'] > li > div {
@@ -103,11 +129,6 @@
    "no block gap inside a list item" rule does not reach it. */
 .block-editor ul[data-type='taskList'] > li > div > :is(p, ul, ol) {
   margin: 0;
-}
-
-.block-editor ul[data-type='taskList'] input[type='checkbox'] {
-  accent-color: var(--vxs-accent);
-  cursor: pointer;
 }
 
 .block-editor ul[data-type='taskList'] > li[data-checked='true'] > div {
@@ -136,7 +157,7 @@
 }
 
 .block-editor .wiki-link-resolved {
-  color: var(--vxs-accent);
+  color: var(--vxs-control-primary);
   border-bottom: 1px solid var(--vxs-accent-border);
 }
 
@@ -190,7 +211,7 @@
 /* The width control a selected picture carries (§3.4): a slider written to the file as
    `{width=…}`. Over the picture rather than under it, so selecting one does not push the text
    below it down; and on a scrim of its own, because it has to read on any picture in either
-   theme, where a `--vxs-bg-*` surface would be the document's own grey over a photograph.
+   theme. The common opaque menu surface isolates the controls from the picture.
 
    Pinned to the picture's top-left corner at a fixed width, and never sized or placed by the
    picture: the picture changes size under it while it is dragged. The first version sat centred
@@ -207,9 +228,7 @@
   gap: var(--vxs-space-2);
   width: 15rem;
   padding: var(--vxs-space-1) var(--vxs-space-2);
-  border-radius: var(--vxs-radius-pill);
-  background: color-mix(in srgb, var(--vxs-gray-950) 72%, transparent);
-  color: var(--vxs-white);
+
   font-family: var(--vxs-font-sans);
   font-size: var(--vxs-text-small);
   line-height: 1.2;
@@ -221,8 +240,6 @@
 .block-editor .doc-image-size-range {
   flex: 1;
   min-width: 0;
-  accent-color: var(--vxs-accent);
-  cursor: pointer;
 }
 
 .block-editor .doc-image-size-value {
@@ -231,22 +248,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.block-editor .doc-image-size-reset {
-  display: grid;
-  place-items: center;
-  padding: 2px;
-  border-radius: var(--vxs-radius-sm);
-  opacity: 0.85;
-}
-
-.block-editor .doc-image-size-reset:hover:not(:disabled) {
-  opacity: 1;
-  background: color-mix(in srgb, var(--vxs-white) 16%, transparent);
-}
-
-.block-editor .doc-image-size-reset:disabled {
-  opacity: 0.35;
-  cursor: default;
+/* The native slider keeps its steps and keyboard/pointer behaviour. Blink has no
+   range-progress pseudo (unlike Firefox); local adapters provide the current fraction. */
+input.vxs-slider[type='range']::-webkit-slider-runnable-track {
+  background-image: linear-gradient(to right, var(--vxs-control-primary) var(--vxs-slider-position, 0%), transparent 0);
 }
 
 /* A file is being dragged over the document. On the scroller rather than the column, because
@@ -281,7 +286,7 @@
 }
 
 .block-editor .doc-image-remote {
-  color: var(--vxs-accent);
+  color: var(--vxs-control-primary);
   border-bottom: 1px solid var(--vxs-accent-border);
 }
 
@@ -367,20 +372,12 @@
 }
 
 .block-editor .toggle-chevron {
-  display: grid;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.5rem;
   margin-top: 0.05em;
-  border-radius: var(--vxs-radius-sm);
-  color: var(--vxs-text-faint);
+}
+.block-editor .toggle-chevron > svg {
   transition: transform var(--vxs-motion-fast) var(--vxs-ease-out);
 }
-.block-editor .toggle-chevron:hover {
-  background: var(--vxs-bg-hover);
-  color: var(--vxs-text-primary);
-}
-.block-editor .toggle.is-open .toggle-chevron {
+.block-editor .toggle.is-open .toggle-chevron > svg {
   transform: rotate(90deg);
 }
 
@@ -458,7 +455,7 @@
   left: max(var(--vxs-space-1), calc(var(--vxs-doc-column-left, 0px) - var(--vxs-doc-gutter-reserve)));
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   opacity: 0;
   /* On the app's quick beat and linear, like every other fade of colour (the motion section of
      `base.css`): the gutter comes up under the pointer on every row it crosses, so its arrival
@@ -488,25 +485,11 @@
   }
 }
 
-.block-gutter-button {
-  display: grid;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.5rem;
-  border-radius: var(--vxs-radius-sm);
-  color: var(--vxs-text-faint);
-}
-
-.block-gutter-button:hover {
-  background: var(--vxs-bg-hover);
-  color: var(--vxs-text-primary);
-}
-
-/* §10: the gutter is reachable by keyboard, and the focus ring has to be visible. */
-.block-gutter-button:focus-visible {
-  outline: 2px solid var(--vxs-accent);
-  outline-offset: 1px;
-  color: var(--vxs-text-primary);
+.block-gutter .block-gutter-button {
+  inline-size: 24px;
+  min-inline-size: 24px;
+  block-size: 28px;
+  min-block-size: 28px;
 }
 
 .block-gutter-handle {
@@ -525,7 +508,7 @@ body.is-dragging-block * {
   position: absolute;
   height: 2px;
   border-radius: 1px;
-  background: var(--vxs-accent);
+  background: var(--vxs-control-primary);
   pointer-events: none;
   z-index: 5;
 }
@@ -550,10 +533,6 @@ body.is-dragging-block * {
 
 .block-drag-count {
   margin-left: var(--vxs-space-2);
-  padding: 0 0.35em;
-  border-radius: var(--vxs-radius-sm);
-  background: var(--vxs-accent);
-  color: var(--vxs-text-on-accent);
 }
 
 .block-editor .block-dragging {
@@ -585,11 +564,8 @@ body.is-dragging-block * {
   position: fixed;
   z-index: 50;
   width: 19rem;
+  max-width: calc(100dvw - 1rem);
   overflow: hidden;
-  border: 1px solid var(--vxs-border);
-  border-radius: var(--vxs-radius-lg);
-  background: var(--vxs-bg-elevated);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
 }
 
 .slash-menu-list {
@@ -606,23 +582,11 @@ body.is-dragging-block * {
   color: var(--vxs-text-faint);
 }
 
-.slash-menu-item {
+.slash-menu-item, .block-menu-item {
   display: flex;
   width: 100%;
   align-items: center;
   gap: var(--vxs-space-2);
-  padding: var(--vxs-space-1) var(--vxs-space-2);
-  text-align: left;
-  color: var(--vxs-text-secondary);
-}
-
-.slash-menu-item:hover {
-  background: var(--vxs-bg-hover);
-}
-
-.slash-menu-item.is-active {
-  background: var(--vxs-accent-soft);
-  color: var(--vxs-text-primary);
 }
 
 .slash-menu-icon {
@@ -654,48 +618,18 @@ body.is-dragging-block * {
   z-index: 50;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 1px;
   padding: var(--vxs-space-1);
   transform: translateX(-50%);
-  border: 1px solid var(--vxs-border);
-  border-radius: var(--vxs-radius-md);
-  background: var(--vxs-bg-elevated);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
-}
-
-.selection-toolbar-button {
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: var(--vxs-radius-sm);
-  color: var(--vxs-text-muted);
-}
-
-.selection-toolbar-button:hover {
-  background: var(--vxs-bg-hover);
-  color: var(--vxs-text-primary);
-}
-
-.selection-toolbar-button.is-active {
-  background: var(--vxs-accent-soft);
-  color: var(--vxs-text-primary);
-}
-
-.selection-toolbar-button:focus-visible {
-  outline: 2px solid var(--vxs-accent);
-  outline-offset: 1px;
+  max-width: calc(100dvw - 1rem);
 }
 
 /* The picker's own button, tinted by the colour the selection already carries. `is-active`
    would say only "there is one"; the tint says which, without opening the strip. */
-.selection-toolbar-color.is-active {
+.selection-toolbar-color.is-active > svg {
   color: var(--vxs-md-color);
 }
-.selection-toolbar-color.is-active:hover {
-  color: var(--vxs-md-color);
-}
-
 .selection-toolbar-link {
   display: flex;
   align-items: center;
@@ -706,60 +640,28 @@ body.is-dragging-block * {
    at 1.25rem come to about 17rem — narrower than the link field beside it. */
 .selection-toolbar-colors {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--vxs-space-1);
   padding: 0 var(--vxs-space-1);
 }
 
-.selection-toolbar-swatch {
-  display: grid;
+.selection-toolbar-swatch, .tree-menu-swatch {
+  display: inline-grid;
   place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: var(--vxs-radius-pill);
-  background: var(--vxs-md-color);
-  /* A transparent ring at rest, so selecting a colour does not move the swatches. */
-  box-shadow: 0 0 0 2px transparent;
+  flex: none;
 }
 
-.selection-toolbar-swatch:hover {
-  box-shadow: 0 0 0 2px var(--vxs-border-strong);
-}
-
-.selection-toolbar-swatch.is-active {
-  box-shadow: 0 0 0 2px var(--vxs-text-primary);
-}
-
-.selection-toolbar-swatch:focus-visible {
-  outline: 2px solid var(--vxs-accent);
-  outline-offset: 1px;
-}
-
-/* "No colour" is the one control with no colour to show, so it is drawn as a control. */
-.selection-toolbar-swatch-none {
-  background: var(--vxs-bg-inset);
-  border: 1px solid var(--vxs-border);
-  color: var(--vxs-text-muted);
+@media (pointer: fine) {
+  .selection-toolbar-swatch.vxs-swatch, .tree-menu-swatch.vxs-swatch {
+    inline-size: 24px;
+    min-block-size: 24px;
+  }
 }
 
 .selection-toolbar-input {
   width: 16rem;
-  padding: 0.15rem var(--vxs-space-2);
-  border: 1px solid var(--vxs-border);
-  border-radius: var(--vxs-radius-sm);
-  background: var(--vxs-bg-inset);
-  outline: none;
-}
-
-.selection-toolbar-input:focus {
-  border-color: var(--vxs-accent);
-}
-
-.selection-toolbar-apply {
-  padding: 0.15rem var(--vxs-space-2);
-  border-radius: var(--vxs-radius-sm);
-  background: var(--vxs-accent);
-  color: var(--vxs-text-on-accent);
+  min-inline-size: 0;
 }
 
 .selection-toolbar-divider {
@@ -767,21 +669,6 @@ body.is-dragging-block * {
   height: 1.25rem;
   margin: 0 var(--vxs-space-1);
   background: var(--vxs-border);
-}
-
-.selection-toolbar-turn {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  height: 1.75rem;
-  padding: 0 var(--vxs-space-2);
-  border-radius: var(--vxs-radius-sm);
-  color: var(--vxs-text-muted);
-}
-
-.selection-toolbar-turn:hover {
-  background: var(--vxs-bg-hover);
-  color: var(--vxs-text-primary);
 }
 
 /* ------------------------------------------------------------------ block menu (§4.5) */
@@ -795,14 +682,10 @@ body.is-dragging-block * {
 .block-menu {
   position: fixed;
   z-index: 56;
-  width: 14.5rem;
-  max-height: min(24rem, 80vh);
+  width: 16rem;
+  max-width: calc(100dvw - 1rem);
+  max-height: min(24rem, calc(100dvh - 1rem));
   overflow-y: auto;
-  padding-bottom: var(--vxs-space-1);
-  border: 1px solid var(--vxs-border);
-  border-radius: var(--vxs-radius-lg);
-  background: var(--vxs-bg-elevated);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
 }
 
 .block-menu-title {
@@ -817,33 +700,6 @@ body.is-dragging-block * {
   margin-top: var(--vxs-space-1);
   padding-top: var(--vxs-space-1);
   border-top: 1px solid var(--vxs-border-subtle);
-}
-
-.block-menu-item {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: var(--vxs-space-2);
-  padding: var(--vxs-space-1) var(--vxs-space-2);
-  text-align: left;
-  color: var(--vxs-text-secondary);
-}
-
-.block-menu-item:hover,
-.block-menu-item:focus-visible {
-  background: var(--vxs-bg-hover);
-  color: var(--vxs-text-primary);
-  outline: none;
-}
-
-.block-menu-item.is-danger:hover,
-.block-menu-item.is-danger:focus-visible {
-  background: var(--vxs-danger-soft);
-  color: var(--vxs-danger);
-}
-
-.block-menu-item.is-current {
-  color: var(--vxs-accent);
 }
 
 .block-menu-label {
@@ -893,19 +749,9 @@ body.is-dragging-block * {
 }
 
 .block-menu-control {
-  flex: 1 1 auto;
+  flex: 1 1 8rem;
   min-width: 0;
-  padding: 0.1rem var(--vxs-space-1);
-  border: 1px solid var(--vxs-border);
-  border-radius: var(--vxs-radius-sm);
-  background: var(--vxs-bg-inset);
-  color: var(--vxs-text-primary);
-  outline: none;
 }
-.block-menu-control:focus {
-  border-color: var(--vxs-accent);
-}
-
 .block-menu-options {
   flex: 1 1 100%;
   max-height: 9rem;
@@ -916,39 +762,10 @@ body.is-dragging-block * {
 .block-menu-option {
   display: block;
   width: 100%;
-  padding: 0.1rem var(--vxs-space-1);
-  text-align: left;
-  border-radius: var(--vxs-radius-sm);
-  color: var(--vxs-text-secondary);
 }
-.block-menu-option:hover {
-  background: var(--vxs-bg-hover);
-}
-.block-menu-option.is-current {
-  color: var(--vxs-accent);
-}
-
-.block-menu-switch input {
-  accent-color: var(--vxs-accent);
-  cursor: pointer;
-}
-
 .block-menu-buttons {
   display: flex;
   gap: var(--vxs-space-1);
-}
-
-.block-menu-small {
-  padding: 0.1rem var(--vxs-space-1);
-  border: 1px solid var(--vxs-border);
-  border-radius: var(--vxs-radius-sm);
-  color: var(--vxs-text-muted);
-}
-.block-menu-small:hover,
-.block-menu-small:focus-visible {
-  background: var(--vxs-bg-hover);
-  color: var(--vxs-text-primary);
-  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -971,7 +788,7 @@ body.is-dragging-block * {
 
 /* §4.10 */
 @media (prefers-reduced-motion: reduce) {
-  .block-editor .toggle-chevron {
+  .block-editor .toggle-chevron > svg {
     transition: none;
   }
   .block-gutter {

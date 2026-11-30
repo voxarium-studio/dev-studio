@@ -1,7 +1,7 @@
 {
   "name": "voxarium-studio",
   "productName": "Voxarium Studio",
-  "version": "5.0.0",
+  "version": "6.2.0",
   "description": "AI game development studio",
   "author": "Voxarium Studio",
   "license": "MIT",
@@ -26,7 +26,7 @@
       "ru"
     ],
     "directories": {
-      "output": "dist"
+      "output": "dist/windows"
     },
     "files": [
       "main.cjs",

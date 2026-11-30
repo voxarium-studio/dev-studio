@@ -1,0 +1,85 @@
+# Used by the repository's build.sh (dev spec §2.5).
+pkgname=voxarium-studio
+pkgver=${STUDIO_PKGVER:?Run build.sh from the Voxarium Studio checkout}
+pkgrel=${STUDIO_PKGREL:-1}
+pkgdesc='Local workspace for AI-assisted game development'
+arch=('x86_64')
+url='https://voxarium.studio/studio/'
+license=('MIT')
+depends=('bash' 'ca-certificates' 'gcc-libs' 'glibc')
+makedepends=('git' 'nodejs>=22.12' 'npm' 'uv')
+optdepends=('git: Git projects and worktrees' 'npm: install JavaScript-based agent CLIs')
+# Preserve the bundled interpreter and vendor executables as supplied upstream.
+options=('!strip' '!debug' '!lto')
+
+build() {
+    local checkout="$startdir/source"
+    local runtime="$srcdir/runtime"
+    local python="$runtime/python/bin/python3.12"
+    local download="$srcdir/python-download"
+
+    npm --prefix "$checkout/frontend" ci --no-audit --no-fund
+    npm --prefix "$checkout/frontend" run build
+
+    uv python install 3.12 --install-dir "$download" --no-bin
+    local downloaded_python python_source
+    downloaded_python=$(UV_PYTHON_INSTALL_DIR="$download" uv python find --managed-python 3.12)
+    downloaded_python=$(realpath -e -- "$downloaded_python")
+    python_source=$(dirname -- "$(dirname -- "$downloaded_python")")
+    mkdir -p "$runtime"
+    cp -a -- "$python_source" "$runtime/python"
+
+    uv build --wheel --python "$python" --out-dir "$srcdir/wheels" "$checkout/backend"
+    uv export --project "$checkout/backend" --locked --extra teams --no-dev --no-emit-project \
+        --quiet --output-file "$srcdir/requirements.txt"
+    uv pip install --python "$python" --break-system-packages --link-mode copy --no-deps \
+        --require-hashes -r "$srcdir/requirements.txt"
+    uv pip install --python "$python" --break-system-packages --link-mode copy --no-deps \
+        "$srcdir"/wheels/voxarium_studio-*.whl
+
+    # uv records the download prefix in sysconfig. Python extension builds need the
+    # headers and libraries under the installed prefix after pacman moves the runtime.
+    "$python" -I -B - "$python_source" "/usr/lib/$pkgname/python" <<'PYTHON'
+from pathlib import Path
+import sys
+import sysconfig
+
+download, installed = (path.encode() for path in sys.argv[1:])
+for config in Path(sysconfig.get_path("stdlib")).glob("_sysconfigdata_*.py"):
+    config.write_bytes(config.read_bytes().replace(download, installed))
+PYTHON
+    "$python" -I -B "$checkout/desktop/scripts/strip-build-paths.py" "$runtime" "$startdir" "$HOME"
+}
+
+check() {
+    "$srcdir/runtime/python/bin/python3.12" -I -B - "$srcdir/runtime/python" <<'PYTHON'
+import json
+import sys
+
+import claude_agent_sdk
+from voxarium_studio.build_info import build_info
+from voxarium_studio.main import static_dir
+from voxarium_studio.plugins.loader import builtin_plugins_dir
+
+assert sys.prefix == sys.argv[1], (sys.prefix, sys.argv[1])
+static = static_dir()
+assert static and (static / "index.html").is_file(), "Built SPA is missing"
+plugins = builtin_plugins_dir()
+assert plugins and (plugins / "core" / "plugin.yaml").is_file(), "Built-in plugins are missing"
+build = build_info()
+frontend = json.loads((static / "studio-version.json").read_text())["version"]
+assert build.source == "stamp" and build.version == frontend, (build, frontend)
+PYTHON
+}
+
+package() {
+    install -d "$pkgdir/usr/lib/$pkgname"
+    cp -a -- "$srcdir/runtime/python" "$pkgdir/usr/lib/$pkgname/python"
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/voxarium_studio" <<'LAUNCHER'
+#!/bin/sh
+runtime=/usr/lib/voxarium-studio/python
+PATH="$runtime/bin:$PATH"
+export PATH
+exec "$runtime/bin/python3.12" -I -B -m voxarium_studio.cli "$@"
+LAUNCHER
+}

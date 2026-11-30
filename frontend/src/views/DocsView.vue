@@ -25,6 +25,7 @@
 import {
   AArrowDown,
   AArrowUp,
+  ArrowLeft,
   FilePlus2,
   FileText,
   PanelRight,
@@ -42,6 +43,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  useId,
   shallowRef,
   watch,
 } from "vue";
@@ -98,6 +100,38 @@ const route = useRoute();
 const router = useRouter();
 
 const showPanel = ref(true);
+const sidePanelId = useId();
+const workspaceId = useId();
+const compact = ref(false);
+const detailActive = ref(Boolean(docs.open));
+const showListPane = computed(() => compact.value && (!detailActive.value || !docs.open));
+const listScroller = ref<HTMLElement | null>(null);
+const backToList = ref<HTMLButtonElement | null>(null);
+let listOrigin: HTMLElement | null = null;
+
+function setCompact(value: boolean) {
+  if (value && listScroller.value?.closest('aside')?.contains(document.activeElement)) detailActive.value = false;
+  compact.value = value;
+}
+
+async function showDocumentPane() {
+  if (listScroller.value?.contains(document.activeElement)) listOrigin = document.activeElement as HTMLElement;
+  detailActive.value = true;
+  if (compact.value) {
+    await nextTick();
+    backToList.value?.focus({ preventScroll: true });
+  }
+}
+
+async function showDocumentList() {
+  // Returning to the tree is not selecting a different document: keep its binding,
+  // editor, selection and pending changes intact (§10.4 and §16.4).
+  detailActive.value = false;
+  await nextTick();
+  const target = listOrigin?.isConnected ? listOrigin : listScroller.value;
+  target?.focus({ preventScroll: true });
+}
+
 const headings = ref<Heading[]>([]);
 const activeHeading = ref<number | null>(null);
 
@@ -812,6 +846,7 @@ useDesktopPageTarget("/documents", async (page, current) => {
     if (pendingSelection?.path === path) await pendingSelection.promise;
     else if (docs.open?.path !== path) await select(path);
     current();
+    if (docs.open?.path === path && !docs.error) detailActive.value = true;
     return alive && docs.open?.path === path && !docs.error;
   }
   if (docs.open || pendingSelection) {
@@ -918,6 +953,7 @@ function select(path: string): Promise<void> {
     if (!alive || pendingSelection !== selection) return;
     headings.value = [];
     activeHeading.value = null;
+    if (docs.open?.path === path && !docs.error) await showDocumentPane();
   })().finally(() => {
     if (pendingSelection === selection) pendingSelection = null;
   });
@@ -925,8 +961,10 @@ function select(path: string): Promise<void> {
 }
 
 async function open(path: string) {
+  if (listScroller.value?.contains(document.activeElement)) listOrigin = document.activeElement as HTMLElement;
   searchOpen.value = false;
   if (docs.open?.path !== path) await select(path);
+  else await showDocumentPane();
   if (docs.open?.path === path) await router.replace({ name: "docs", query: { path } });
 }
 
@@ -1120,24 +1158,30 @@ async function forceSave() {
 </script>
 
 <template>
-  <div class="flex h-full">
+  <div class="flex h-full min-h-0">
     <SidePane
       :title="t('docs.title')"
       storage-key="voxarium_studio.docs.pane-width"
       :default-width="256"
       :max="480"
+      :detail-active="detailActive && Boolean(docs.open)"
+      @update:compact="setCompact"
     >
       <template #actions>
-        <button
-          class="grid size-6 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-          :title="t('common.search')"
+        <button type="button"
+          class="vxs-icon-btn vxs-icon-btn--compact"
+          :data-vxs-tooltip="t('common.search')"
+          :aria-label="t('common.search')"
+          :aria-expanded="searchOpen"
           @click="((searchOpen = !searchOpen), (creating = false))"
         >
           <Search class="size-3.5" />
         </button>
-        <button
-          class="grid size-6 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-          :title="t('docs.newDocument')"
+        <button type="button"
+          class="vxs-icon-btn vxs-icon-btn--compact"
+          :data-vxs-tooltip="t('docs.newDocument')"
+          :aria-label="t('docs.newDocument')"
+          :aria-expanded="creating"
           @click="((creating = !creating), (searchOpen = false))"
         >
           <FilePlus2 class="size-3.5" />
@@ -1148,6 +1192,18 @@ async function forceSave() {
            these `v-if`s in this component's scope, and slot content is not cached across a
            toggle. -->
       <template #top>
+        <p v-if="showListPane && docs.error" role="alert" class="flex items-center gap-2 bg-danger-soft px-pane py-1 text-danger">
+          <span class="min-w-0 flex-1 break-words">{{ docs.error }}</span>
+          <button type="button" class="vxs-icon-btn vxs-icon-btn--compact shrink-0" :aria-label="t('docs.banner.dismiss')" @click="docs.error = null">
+            <X class="size-3.5" />
+          </button>
+        </p>
+        <div v-if="showListPane && docs.open" class="border-b border-line px-2 py-1">
+          <button type="button" class="vxs-btn vxs-btn--text max-w-full" :aria-controls="workspaceId" @click="showDocumentPane">
+            <FileText class="size-4 shrink-0" aria-hidden="true" />
+            {{ t('common.open') }} <span class="min-w-0 truncate">{{ docs.draftTitle }}</span>
+          </button>
+        </div>
         <form
           v-if="creating"
           class="border-b border-line p-2"
@@ -1155,9 +1211,10 @@ async function forceSave() {
         >
           <input
             v-model="newPath"
+            :aria-label="t('docs.create.nameLabel')"
             autofocus
             placeholder="features/dash.md"
-            class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+            class="vxs-field vxs-compact w-full"
           />
           <p class="mt-1 text-small text-faint">
             <I18nT keypath="docs.pane.createHint">
@@ -1170,9 +1227,10 @@ async function forceSave() {
         <div v-if="searchOpen" class="border-b border-line p-2">
           <input
             :value="docs.query"
+            :aria-label="t('common.search')"
             autofocus
             :placeholder="t('docs.pane.searchPlaceholder')"
-            class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+            class="vxs-field vxs-compact vxs-field--search w-full"
             @input="docs.search(($event.target as HTMLInputElement).value)"
           />
         </div>
@@ -1181,12 +1239,12 @@ async function forceSave() {
       <!-- The scroller stays in this view rather than inside `SidePane`, as it does in the
            Explorer: slot content is compiled here, so a wrapper with `overflow-auto` in the
            container would move the scroll off the element the caller owns. -->
-      <div class="min-h-0 flex-1 overflow-auto py-1">
+      <div ref="listScroller" class="min-h-0 flex-1 overflow-auto py-1" tabindex="-1" role="region" :aria-label="t('docs.title')">
         <template v-if="searchOpen && docs.query.trim()">
-          <button
+          <button type="button"
             v-for="result in docs.results"
             :key="result.path"
-            class="vxs-row block w-full px-3 py-1.5 text-left hover:bg-hover"
+            class="vxs-list-action block w-full text-left"
             @click="open(result.path)"
           >
             <span class="block truncate font-medium">{{ result.title }}</span>
@@ -1225,15 +1283,21 @@ async function forceSave() {
       </div>
     </SidePane>
 
-    <section class="flex min-w-0 flex-1 flex-col">
+    <section v-show="!showListPane" :id="workspaceId" :aria-label="docs.open ? docs.draftTitle : t('docs.title')" class="docs-workspace flex min-h-0 min-w-0 flex-1 flex-col">
+      <div v-show="compact" class="shrink-0 border-b border-line px-2 py-1">
+        <button ref="backToList" type="button" class="vxs-btn vxs-btn--text" @click="showDocumentList">
+          <ArrowLeft class="size-4" aria-hidden="true" /> {{ t('docs.title') }}
+        </button>
+      </div>
       <p
         v-if="docs.error"
         class="flex shrink-0 items-center gap-2 bg-danger-soft px-pane py-1 text-danger"
       >
         <span class="min-w-0 flex-1">{{ docs.error }}</span>
-        <button
-          class="shrink-0"
-          :title="t('docs.banner.dismiss')"
+        <button type="button"
+          class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+          :data-vxs-tooltip="t('docs.banner.dismiss')"
+          :aria-label="t('docs.banner.dismiss')"
           @click="docs.error = null"
         >
           <X class="size-3.5" />
@@ -1244,19 +1308,19 @@ async function forceSave() {
            nothing they have on screen is lost either way. -->
       <p
         v-if="docs.staleOnDisk"
-        class="flex shrink-0 items-center gap-2 bg-warning-soft px-pane py-1"
+        class="flex shrink-0 flex-wrap items-center gap-2 bg-warning-soft px-pane py-1"
       >
         <span class="min-w-0 flex-1">
           {{ t("docs.banner.changedOnDisk") }}
         </span>
-        <button
-          class="flex shrink-0 items-center gap-1 rounded-sm border border-line px-1.5 py-0.5 hover:bg-hover"
+        <button type="button"
+          class="vxs-btn vxs-btn--outlined vxs-compact shrink-0"
           @click="reload"
         >
           <RotateCw class="size-3" /> {{ t("common.reload") }}
         </button>
-        <button
-          class="flex shrink-0 items-center gap-1 rounded-sm border border-line px-1.5 py-0.5 hover:bg-hover"
+        <button type="button"
+          class="vxs-btn vxs-btn--tonal vxs-compact shrink-0"
           @click="forceSave"
         >
           <Save class="size-3" /> {{ t("docs.banner.keepMine") }}
@@ -1266,162 +1330,184 @@ async function forceSave() {
       <template v-if="docs.open">
         <p v-if="materializationError" role="status" class="shrink-0 bg-danger-soft px-pane py-1 text-danger">{{ materializationError }}</p>
         <header
-          class="vxs-pane flex shrink-0 items-center gap-2 border-b border-pane px-pane py-2"
+          class="docs-header vxs-pane flex shrink-0 flex-wrap items-center gap-2 border-b border-pane px-pane py-2"
         >
-          <div class="min-w-0 flex-1">
-            <form v-if="renaming" @submit.prevent="rename">
-              <input
-                v-model="renamePath"
-                autofocus
-                class="w-full rounded-md border border-line bg-inset px-2 py-0.5 font-mono outline-none focus:border-accent"
-                @keydown.esc="renaming = false"
-                @blur="rename"
-              />
-            </form>
-            <template v-else>
-              <p class="truncate font-medium">{{ docs.draftTitle }}</p>
-              <button
-                class="truncate font-mono text-small text-faint hover:text-muted"
-                :title="t('docs.header.renameOrMove')"
-                @click="startRename"
+          <div class="docs-header-info flex min-w-0 items-center gap-2">
+            <div class="min-w-0 flex-1">
+              <form v-if="renaming" @submit.prevent="rename">
+                <input
+                  v-model="renamePath"
+                  :aria-label="t('docs.header.renameOrMove')"
+                  autofocus
+                  class="vxs-field vxs-compact w-full font-mono"
+                  @keydown.esc="renaming = false"
+                  @blur="rename"
+                />
+              </form>
+              <template v-else>
+                <h2 class="vxs-type-title truncate">{{ docs.draftTitle }}</h2>
+                <button type="button"
+                  class="vxs-btn vxs-btn--text vxs-compact max-w-full font-mono"
+                  :data-vxs-tooltip="t('docs.header.renameOrMove')"
+                  :aria-label="t('docs.header.renameOrMove')"
+                  @click="startRename"
+                >
+                  <span class="min-w-0 truncate">{{ docs.open.path }}</span>
+                </button>
+              </template>
+            </div>
+
+            <!-- §7: the indicator says what the file is doing, next to when it last changed. -->
+            <span
+              class="docs-save-status min-w-0 text-small"
+              :class="docs.saveState === 'failed' ? 'text-danger' : 'text-faint'"
+              :data-vxs-tooltip="docs.saveError ?? formatTime(docs.open.updated_at)"
+            >
+              {{ t(SAVE_LABELS[docs.saveState]) }}
+              <template v-if="docs.saveState === 'saved'">
+                · {{ formatTime(docs.open.updated_at) }}</template
               >
-                {{ docs.open.path }}
+            </span>
+          </div>
+
+          <div class="docs-header-actions flex min-w-0 flex-wrap items-center gap-2">
+            <!-- Who else is editing this document right now (dev spec §16.4). Each in the
+                 colour their cursor is drawn in, so a caret in the text can be put to a name. -->
+            <div
+              v-if="room"
+              class="flex max-w-full flex-wrap items-center gap-1"
+              role="group"
+              :aria-label="t('sync.room.label')"
+            >
+              <span
+                class="flex items-center gap-1 text-small text-faint"
+                :data-vxs-tooltip="t('sync.room.liveHint')"
+              >
+                <span class="size-1.5 rounded-full bg-success" />
+                {{ t("sync.room.live") }}
+              </span>
+              <span
+                v-for="peer in roomPeers"
+                :key="peer.id"
+                class="collab-avatar"
+                :style="{ backgroundColor: peer.color }"
+                :data-vxs-tooltip="peer.name"
+              >
+                {{ peer.name.slice(0, 1).toUpperCase() }}
+              </span>
+            </div>
+
+            <!-- The reading size, next to the document it applies to rather than buried in
+                 Settings — it is changed while reading, not while configuring. -->
+            <div
+              class="flex shrink-0 items-center gap-0.5"
+              role="group"
+              :aria-label="t('docs.textSize.label')"
+            >
+              <button type="button"
+                class="vxs-icon-btn vxs-icon-btn--compact"
+                :disabled="textSize <= FONT_SIZE.min"
+                :data-vxs-tooltip="t('docs.textSize.smaller')"
+                :aria-label="t('docs.textSize.smaller')"
+                @click="docs.setFontSize(textSize - 1)"
+              >
+                <AArrowDown class="size-3.5" />
               </button>
-            </template>
-          </div>
+              <button type="button"
+                class="vxs-btn vxs-btn--text vxs-compact w-8 self-stretch tabular-nums"
+                :data-vxs-tooltip="
+                  docs.fontSize === null
+                    ? t('docs.textSize.following', { size: textSize })
+                    : t('docs.textSize.picked', { size: textSize })
+                "
+                :aria-label="
+                  docs.fontSize === null
+                    ? t('docs.textSize.following', { size: textSize })
+                    : t('docs.textSize.picked', { size: textSize })
+                "
+                @click="docs.setFontSize(null)"
+              >
+                {{ textSize }}
+              </button>
+              <button type="button"
+                class="vxs-icon-btn vxs-icon-btn--compact"
+                :disabled="textSize >= FONT_SIZE.max"
+                :data-vxs-tooltip="t('docs.textSize.larger')"
+                :aria-label="t('docs.textSize.larger')"
+                @click="docs.setFontSize(textSize + 1)"
+              >
+                <AArrowUp class="size-3.5" />
+              </button>
+            </div>
 
-          <!-- §7: the indicator says what the file is doing, next to when it last changed. -->
-          <span
-            class="shrink-0 text-small"
-            :class="docs.saveState === 'failed' ? 'text-danger' : 'text-faint'"
-            :title="docs.saveError ?? formatTime(docs.open.updated_at)"
-          >
-            {{ t(SAVE_LABELS[docs.saveState]) }}
-            <template v-if="docs.saveState === 'saved'">
-              · {{ formatTime(docs.open.updated_at) }}</template
+            <!-- The leading, beside the size it multiplies. -->
+            <div
+              class="flex shrink-0 items-center gap-0.5"
+              role="group"
+              :aria-label="t('docs.lineSpacing.label')"
             >
-          </span>
+              <button type="button"
+                class="vxs-icon-btn vxs-icon-btn--compact"
+                :disabled="lineHeight <= LINE_HEIGHT.min"
+                :data-vxs-tooltip="t('docs.lineSpacing.tighter')"
+                :aria-label="t('docs.lineSpacing.tighter')"
+                @click="docs.setLineHeight(lineHeight - LINE_HEIGHT.step)"
+              >
+                <Rows4 class="size-3.5" />
+              </button>
+              <button type="button"
+                class="vxs-btn vxs-btn--text vxs-compact w-8 self-stretch tabular-nums"
+                :data-vxs-tooltip="
+                  docs.lineHeight === null
+                    ? t('docs.lineSpacing.following', { value: lineHeightLabel })
+                    : t('docs.lineSpacing.picked', { value: lineHeightLabel })
+                "
+                :aria-label="
+                  docs.lineHeight === null
+                    ? t('docs.lineSpacing.following', { value: lineHeightLabel })
+                    : t('docs.lineSpacing.picked', { value: lineHeightLabel })
+                "
+                @click="docs.setLineHeight(null)"
+              >
+                {{ lineHeightLabel }}
+              </button>
+              <button type="button"
+                class="vxs-icon-btn vxs-icon-btn--compact"
+                :disabled="lineHeight >= LINE_HEIGHT.max"
+                :data-vxs-tooltip="t('docs.lineSpacing.looser')"
+                :aria-label="t('docs.lineSpacing.looser')"
+                @click="docs.setLineHeight(lineHeight + LINE_HEIGHT.step)"
+              >
+                <Rows3 class="size-3.5" />
+              </button>
+            </div>
 
-          <!-- Who else is editing this document right now (dev spec §16.4). Each in the
-               colour their cursor is drawn in, so a caret in the text can be put to a name. -->
-          <div
-            v-if="room"
-            class="flex shrink-0 items-center gap-1"
-            role="group"
-            :aria-label="t('sync.room.label')"
-          >
-            <span
-              class="flex items-center gap-1 text-small text-faint"
-              :title="t('sync.room.liveHint')"
+            <button type="button"
+              class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+              :class="{ 'vxs-icon-btn--tonal': showPanel }"
+              :data-vxs-tooltip="t('docs.header.sidePanel')"
+              :aria-label="t('docs.header.sidePanel')"
+              :aria-expanded="showPanel"
+              :aria-controls="showPanel ? sidePanelId : undefined"
+              @click="showPanel = !showPanel"
             >
-              <span class="size-1.5 rounded-full bg-success" />
-              {{ t("sync.room.live") }}
-            </span>
-            <span
-              v-for="peer in roomPeers"
-              :key="peer.id"
-              class="collab-avatar"
-              :style="{ backgroundColor: peer.color }"
-              :title="peer.name"
-            >
-              {{ peer.name.slice(0, 1).toUpperCase() }}
-            </span>
-          </div>
-
-          <!-- The reading size, next to the document it applies to rather than buried in
-               Settings — it is changed while reading, not while configuring. -->
-          <div
-            class="flex h-7 shrink-0 items-center rounded-md border border-line"
-            role="group"
-            :aria-label="t('docs.textSize.label')"
-          >
-            <button
-              class="grid size-7 place-items-center rounded-l-md text-faint hover:bg-hover hover:text-primary disabled:pointer-events-none disabled:opacity-40"
-              :disabled="textSize <= FONT_SIZE.min"
-              :title="t('docs.textSize.smaller')"
-              @click="docs.setFontSize(textSize - 1)"
-            >
-              <AArrowDown class="size-3.5" />
+              <PanelRight class="size-3.5" />
             </button>
-            <button
-              class="w-8 self-stretch text-small tabular-nums hover:text-primary"
-              :class="docs.fontSize === null ? 'text-faint' : 'text-muted'"
-              :title="
-                docs.fontSize === null
-                  ? t('docs.textSize.following', { size: textSize })
-                  : t('docs.textSize.picked', { size: textSize })
-              "
-              @click="docs.setFontSize(null)"
+            <button type="button"
+              class="vxs-icon-btn vxs-icon-btn--compact vxs-btn--danger shrink-0"
+              :data-vxs-tooltip="t('common.delete')"
+              :aria-label="t('common.delete')"
+              @click="deleteOpen"
             >
-              {{ textSize }}
-            </button>
-            <button
-              class="grid size-7 place-items-center rounded-r-md text-faint hover:bg-hover hover:text-primary disabled:pointer-events-none disabled:opacity-40"
-              :disabled="textSize >= FONT_SIZE.max"
-              :title="t('docs.textSize.larger')"
-              @click="docs.setFontSize(textSize + 1)"
-            >
-              <AArrowUp class="size-3.5" />
-            </button>
-          </div>
-
-          <!-- The leading, beside the size it multiplies. -->
-          <div
-            class="flex h-7 shrink-0 items-center rounded-md border border-line"
-            role="group"
-            :aria-label="t('docs.lineSpacing.label')"
-          >
-            <button
-              class="grid size-7 place-items-center rounded-l-md text-faint hover:bg-hover hover:text-primary disabled:pointer-events-none disabled:opacity-40"
-              :disabled="lineHeight <= LINE_HEIGHT.min"
-              :title="t('docs.lineSpacing.tighter')"
-              @click="docs.setLineHeight(lineHeight - LINE_HEIGHT.step)"
-            >
-              <Rows4 class="size-3.5" />
-            </button>
-            <button
-              class="w-8 self-stretch text-small tabular-nums hover:text-primary"
-              :class="docs.lineHeight === null ? 'text-faint' : 'text-muted'"
-              :title="
-                docs.lineHeight === null
-                  ? t('docs.lineSpacing.following', { value: lineHeightLabel })
-                  : t('docs.lineSpacing.picked', { value: lineHeightLabel })
-              "
-              @click="docs.setLineHeight(null)"
-            >
-              {{ lineHeightLabel }}
-            </button>
-            <button
-              class="grid size-7 place-items-center rounded-r-md text-faint hover:bg-hover hover:text-primary disabled:pointer-events-none disabled:opacity-40"
-              :disabled="lineHeight >= LINE_HEIGHT.max"
-              :title="t('docs.lineSpacing.looser')"
-              @click="docs.setLineHeight(lineHeight + LINE_HEIGHT.step)"
-            >
-              <Rows3 class="size-3.5" />
+              <Trash2 class="size-3.5" />
             </button>
           </div>
-
-          <button
-            class="grid size-7 shrink-0 place-items-center rounded-md border border-line"
-            :class="showPanel ? 'bg-accent-soft' : 'text-faint hover:bg-hover'"
-            :title="t('docs.header.sidePanel')"
-            @click="showPanel = !showPanel"
-          >
-            <PanelRight class="size-3.5" />
-          </button>
-          <button
-            class="grid size-7 shrink-0 place-items-center rounded-md border border-line text-faint hover:bg-hover hover:text-danger"
-            :title="t('common.delete')"
-            @click="deleteOpen"
-          >
-            <Trash2 class="size-3.5" />
-          </button>
         </header>
 
         <!-- The page's one band (`vxs-enter`, §7): the document arrives under its header on a
              navigation here. Around the editor rather than on it, which the `:key` re-mounts
              for every document switched to — that is not a page arriving. -->
-        <div class="vxs-enter flex min-h-0 flex-1">
+        <div class="docs-editor-layout vxs-enter flex min-h-0 flex-1">
           <!-- Not drawn while a room is being asked for (dev spec §16.4): whichever editor
                comes next — the room's or the file's — must be the first one typed into. -->
           <div v-if="joining" class="min-w-0 flex-1" aria-busy="true" />
@@ -1448,6 +1534,7 @@ async function forceSave() {
           />
           <DocSidePanel
             v-if="showPanel"
+            :id="sidePanelId"
             :headings="headings"
             :active="activeHeading"
             :path="docs.open.path"
@@ -1511,3 +1598,66 @@ async function forceSave() {
     />
   </div>
 </template>
+
+<style scoped>
+.docs-workspace {
+  container: docs-workspace / inline-size;
+  /* A very short window may need to scroll the header and editor together, not the tree. */
+  overflow-y: auto;
+}
+
+.docs-header-info {
+  flex: 1 1 10rem;
+}
+
+.docs-save-status {
+  overflow-wrap: anywhere;
+}
+
+.docs-header-actions {
+  max-width: 100%;
+}
+
+.docs-editor-layout {
+  min-height: 9rem;
+}
+
+/* Below the width of the outline plus a readable editor column, dock the same outline
+   below the document. Both scroll independently; no controls or content are swapped out. */
+@container docs-workspace (width < 570px) {
+  .docs-header {
+    padding-inline: var(--vxs-space-3);
+  }
+
+  .docs-header-info {
+    flex-basis: 100%;
+  }
+
+  .docs-header-actions {
+    gap: var(--vxs-space-1);
+  }
+
+  .docs-save-status {
+    max-width: 50%;
+  }
+
+  .docs-editor-layout {
+    flex-direction: column;
+    --vxs-doc-bottom-space: min(32vh, 6rem);
+    --vxs-doc-column-end-inset: var(--vxs-space-4);
+  }
+
+  .doc-side-panel {
+    width: 100%;
+    height: clamp(7rem, 25vh, 13rem);
+    border-left: 0;
+    border-top: 1px solid var(--vxs-border);
+    /* A narrow pane in a desktop window still has two overlaid 48px launchers;
+       a compact window moved them into the navigation row (§6.1). */
+    @media (width >= 600px) { padding-inline-end: calc(96px + var(--vxs-space-4)); }
+  }
+  .docs-editor-layout:has(.doc-side-panel) {
+    min-height: calc(9rem + clamp(7rem, 25vh, 13rem));
+  }
+}
+</style>

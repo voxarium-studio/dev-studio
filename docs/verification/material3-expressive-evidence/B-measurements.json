@@ -1,0 +1,3842 @@
+{
+  "browser": "158.0.8127.88",
+  "origin": "https://studio-fixture.invalid",
+  "configurations": [
+    {
+      "conf": {
+        "width": 1440,
+        "height": 900,
+        "lang": "en",
+        "theme": "dark",
+        "font": 14,
+        "hasTouch": false,
+        "reduce": false
+      },
+      "initial": {
+        "width": 1440,
+        "pointer": "fine",
+        "reduced": false,
+        "theme": "dark",
+        "font": "14px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 217,
+        "scrollMax": 3751,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, scale, visibility",
+        "duration": "0.22s, 0.22s, 0s",
+        "animation": "none",
+        "scale": "1",
+        "origin": "360px 580px",
+        "box": [
+          1036,
+          248,
+          384,
+          544
+        ]
+      },
+      "reversals": [
+        {
+          "kind": "mouse",
+          "insertedDelay": 0,
+          "actualDelay": 13,
+          "beforeReopen": {
+            "t": 910.1,
+            "event": "click",
+            "open": "false",
+            "o": 1,
+            "s": "1",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "firstOpen": {
+            "t": 919,
+            "event": "frame",
+            "open": "true",
+            "o": 1,
+            "s": "1",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": null,
+            "f": "composer"
+          },
+          "closedFrame": {
+            "t": 908,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "1",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "frames": [
+            {
+              "ms": 0,
+              "event": "click",
+              "open": "true",
+              "o": 1,
+              "s": "1",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 10.9,
+              "event": "frame",
+              "open": "false",
+              "o": 1,
+              "s": "1",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 13,
+              "event": "click",
+              "open": "false",
+              "o": 1,
+              "s": "1",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 21.9,
+              "event": "frame",
+              "open": "true",
+              "o": 1,
+              "s": "1",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": null,
+              "f": "composer"
+            },
+            {
+              "ms": 24.1,
+              "event": "frame",
+              "open": "true",
+              "o": 1,
+              "s": "1",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": null,
+              "f": "composer"
+            }
+          ],
+          "restored": {
+            "width": 1440,
+            "pointer": "fine",
+            "reduced": false,
+            "theme": "dark",
+            "font": "14px",
+            "samePanel": true,
+            "sameTranscript": true,
+            "sameComposer": true,
+            "focus": "composer",
+            "draft": "Synthetic unsent draft / Черновик (VS-244)",
+            "scroll": 217,
+            "scrollMax": 3751,
+            "dataOpen": "true",
+            "menus": 0,
+            "dialogCount": 1,
+            "sectionCount": 1,
+            "docked": false,
+            "transition": "opacity, scale, visibility",
+            "duration": "0.22s, 0.22s, 0s",
+            "animation": "none",
+            "scale": "1",
+            "origin": "360px 580px",
+            "box": [
+              1036,
+              248,
+              384,
+              544
+            ]
+          }
+        },
+        {
+          "kind": "keyboard",
+          "insertedDelay": 15,
+          "actualDelay": 43.8,
+          "beforeReopen": {
+            "t": 978.3,
+            "event": "click",
+            "open": "false",
+            "o": 0.2242,
+            "s": "0.968968",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "firstOpen": {
+            "t": 989,
+            "event": "frame",
+            "open": "true",
+            "o": 0.5662,
+            "s": "0.982647",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.2242,
+              1
+            ],
+            "f": "composer"
+          },
+          "closedFrame": {
+            "t": 945.4,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "1",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "frames": [
+            {
+              "ms": 0,
+              "event": "keydown Escape",
+              "open": "true",
+              "o": 1,
+              "s": "1",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": null,
+              "f": "composer"
+            },
+            {
+              "ms": 10.9,
+              "event": "frame",
+              "open": "false",
+              "o": 1,
+              "s": "1",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 12.3,
+              "event": "keyup Escape",
+              "open": "false",
+              "o": 1,
+              "s": "1",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 12.6,
+              "event": "frame",
+              "open": "false",
+              "o": 1,
+              "s": "1",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 20.6,
+              "event": "frame",
+              "open": "false",
+              "o": 0.4907,
+              "s": "0.979626",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 29,
+              "event": "frame",
+              "open": "false",
+              "o": 0.3189,
+              "s": "0.972754",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 37.1,
+              "event": "frame",
+              "open": "false",
+              "o": 0.2242,
+              "s": "0.968968",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 42.3,
+              "event": "keydown Space",
+              "open": "false",
+              "o": 0.2242,
+              "s": "0.968968",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 43.5,
+              "event": "keyup Space",
+              "open": "false",
+              "o": 0.2242,
+              "s": "0.968968",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 43.8,
+              "event": "click",
+              "open": "false",
+              "o": 0.2242,
+              "s": "0.968968",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 54.5,
+              "event": "frame",
+              "open": "true",
+              "o": 0.5662,
+              "s": "0.982647",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 56.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.7009,
+              "s": "0.988038",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 62,
+              "event": "frame",
+              "open": "true",
+              "o": 0.7771,
+              "s": "0.991082",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 70.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.8279,
+              "s": "0.993118",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 79.2,
+              "event": "frame",
+              "open": "true",
+              "o": 0.8653,
+              "s": "0.994611",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 87.2,
+              "event": "frame",
+              "open": "true",
+              "o": 0.8936,
+              "s": "0.995744",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 95.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.9155,
+              "s": "0.996621",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 103.7,
+              "event": "frame",
+              "open": "true",
+              "o": 0.933,
+              "s": "0.997322",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 112.1,
+              "event": "frame",
+              "open": "true",
+              "o": 0.9474,
+              "s": "0.997895",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 120.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.9589,
+              "s": "0.998356",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 128.6,
+              "event": "frame",
+              "open": "true",
+              "o": 0.9683,
+              "s": "0.998733",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.2242,
+                1
+              ],
+              "f": "composer"
+            }
+          ],
+          "restored": {
+            "width": 1440,
+            "pointer": "fine",
+            "reduced": false,
+            "theme": "dark",
+            "font": "14px",
+            "samePanel": true,
+            "sameTranscript": true,
+            "sameComposer": true,
+            "focus": "composer",
+            "draft": "Synthetic unsent draft / Черновик (VS-244)",
+            "scroll": 217,
+            "scrollMax": 3751,
+            "dataOpen": "true",
+            "menus": 0,
+            "dialogCount": 1,
+            "sectionCount": 1,
+            "docked": false,
+            "transition": "opacity, scale, visibility",
+            "duration": "0.22s, 0.22s, 0s",
+            "animation": "none",
+            "scale": "1",
+            "origin": "360px 580px",
+            "box": [
+              1036,
+              248,
+              384,
+              544
+            ]
+          }
+        },
+        {
+          "kind": "mouse",
+          "insertedDelay": 80,
+          "actualDelay": 96.7,
+          "beforeReopen": {
+            "t": 1257.9,
+            "event": "click",
+            "open": "false",
+            "o": 0.0218,
+            "s": "0.960873",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "firstOpen": {
+            "t": 1268.1,
+            "event": "frame",
+            "open": "true",
+            "o": 0.4003,
+            "s": "0.976012",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.0218,
+              1
+            ],
+            "f": "composer"
+          },
+          "closedFrame": {
+            "t": 1170.4,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "1",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "frames": [
+            {
+              "ms": 0,
+              "event": "click",
+              "open": "true",
+              "o": 1,
+              "s": "1",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 9.2,
+              "event": "frame",
+              "open": "false",
+              "o": 1,
+              "s": "1",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 11,
+              "event": "frame",
+              "open": "false",
+              "o": 1,
+              "s": "1",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 18.6,
+              "event": "frame",
+              "open": "false",
+              "o": 0.4911,
+              "s": "0.979643",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 26.9,
+              "event": "frame",
+              "open": "false",
+              "o": 0.3176,
+              "s": "0.972705",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 35.2,
+              "event": "frame",
+              "open": "false",
+              "o": 0.2252,
+              "s": "0.969009",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 43.6,
+              "event": "frame",
+              "open": "false",
+              "o": 0.1636,
+              "s": "0.966542",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 52,
+              "event": "frame",
+              "open": "false",
+              "o": 0.1202,
+              "s": "0.964808",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 60.6,
+              "event": "frame",
+              "open": "false",
+              "o": 0.0887,
+              "s": "0.963547",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 68.8,
+              "event": "frame",
+              "open": "false",
+              "o": 0.0648,
+              "s": "0.962594",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 77.1,
+              "event": "frame",
+              "open": "false",
+              "o": 0.0466,
+              "s": "0.961864",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 85.8,
+              "event": "frame",
+              "open": "false",
+              "o": 0.0326,
+              "s": "0.961305",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 94,
+              "event": "frame",
+              "open": "false",
+              "o": 0.0218,
+              "s": "0.960873",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 96.7,
+              "event": "click",
+              "open": "false",
+              "o": 0.0218,
+              "s": "0.960873",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 106.9,
+              "event": "frame",
+              "open": "true",
+              "o": 0.4003,
+              "s": "0.976012",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 110.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.5678,
+              "s": "0.982711",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 119.5,
+              "event": "frame",
+              "open": "true",
+              "o": 0.6656,
+              "s": "0.986624",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 127.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.733,
+              "s": "0.989321",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 136.1,
+              "event": "frame",
+              "open": "true",
+              "o": 0.7822,
+              "s": "0.991289",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 143.9,
+              "event": "frame",
+              "open": "true",
+              "o": 0.8204,
+              "s": "0.992817",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 152.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.851,
+              "s": "0.994039",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 160.7,
+              "event": "frame",
+              "open": "true",
+              "o": 0.876,
+              "s": "0.995039",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 168.8,
+              "event": "frame",
+              "open": "true",
+              "o": 0.8969,
+              "s": "0.995878",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 177,
+              "event": "frame",
+              "open": "true",
+              "o": 0.9145,
+              "s": "0.99658",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 185.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.9291,
+              "s": "0.997165",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.0218,
+                1
+              ],
+              "f": "composer"
+            }
+          ],
+          "restored": {
+            "width": 1440,
+            "pointer": "fine",
+            "reduced": false,
+            "theme": "dark",
+            "font": "14px",
+            "samePanel": true,
+            "sameTranscript": true,
+            "sameComposer": true,
+            "focus": "composer",
+            "draft": "Synthetic unsent draft / Черновик (VS-244)",
+            "scroll": 217,
+            "scrollMax": 3751,
+            "dataOpen": "true",
+            "menus": 0,
+            "dialogCount": 1,
+            "sectionCount": 1,
+            "docked": false,
+            "transition": "opacity, scale, visibility",
+            "duration": "0.22s, 0.22s, 0s",
+            "animation": "none",
+            "scale": "1",
+            "origin": "360px 580px",
+            "box": [
+              1036,
+              248,
+              384,
+              544
+            ]
+          }
+        }
+      ],
+      "hidden": {
+        "hidden": {
+          "t": 1501.5,
+          "event": "check",
+          "open": "false",
+          "o": 1,
+          "s": "1",
+          "inert": true,
+          "hidden": "true",
+          "v": "visible",
+          "pe": "none",
+          "hit": false,
+          "opacityEndpoints": [
+            1,
+            0
+          ],
+          "f": "launcher"
+        },
+        "afterFade": {
+          "t": 1638.3,
+          "event": "check",
+          "open": "false",
+          "o": 0,
+          "s": "0.96",
+          "inert": true,
+          "hidden": "true",
+          "v": "hidden",
+          "pe": "none",
+          "hit": false,
+          "opacityEndpoints": null,
+          "f": "BUTTON"
+        },
+        "dialogCount": 0,
+        "tabOutside": true
+      },
+      "preferenceChanged": {
+        "kind": "keyboard",
+        "insertedDelay": 25,
+        "actualDelay": 39.7,
+        "beforeReopen": {
+          "t": 2192.2,
+          "event": "click",
+          "open": "false",
+          "o": 0.7219,
+          "s": "none",
+          "inert": true,
+          "hidden": "true",
+          "v": "visible",
+          "pe": "none",
+          "hit": false,
+          "opacityEndpoints": [
+            1,
+            0
+          ],
+          "f": "launcher"
+        },
+        "firstOpen": {
+          "t": 2198.6,
+          "event": "frame",
+          "open": "true",
+          "o": 0.813,
+          "s": "none",
+          "inert": false,
+          "hidden": null,
+          "v": "visible",
+          "pe": "auto",
+          "hit": true,
+          "opacityEndpoints": [
+            0.7219,
+            1
+          ],
+          "f": "composer"
+        },
+        "closedFrame": {
+          "t": 2163.1,
+          "event": "frame",
+          "open": "false",
+          "o": 1,
+          "s": "none",
+          "inert": true,
+          "hidden": "true",
+          "v": "visible",
+          "pe": "none",
+          "hit": false,
+          "opacityEndpoints": [
+            1,
+            0
+          ],
+          "f": "launcher"
+        },
+        "frames": [
+          {
+            "ms": 0,
+            "event": "keydown Escape",
+            "open": "true",
+            "o": 1,
+            "s": "none",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": null,
+            "f": "composer"
+          },
+          {
+            "ms": 10.6,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 11.9,
+            "event": "keyup Escape",
+            "open": "false",
+            "o": 1,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 11.9,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 18.6,
+            "event": "frame",
+            "open": "false",
+            "o": 0.9074,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 26.9,
+            "event": "frame",
+            "open": "false",
+            "o": 0.8152,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 35,
+            "event": "frame",
+            "open": "false",
+            "o": 0.7219,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 38.8,
+            "event": "keydown Space",
+            "open": "false",
+            "o": 0.7219,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 39.5,
+            "event": "keyup Space",
+            "open": "false",
+            "o": 0.7219,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 39.7,
+            "event": "click",
+            "open": "false",
+            "o": 0.7219,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 46.1,
+            "event": "frame",
+            "open": "true",
+            "o": 0.813,
+            "s": "none",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.7219,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 51.7,
+            "event": "frame",
+            "open": "true",
+            "o": 0.9063,
+            "s": "none",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.7219,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 60.3,
+            "event": "frame",
+            "open": "true",
+            "o": 0.9996,
+            "s": "none",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.7219,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 69.2,
+            "event": "frame",
+            "open": "true",
+            "o": 1,
+            "s": "none",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": null,
+            "f": "composer"
+          }
+        ]
+      },
+      "afterPreference": {
+        "width": 1440,
+        "pointer": "fine",
+        "reduced": true,
+        "theme": "dark",
+        "font": "14px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 217,
+        "scrollMax": 3751,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, visibility",
+        "duration": "0.09s, 0s",
+        "animation": "none",
+        "scale": "none",
+        "origin": "192px 272px",
+        "box": [
+          1036,
+          248,
+          384,
+          544
+        ]
+      },
+      "beforeDock": {
+        "width": 1440,
+        "pointer": "fine",
+        "reduced": false,
+        "theme": "dark",
+        "font": "14px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 217,
+        "scrollMax": 3751,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, scale, visibility",
+        "duration": "0.22s, 0.22s, 0s",
+        "animation": "none",
+        "scale": "1",
+        "origin": "360px 580px",
+        "box": [
+          1036,
+          248,
+          384,
+          544
+        ]
+      },
+      "docked": {
+        "width": 1440,
+        "pointer": "fine",
+        "reduced": false,
+        "theme": "dark",
+        "font": "14px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 0,
+        "scrollMax": 2547,
+        "dataOpen": null,
+        "menus": 0,
+        "dialogCount": 0,
+        "sectionCount": 1,
+        "docked": true,
+        "transition": "all",
+        "duration": "0s",
+        "animation": "none",
+        "scale": "none",
+        "origin": "611px 403px",
+        "box": [
+          200,
+          58,
+          1222,
+          806
+        ]
+      },
+      "beforeUndock": {
+        "width": 1440,
+        "pointer": "fine",
+        "reduced": false,
+        "theme": "dark",
+        "font": "14px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 271,
+        "scrollMax": 2547,
+        "dataOpen": null,
+        "menus": 0,
+        "dialogCount": 0,
+        "sectionCount": 1,
+        "docked": true,
+        "transition": "all",
+        "duration": "0s",
+        "animation": "none",
+        "scale": "none",
+        "origin": "611px 403px",
+        "box": [
+          200,
+          58,
+          1222,
+          806
+        ]
+      },
+      "undocked": {
+        "width": 1440,
+        "pointer": "fine",
+        "reduced": false,
+        "theme": "dark",
+        "font": "14px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 0,
+        "scrollMax": 3751,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, scale, visibility",
+        "duration": "0.22s, 0.22s, 0s",
+        "animation": "none",
+        "scale": "1",
+        "origin": "360px 580px",
+        "box": [
+          1036,
+          248,
+          384,
+          544
+        ]
+      },
+      "images": [
+        {
+          "role": "dialog",
+          "closed": false,
+          "targetTime": 0,
+          "opacity": 1,
+          "scale": "1",
+          "animations": []
+        },
+        {
+          "role": "dialog",
+          "closed": true,
+          "targetTime": 40,
+          "opacity": 0.127879,
+          "scale": "0.965115",
+          "animations": [
+            [
+              "opacity",
+              130
+            ],
+            [
+              "scale",
+              130
+            ],
+            [
+              "visibility",
+              0
+            ]
+          ]
+        },
+        {
+          "role": "dialog",
+          "closed": false,
+          "targetTime": 28,
+          "opacity": 0.749434,
+          "scale": "0.989977",
+          "animations": [
+            [
+              "opacity",
+              191.86661948748576
+            ],
+            [
+              "scale",
+              191.86661948748576
+            ]
+          ]
+        }
+      ],
+      "traffic": [
+        "GET /api/chats",
+        "GET /api/chats/chat-b"
+      ],
+      "nonGet": [],
+      "unexpected": [],
+      "refused": [
+        "https://fonts.googleapis.com"
+      ],
+      "errors": []
+    },
+    {
+      "conf": {
+        "width": 599,
+        "height": 760,
+        "lang": "ru",
+        "theme": "light",
+        "font": 21,
+        "hasTouch": true,
+        "reduce": true
+      },
+      "initial": {
+        "width": 599,
+        "pointer": "coarse",
+        "reduced": true,
+        "theme": "light",
+        "font": "21px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 217,
+        "scrollMax": 5047,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, visibility",
+        "duration": "0.09s, 0s",
+        "animation": "none",
+        "scale": "none",
+        "origin": "291.5px 300.797px",
+        "box": [
+          8,
+          96,
+          583,
+          602
+        ]
+      },
+      "reversals": [
+        {
+          "kind": "touch",
+          "insertedDelay": 15,
+          "actualDelay": 46.4,
+          "beforeReopen": {
+            "t": 612.1,
+            "event": "click",
+            "open": "false",
+            "o": 0.6299,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "firstOpen": {
+            "t": 619.1,
+            "event": "frame",
+            "open": "true",
+            "o": 0.7222,
+            "s": "none",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.6299,
+              1
+            ],
+            "f": "composer"
+          },
+          "closedFrame": {
+            "t": 577.6,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "frames": [
+            {
+              "ms": 0,
+              "event": "keydown Escape",
+              "open": "true",
+              "o": 1,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": null,
+              "f": "composer"
+            },
+            {
+              "ms": 11.9,
+              "event": "frame",
+              "open": "false",
+              "o": 1,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 13.1,
+              "event": "keyup Escape",
+              "open": "false",
+              "o": 1,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 13.1,
+              "event": "frame",
+              "open": "false",
+              "o": 1,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 19.7,
+              "event": "frame",
+              "open": "false",
+              "o": 0.9066,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 27.5,
+              "event": "frame",
+              "open": "false",
+              "o": 0.8144,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 35.6,
+              "event": "frame",
+              "open": "false",
+              "o": 0.7233,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 43.9,
+              "event": "frame",
+              "open": "false",
+              "o": 0.6299,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 46.4,
+              "event": "click",
+              "open": "false",
+              "o": 0.6299,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 53.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.7222,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.6299,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 60.6,
+              "event": "frame",
+              "open": "true",
+              "o": 0.8155,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.6299,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 68.9,
+              "event": "frame",
+              "open": "true",
+              "o": 0.9077,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.6299,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 77.2,
+              "event": "frame",
+              "open": "true",
+              "o": 0.9999,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0.6299,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 85.8,
+              "event": "frame",
+              "open": "true",
+              "o": 1,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": null,
+              "f": "composer"
+            }
+          ],
+          "restored": {
+            "width": 599,
+            "pointer": "coarse",
+            "reduced": true,
+            "theme": "light",
+            "font": "21px",
+            "samePanel": true,
+            "sameTranscript": true,
+            "sameComposer": true,
+            "focus": "composer",
+            "draft": "Synthetic unsent draft / Черновик (VS-244)",
+            "scroll": 217,
+            "scrollMax": 5047,
+            "dataOpen": "true",
+            "menus": 0,
+            "dialogCount": 1,
+            "sectionCount": 1,
+            "docked": false,
+            "transition": "opacity, visibility",
+            "duration": "0.09s, 0s",
+            "animation": "none",
+            "scale": "none",
+            "origin": "291.5px 300.797px",
+            "box": [
+              8,
+              96,
+              583,
+              602
+            ]
+          }
+        },
+        {
+          "kind": "keyboard",
+          "insertedDelay": 80,
+          "actualDelay": 103.8,
+          "beforeReopen": {
+            "t": 764.3,
+            "event": "click",
+            "open": "false",
+            "o": 0,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "hidden",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": null,
+            "f": "launcher"
+          },
+          "firstOpen": {
+            "t": 771.1,
+            "event": "frame",
+            "open": "true",
+            "o": 0,
+            "s": "none",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0,
+              1
+            ],
+            "f": "composer"
+          },
+          "closedFrame": {
+            "t": 668.4,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "frames": [
+            {
+              "ms": 0,
+              "event": "keydown Escape",
+              "open": "true",
+              "o": 1,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": null,
+              "f": "composer"
+            },
+            {
+              "ms": 7.7,
+              "event": "keyup Escape",
+              "open": "false",
+              "o": 1,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 7.9,
+              "event": "frame",
+              "open": "false",
+              "o": 1,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 15.9,
+              "event": "frame",
+              "open": "false",
+              "o": 0.9072,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 24,
+              "event": "frame",
+              "open": "false",
+              "o": 0.815,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 32.5,
+              "event": "frame",
+              "open": "false",
+              "o": 0.7228,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 40.9,
+              "event": "frame",
+              "open": "false",
+              "o": 0.6294,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 49.2,
+              "event": "frame",
+              "open": "false",
+              "o": 0.5361,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 57.5,
+              "event": "frame",
+              "open": "false",
+              "o": 0.445,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 65.8,
+              "event": "frame",
+              "open": "false",
+              "o": 0.3517,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 74.2,
+              "event": "frame",
+              "open": "false",
+              "o": 0.2594,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 82.4,
+              "event": "frame",
+              "open": "false",
+              "o": 0.1661,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 90.6,
+              "event": "frame",
+              "open": "false",
+              "o": 0.075,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 102.6,
+              "event": "frame",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 103.1,
+              "event": "keydown Space",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 103.7,
+              "event": "keyup Space",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 103.8,
+              "event": "click",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 110.6,
+              "event": "frame",
+              "open": "true",
+              "o": 0,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 115.7,
+              "event": "frame",
+              "open": "true",
+              "o": 0.0916,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 124.2,
+              "event": "frame",
+              "open": "true",
+              "o": 0.1849,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 132.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.2771,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 140.7,
+              "event": "frame",
+              "open": "true",
+              "o": 0.3694,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 149.3,
+              "event": "frame",
+              "open": "true",
+              "o": 0.4638,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 157.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.5549,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 165.8,
+              "event": "frame",
+              "open": "true",
+              "o": 0.6482,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 174,
+              "event": "frame",
+              "open": "true",
+              "o": 0.7394,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 182.6,
+              "event": "frame",
+              "open": "true",
+              "o": 0.8338,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 190.8,
+              "event": "frame",
+              "open": "true",
+              "o": 0.926,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            }
+          ],
+          "restored": {
+            "width": 599,
+            "pointer": "coarse",
+            "reduced": true,
+            "theme": "light",
+            "font": "21px",
+            "samePanel": true,
+            "sameTranscript": true,
+            "sameComposer": true,
+            "focus": "composer",
+            "draft": "Synthetic unsent draft / Черновик (VS-244)",
+            "scroll": 217,
+            "scrollMax": 5047,
+            "dataOpen": "true",
+            "menus": 0,
+            "dialogCount": 1,
+            "sectionCount": 1,
+            "docked": false,
+            "transition": "opacity, visibility",
+            "duration": "0.09s, 0s",
+            "animation": "none",
+            "scale": "none",
+            "origin": "291.5px 300.797px",
+            "box": [
+              8,
+              96,
+              583,
+              602
+            ]
+          }
+        },
+        {
+          "kind": "keyboard",
+          "insertedDelay": 110,
+          "actualDelay": 124.1,
+          "beforeReopen": {
+            "t": 994.4,
+            "event": "click",
+            "open": "false",
+            "o": 0,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "hidden",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": null,
+            "f": "launcher"
+          },
+          "firstOpen": {
+            "t": 1001.6,
+            "event": "frame",
+            "open": "true",
+            "o": 0,
+            "s": "none",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0,
+              1
+            ],
+            "f": "composer"
+          },
+          "closedFrame": {
+            "t": 877.4,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "none",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          "frames": [
+            {
+              "ms": 0,
+              "event": "keydown Escape",
+              "open": "true",
+              "o": 1,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": null,
+              "f": "composer"
+            },
+            {
+              "ms": 7.1,
+              "event": "frame",
+              "open": "false",
+              "o": 1,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 8.1,
+              "event": "keyup Escape",
+              "open": "false",
+              "o": 1,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 14.3,
+              "event": "frame",
+              "open": "false",
+              "o": 0.9076,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 22.8,
+              "event": "frame",
+              "open": "false",
+              "o": 0.8153,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 30.9,
+              "event": "frame",
+              "open": "false",
+              "o": 0.722,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 39.2,
+              "event": "frame",
+              "open": "false",
+              "o": 0.6309,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 47.6,
+              "event": "frame",
+              "open": "false",
+              "o": 0.5376,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 56,
+              "event": "frame",
+              "open": "false",
+              "o": 0.4442,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 64.2,
+              "event": "frame",
+              "open": "false",
+              "o": 0.352,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 72.7,
+              "event": "frame",
+              "open": "false",
+              "o": 0.2598,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 80.9,
+              "event": "frame",
+              "open": "false",
+              "o": 0.1676,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 89.2,
+              "event": "frame",
+              "open": "false",
+              "o": 0.0742,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "visible",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": [
+                1,
+                0
+              ],
+              "f": "launcher"
+            },
+            {
+              "ms": 99.9,
+              "event": "frame",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 105.6,
+              "event": "frame",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 114,
+              "event": "frame",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 122.3,
+              "event": "frame",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 123.3,
+              "event": "keydown Space",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 123.9,
+              "event": "keyup Space",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 124.1,
+              "event": "click",
+              "open": "false",
+              "o": 0,
+              "s": "none",
+              "inert": true,
+              "hidden": "true",
+              "v": "hidden",
+              "pe": "none",
+              "hit": false,
+              "opacityEndpoints": null,
+              "f": "launcher"
+            },
+            {
+              "ms": 131.3,
+              "event": "frame",
+              "open": "true",
+              "o": 0,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 139.5,
+              "event": "frame",
+              "open": "true",
+              "o": 0.0926,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 147.5,
+              "event": "frame",
+              "open": "true",
+              "o": 0.1849,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 155.8,
+              "event": "frame",
+              "open": "true",
+              "o": 0.2782,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 164.3,
+              "event": "frame",
+              "open": "true",
+              "o": 0.3704,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 172.6,
+              "event": "frame",
+              "open": "true",
+              "o": 0.4626,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 181,
+              "event": "frame",
+              "open": "true",
+              "o": 0.556,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 189.1,
+              "event": "frame",
+              "open": "true",
+              "o": 0.6482,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 197.4,
+              "event": "frame",
+              "open": "true",
+              "o": 0.7404,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 205.9,
+              "event": "frame",
+              "open": "true",
+              "o": 0.8338,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            },
+            {
+              "ms": 214.1,
+              "event": "frame",
+              "open": "true",
+              "o": 0.926,
+              "s": "none",
+              "inert": false,
+              "hidden": null,
+              "v": "visible",
+              "pe": "auto",
+              "hit": true,
+              "opacityEndpoints": [
+                0,
+                1
+              ],
+              "f": "composer"
+            }
+          ],
+          "restored": {
+            "width": 599,
+            "pointer": "coarse",
+            "reduced": true,
+            "theme": "light",
+            "font": "21px",
+            "samePanel": true,
+            "sameTranscript": true,
+            "sameComposer": true,
+            "focus": "composer",
+            "draft": "Synthetic unsent draft / Черновик (VS-244)",
+            "scroll": 217,
+            "scrollMax": 5047,
+            "dataOpen": "true",
+            "menus": 0,
+            "dialogCount": 1,
+            "sectionCount": 1,
+            "docked": false,
+            "transition": "opacity, visibility",
+            "duration": "0.09s, 0s",
+            "animation": "none",
+            "scale": "none",
+            "origin": "291.5px 300.797px",
+            "box": [
+              8,
+              96,
+              583,
+              602
+            ]
+          }
+        }
+      ],
+      "hidden": {
+        "hidden": {
+          "t": 1107.7,
+          "event": "check",
+          "open": "false",
+          "o": 1,
+          "s": "none",
+          "inert": true,
+          "hidden": "true",
+          "v": "visible",
+          "pe": "none",
+          "hit": false,
+          "opacityEndpoints": [
+            1,
+            0
+          ],
+          "f": "launcher"
+        },
+        "afterFade": {
+          "t": 1196.3,
+          "event": "check",
+          "open": "false",
+          "o": 0,
+          "s": "none",
+          "inert": true,
+          "hidden": "true",
+          "v": "hidden",
+          "pe": "none",
+          "hit": false,
+          "opacityEndpoints": null,
+          "f": "BUTTON"
+        },
+        "dialogCount": 0,
+        "tabOutside": true
+      },
+      "preferenceChanged": {
+        "kind": "touch",
+        "insertedDelay": 25,
+        "actualDelay": 53,
+        "beforeReopen": {
+          "t": 1611.9,
+          "event": "click",
+          "open": "false",
+          "o": 0.1204,
+          "s": "0.964815",
+          "inert": true,
+          "hidden": "true",
+          "v": "visible",
+          "pe": "none",
+          "hit": false,
+          "opacityEndpoints": [
+            1,
+            0
+          ],
+          "f": "launcher"
+        },
+        "firstOpen": {
+          "t": 1619.1,
+          "event": "frame",
+          "open": "true",
+          "o": 0.4809,
+          "s": "0.979234",
+          "inert": false,
+          "hidden": null,
+          "v": "visible",
+          "pe": "auto",
+          "hit": true,
+          "opacityEndpoints": [
+            0.1204,
+            1
+          ],
+          "f": "composer"
+        },
+        "closedFrame": {
+          "t": 1566.6,
+          "event": "frame",
+          "open": "false",
+          "o": 1,
+          "s": "1",
+          "inert": true,
+          "hidden": "true",
+          "v": "visible",
+          "pe": "none",
+          "hit": false,
+          "opacityEndpoints": [
+            1,
+            0
+          ],
+          "f": "launcher"
+        },
+        "frames": [
+          {
+            "ms": 0,
+            "event": "keydown Escape",
+            "open": "true",
+            "o": 1,
+            "s": "1",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": null,
+            "f": "composer"
+          },
+          {
+            "ms": 7.7,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "1",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 8.4,
+            "event": "keyup Escape",
+            "open": "false",
+            "o": 1,
+            "s": "1",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 8.8,
+            "event": "frame",
+            "open": "false",
+            "o": 1,
+            "s": "1",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 17.6,
+            "event": "frame",
+            "open": "false",
+            "o": 0.4892,
+            "s": "0.979568",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 25.9,
+            "event": "frame",
+            "open": "false",
+            "o": 0.3182,
+            "s": "0.972727",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 45.4,
+            "event": "frame",
+            "open": "false",
+            "o": 0.1632,
+            "s": "0.966527",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 51.2,
+            "event": "frame",
+            "open": "false",
+            "o": 0.1204,
+            "s": "0.964815",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 53,
+            "event": "click",
+            "open": "false",
+            "o": 0.1204,
+            "s": "0.964815",
+            "inert": true,
+            "hidden": "true",
+            "v": "visible",
+            "pe": "none",
+            "hit": false,
+            "opacityEndpoints": [
+              1,
+              0
+            ],
+            "f": "launcher"
+          },
+          {
+            "ms": 60.2,
+            "event": "frame",
+            "open": "true",
+            "o": 0.4809,
+            "s": "0.979234",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 67.6,
+            "event": "frame",
+            "open": "true",
+            "o": 0.6347,
+            "s": "0.985389",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 76,
+            "event": "frame",
+            "open": "true",
+            "o": 0.7227,
+            "s": "0.988907",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 84.3,
+            "event": "frame",
+            "open": "true",
+            "o": 0.7814,
+            "s": "0.991255",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 92.6,
+            "event": "frame",
+            "open": "true",
+            "o": 0.8245,
+            "s": "0.992979",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 100.9,
+            "event": "frame",
+            "open": "true",
+            "o": 0.8577,
+            "s": "0.994307",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 109.2,
+            "event": "frame",
+            "open": "true",
+            "o": 0.8843,
+            "s": "0.995373",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 117.4,
+            "event": "frame",
+            "open": "true",
+            "o": 0.9054,
+            "s": "0.996215",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 125.8,
+            "event": "frame",
+            "open": "true",
+            "o": 0.9231,
+            "s": "0.996924",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 134.3,
+            "event": "frame",
+            "open": "true",
+            "o": 0.9376,
+            "s": "0.997505",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          },
+          {
+            "ms": 142.5,
+            "event": "frame",
+            "open": "true",
+            "o": 0.9499,
+            "s": "0.997994",
+            "inert": false,
+            "hidden": null,
+            "v": "visible",
+            "pe": "auto",
+            "hit": true,
+            "opacityEndpoints": [
+              0.1204,
+              1
+            ],
+            "f": "composer"
+          }
+        ]
+      },
+      "afterPreference": {
+        "width": 599,
+        "pointer": "coarse",
+        "reduced": false,
+        "theme": "light",
+        "font": "21px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 217,
+        "scrollMax": 5047,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, scale, visibility",
+        "duration": "0.22s, 0.22s, 0s",
+        "animation": "none",
+        "scale": "1",
+        "origin": "583px 0px",
+        "box": [
+          8,
+          96,
+          583,
+          602
+        ]
+      },
+      "width600": {
+        "width": 600,
+        "pointer": "coarse",
+        "reduced": false,
+        "theme": "light",
+        "font": "21px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 217,
+        "scrollMax": 5669,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, scale, visibility",
+        "duration": "0.22s, 0.22s, 0s",
+        "animation": "none",
+        "scale": "1",
+        "origin": "360px 580px",
+        "box": [
+          196,
+          74,
+          384,
+          544
+        ]
+      },
+      "back599": {
+        "width": 599,
+        "pointer": "coarse",
+        "reduced": false,
+        "theme": "light",
+        "font": "21px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 217,
+        "scrollMax": 5047,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, scale, visibility",
+        "duration": "0.22s, 0.22s, 0s",
+        "animation": "none",
+        "scale": "1",
+        "origin": "583px 0px",
+        "box": [
+          8,
+          96,
+          583,
+          602
+        ]
+      },
+      "beforeDock": {
+        "width": 599,
+        "pointer": "coarse",
+        "reduced": true,
+        "theme": "light",
+        "font": "21px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 217,
+        "scrollMax": 5047,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, visibility",
+        "duration": "0.09s, 0s",
+        "animation": "none",
+        "scale": "none",
+        "origin": "291.5px 300.797px",
+        "box": [
+          8,
+          96,
+          583,
+          602
+        ]
+      },
+      "docked": {
+        "width": 599,
+        "pointer": "coarse",
+        "reduced": true,
+        "theme": "light",
+        "font": "21px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 0,
+        "scrollMax": 5030,
+        "dataOpen": null,
+        "menus": 0,
+        "dialogCount": 0,
+        "sectionCount": 1,
+        "docked": true,
+        "transition": "all",
+        "duration": "0s",
+        "animation": "none",
+        "scale": "none",
+        "origin": "283.5px 294.797px",
+        "box": [
+          16,
+          100,
+          567,
+          590
+        ]
+      },
+      "beforeUndock": {
+        "width": 599,
+        "pointer": "coarse",
+        "reduced": true,
+        "theme": "light",
+        "font": "21px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 271,
+        "scrollMax": 5030,
+        "dataOpen": null,
+        "menus": 0,
+        "dialogCount": 0,
+        "sectionCount": 1,
+        "docked": true,
+        "transition": "all",
+        "duration": "0s",
+        "animation": "none",
+        "scale": "none",
+        "origin": "283.5px 294.797px",
+        "box": [
+          16,
+          100,
+          567,
+          590
+        ]
+      },
+      "undocked": {
+        "width": 599,
+        "pointer": "coarse",
+        "reduced": true,
+        "theme": "light",
+        "font": "21px",
+        "samePanel": true,
+        "sameTranscript": true,
+        "sameComposer": true,
+        "focus": "composer",
+        "draft": "Synthetic unsent draft / Черновик (VS-244)",
+        "scroll": 0,
+        "scrollMax": 5047,
+        "dataOpen": "true",
+        "menus": 0,
+        "dialogCount": 1,
+        "sectionCount": 1,
+        "docked": false,
+        "transition": "opacity, visibility",
+        "duration": "0.09s, 0s",
+        "animation": "none",
+        "scale": "none",
+        "origin": "291.5px 300.797px",
+        "box": [
+          8,
+          96,
+          583,
+          602
+        ]
+      },
+      "traffic": [
+        "GET /api/chats",
+        "GET /api/chats/chat-b"
+      ],
+      "nonGet": [],
+      "unexpected": [],
+      "refused": [
+        "https://fonts.googleapis.com"
+      ],
+      "errors": []
+    }
+  ]
+}

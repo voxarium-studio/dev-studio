@@ -6,16 +6,18 @@ import type { ApiBackendConnection } from '@/api/types'
 export const apiConnections = ref<ApiBackendConnection[]>([])
 let pending: Promise<void> | null = null
 let loadedAt = 0
-export function loadApiConnections(force = false): Promise<void> {
+export function loadApiConnections(force = false, onLatestFailure?: () => void): Promise<void> {
   if (!force && pending) return pending
   if (!force && Date.now() - loadedAt < 15_000) return Promise.resolve()
-  const request = api.apiBackends().then(items => {
+  const request = Promise.resolve().then(() => api.apiBackends()).then(items => {
     // A forced read after a mutation supersedes any snapshot requested before it.
     if (pending === request) {
       apiConnections.value = items
       loadedAt = Date.now()
     }
-  }).catch(() => { /* A later mount retries after backend recovery. */ }).finally(() => {
+  }).catch(() => {
+    if (pending === request) onLatestFailure?.()
+  }).finally(() => {
     if (pending === request) pending = null
   })
   pending = request

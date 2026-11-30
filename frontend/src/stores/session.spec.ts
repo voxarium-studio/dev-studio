@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { api, listeners, recoverRuntime, waitForVersion, reload, binding, disconnect, hydrateDocs } = vi.hoisted(() => ({
   api: { project: vi.fn(), projectTaskCounts: vi.fn(), status: vi.fn(), openProject: vi.fn(),
-    sync: vi.fn(), updateSync: vi.fn() },
+    sync: vi.fn(), updateSync: vi.fn(), applicationSettings: vi.fn(), updateApplicationSettings: vi.fn(),
+    apiBackends: vi.fn() },
   listeners: new Map<string, (payload?: unknown, envelope?: unknown) => void>(),
   binding: { isLegacy: true, matches: vi.fn(), capture: vi.fn(), invalidate: vi.fn() },
   disconnect: vi.fn(), hydrateDocs: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock('./theme', () => ({ useThemeStore: () => ({ hydrate: vi.fn() }) }))
 vi.mock('./docs', () => ({ useDocsStore: () => ({ hydrate: hydrateDocs, restoreFolds: vi.fn() }) }))
 
 import { useSessionStore } from './session'
+import { useApplicationSettingsStore } from './application-settings'
 import { useSyncStore } from './sync'
 import { ApiError } from '@/api/client'
 import { FRONTEND_VERSION } from '@/lib/runtime-version'
@@ -50,6 +52,7 @@ beforeEach(async () => {
   vi.stubGlobal('window', { location: { reload } })
   api.project.mockResolvedValue({ root: 'D:/game', config: {}, version: { version: FRONTEND_VERSION } })
   api.projectTaskCounts.mockResolvedValue({ in_progress: 2, needs_review: 1 })
+  api.apiBackends.mockResolvedValue([])
 })
 afterEach(async () => { disposePinia(pinia); vi.unstubAllGlobals(); await setLocale('en') })
 
@@ -67,6 +70,89 @@ describe('application language', () => {
     await setLocale('ru')
     await useSessionStore().load()
     expect(locale.value).toBe('ru')
+  })
+})
+
+describe('two resident renderers share application preferences without rebinding', () => {
+  it('receives alternating changes live, ignores stale full responses and hydrates on reopen', async () => {
+    const createProject = (id: string, accent: string) => ({
+      project_id: id, epoch: 'epoch', root: id, version: { version: FRONTEND_VERSION },
+      config: { theme: { mode: 'dark', accent }, explorer: { show_data_dir: false, ignore: [id] },
+        node_cache_enabled: true, updates: { enabled: false } },
+    })
+    const ownA = createProject('A', '#aa0011')
+    const ownB = createProject('B', '#11aa00')
+    const piniaB = createPinia()
+    const reopened = createPinia()
+    binding.isLegacy = false
+    try {
+      api.project.mockResolvedValueOnce(ownA)
+      const sessionA = useSessionStore(pinia)
+      await sessionA.load()
+      const appA = useApplicationSettingsStore(pinia)
+      const signalA = listeners.get('application.settings_changed')!
+      api.project.mockResolvedValueOnce(ownB)
+      const sessionB = useSessionStore(piniaB)
+      await sessionB.load()
+      const appB = useApplicationSettingsStore(piniaB)
+      const signalB = listeners.get('application.settings_changed')!
+
+      let latest = { theme: { mode: 'dark', text_size: 14 }, show_data_dir: false, node_cache_enabled: true }
+      api.applicationSettings.mockImplementation(async () => latest)
+      api.updateApplicationSettings.mockImplementation(async patch => {
+        latest = { ...latest, ...patch, theme: { ...latest.theme, ...patch.theme } }
+        signalA()
+        signalB()
+        return ownA.config // stale and contains the other tab's project fields
+      })
+      await appA.update({ theme: { mode: 'light', text_size: 17 } })
+      await vi.waitFor(() => expect(sessionB.project?.config.theme).toMatchObject({
+        accent: '#11aa00', mode: 'light', text_size: 17,
+      }))
+      await appB.update({ show_data_dir: true, node_cache_enabled: false })
+      // A project-local save returning from before the global edit cannot reset it.
+      sessionA.project = { ...sessionA.project!, config: { ...sessionA.project!.config,
+        theme: { ...sessionA.project!.config.theme, ...ownA.config.theme },
+        explorer: ownA.config.explorer, node_cache_enabled: true,
+      } } as NonNullable<typeof sessionA.project>
+      await vi.waitFor(() => {
+        expect(sessionA.project?.config).toMatchObject({ theme: { mode: 'light', accent: '#aa0011' },
+          explorer: { show_data_dir: true, ignore: ['A'] }, node_cache_enabled: false })
+        expect(sessionB.project?.config).toMatchObject({ theme: { mode: 'light', accent: '#11aa00' },
+          explorer: { show_data_dir: true, ignore: ['B'] }, node_cache_enabled: false })
+      })
+
+      api.project.mockResolvedValue({ ...ownB, config: { ...ownB.config, ...latest,
+        theme: { ...latest.theme, accent: ownB.config.theme.accent },
+        explorer: { ignore: ['B'], show_data_dir: latest.show_data_dir },
+      } })
+      const freshB = useSessionStore(reopened)
+      await freshB.load()
+      listeners.get('system.hello')!()
+      await vi.waitFor(() => expect(freshB.project?.config).toMatchObject({
+        theme: { mode: 'light', accent: '#11aa00' }, explorer: { show_data_dir: true },
+        node_cache_enabled: false,
+      }))
+      expect(reload).not.toHaveBeenCalled()
+      expect(binding.invalidate).not.toHaveBeenCalled()
+    } finally {
+      disposePinia(piniaB)
+      disposePinia(reopened)
+    }
+  })
+
+  it('does not publish a stale GET when another invalidation arrives mid-read', async () => {
+    const application = useApplicationSettingsStore()
+    let release!: (value: unknown) => void
+    api.applicationSettings.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+      .mockResolvedValueOnce({ show_data_dir: true, node_cache_enabled: false })
+    const read = application.refresh()
+    await Promise.resolve()
+    void application.refresh()
+    release({ show_data_dir: false, node_cache_enabled: true })
+    await read
+    expect(api.applicationSettings).toHaveBeenCalledTimes(2)
+    expect(application.snapshot).toMatchObject({ show_data_dir: true, node_cache_enabled: false })
   })
 })
 

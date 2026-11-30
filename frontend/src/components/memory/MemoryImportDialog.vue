@@ -75,6 +75,10 @@ function allSelected(source: AgentMemorySource): boolean {
   return items.length > 0 && items.every((item) => selected.has(item.id))
 }
 
+function partlySelected(source: AgentMemorySource): boolean {
+  return !allSelected(source) && fresh(source).some(item => selected.has(item.id))
+}
+
 function toggleAll(source: AgentMemorySource): void {
   const on = !allSelected(source)
   for (const item of fresh(source)) {
@@ -121,8 +125,8 @@ async function run(): Promise<void> {
       <Download class="size-4 shrink-0 text-accent" />
       <h2 class="min-w-0 flex-1 font-medium">{{ t('memory.import.title') }}</h2>
       <button
-        class="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-primary"
-        :title="t('common.close')"
+        class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+        :data-vxs-tooltip="t('common.close')"
         :aria-label="t('common.close')"
         @click="emit('close')"
       >
@@ -151,13 +155,17 @@ async function run(): Promise<void> {
             {{ t('memory.import.found', { count: source.candidates.length }) }}
           </span>
           <span class="flex-1" />
-          <button
-            v-if="fresh(source).length"
-            class="text-small text-muted hover:text-primary"
-            @click="toggleAll(source)"
-          >
-            {{ allSelected(source) ? t('memory.import.selectNone') : t('memory.import.selectAll') }}
-          </button>
+          <label v-if="fresh(source).length" class="vxs-choice inline-flex items-center gap-2 text-small">
+            <input
+              type="checkbox"
+              class="vxs-check"
+              :checked="allSelected(source)"
+              :indeterminate.prop="partlySelected(source)"
+              :disabled="busy"
+              @change="toggleAll(source)"
+            />
+            {{ t('memory.import.selectAll') }}
+          </label>
         </div>
 
         <div v-if="!source.candidates.length" class="rounded-lg border border-line bg-inset p-3 text-small text-faint">
@@ -168,14 +176,16 @@ async function run(): Promise<void> {
         <ul v-else class="divide-y divide-line rounded-lg border border-line bg-surface">
           <li v-for="item in source.candidates" :key="item.id" class="p-2.5">
             <div class="flex items-start gap-2.5">
-              <input
-                type="checkbox"
-                class="mt-1 accent-[var(--vxs-accent)]"
-                :checked="selected.has(item.id)"
-                :disabled="!selectable(item) || busy"
-                :aria-label="item.name"
-                @change="toggle(item)"
-              />
+              <label class="vxs-choice vxs-choice--target grid shrink-0 place-items-center">
+                <input
+                  type="checkbox"
+                  class="vxs-check"
+                  :checked="selected.has(item.id)"
+                  :disabled="!selectable(item) || busy"
+                  :aria-label="item.name"
+                  @change="toggle(item)"
+                />
+              </label>
               <div class="min-w-0 flex-1">
                 <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span class="import-mono font-medium" :class="!selectable(item) && 'text-faint'">{{ item.name }}</span>
@@ -195,14 +205,14 @@ async function run(): Promise<void> {
                 <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-small text-faint">
                   <button
                     v-if="item.content"
-                    class="inline-flex items-center gap-0.5 text-muted hover:text-primary"
+                    class="vxs-disclosure inline-flex items-center gap-0.5"
                     :aria-expanded="expanded.has(item.id)"
                     @click="toggleText(item.id)"
                   >
                     <ChevronRight class="size-3.5 transition-transform" :class="expanded.has(item.id) && 'rotate-90'" />
                     {{ t('memory.import.text') }}
                   </button>
-                  <span class="truncate font-mono" :title="item.source">{{ item.source }}</span>
+                  <span class="truncate font-mono" :data-vxs-tooltip="item.source">{{ item.source }}</span>
                   <span v-if="item.truncated" class="text-warning">{{ t('memory.import.truncated') }}</span>
                 </p>
                 <pre
@@ -222,12 +232,12 @@ async function run(): Promise<void> {
         <template v-if="replacing">{{ t('memory.import.replacing', { count: replacing }) }}</template>
         <template v-else-if="sources && !candidates.length">{{ t('memory.import.empty') }}</template>
       </p>
-      <button type="button" class="rounded-md border border-line px-3 py-1 hover:bg-hover" @click="emit('close')">
+      <button type="button" class="vxs-btn vxs-btn--outlined vxs-compact" @click="emit('close')">
         {{ t('common.cancel') }}
       </button>
       <button
         type="button"
-        class="vxs-btn-primary px-3 py-1 disabled:opacity-50"
+        class="vxs-btn vxs-btn--filled"
         :disabled="!chosen.length || busy"
         @click="run"
       >

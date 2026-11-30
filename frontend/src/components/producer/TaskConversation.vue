@@ -82,15 +82,15 @@ onBeforeUnmount(() => {
   <article class="flex h-full min-h-0 flex-col overflow-hidden" :aria-label="`${task.display_id} · ${task.title}`" data-task-conversation>
     <div v-if="error" class="shrink-0 border-b border-line bg-danger-soft px-3 py-2 text-small" role="alert">
       <p class="break-words text-danger">{{ error }}</p>
-      <button class="mt-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:bg-hover" :disabled="loading" @click="load">
+      <button class="vxs-btn vxs-btn--text vxs-compact mt-1" :disabled="loading" @click="load">
         <RotateCw class="size-3" />{{ t('producerPage.retry') }}
       </button>
     </div>
     <TaskDetailPanel v-if="panel" :task="panel" embedded>
       <template #header-action>
         <RouterLink :to="{ path: '/tasks', query: { task: task.id } }"
-          class="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-          :title="t('producerPage.openTask')" :aria-label="t('producerPage.openTask')">
+          class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+          :data-vxs-tooltip="t('producerPage.openTask')" :aria-label="t('producerPage.openTask')">
           <ArrowUpRight class="size-3.5" />
         </RouterLink>
       </template>

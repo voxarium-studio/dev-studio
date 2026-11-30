@@ -98,8 +98,9 @@ function add(event: Event): void {
         </span>
         <button
           type="button"
-          class="grid size-4 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-danger"
-          :title="t('tasks.dependencies.remove', { title: chip.title })"
+          class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+          :data-vxs-tooltip="t('tasks.dependencies.remove', { title: chip.title })"
+          :aria-label="t('tasks.dependencies.remove', { title: chip.title })"
           @click="drop(chip.id)"
         >
           <X class="size-3" />
@@ -109,7 +110,7 @@ function add(event: Event): void {
 
     <select
       v-if="candidates.length"
-      class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+      class="vxs-field vxs-compact w-full"
       @change="add"
     >
       <option value="">{{ t('tasks.dependencies.add') }}</option>

@@ -1,6 +1,6 @@
 [project]
 name = "voxarium_studio"
-version = "5.0.0"
+version = "6.2.0"
 description = "Voxarium Studio вЂ” local web hub for AI game-dev pipelines, plugins and agent teams"
 readme = "README.md"
 requires-python = ">=3.12"

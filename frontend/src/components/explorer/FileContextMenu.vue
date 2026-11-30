@@ -54,16 +54,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: []; run: [action: ExplorerAction] }>()
 
-const ESTIMATED_HEIGHT = 366
-const ESTIMATED_WIDTH = 224
-
 const root = ref<HTMLElement | null>(null)
+const rect = ref({ width: 224, height: 366 })
 
 const position = computed(() => {
-  const flipUp = props.at.y + ESTIMATED_HEIGHT > window.innerHeight && props.at.y > ESTIMATED_HEIGHT
-  const flipLeft = props.at.x + ESTIMATED_WIDTH > window.innerWidth
-  const top = flipUp ? Math.max(8, props.at.y - ESTIMATED_HEIGHT) : props.at.y
-  const left = flipLeft ? Math.max(8, props.at.x - ESTIMATED_WIDTH) : props.at.x
+  const { width, height } = rect.value
+  const flipUp = props.at.y + height > window.innerHeight && props.at.y > height
+  const top = Math.max(8, Math.min(flipUp ? props.at.y - height : props.at.y, window.innerHeight - height - 8))
+  const left = Math.max(8, Math.min(props.at.x, window.innerWidth - width - 8))
   return {
     top: `${top}px`,
     left: `${left}px`,
@@ -141,22 +139,28 @@ const groups = computed<MenuItem[][]>(() => {
 
 onMounted(async () => {
   await nextTick()
-  root.value?.querySelector<HTMLElement>('[data-menu-entry]')?.focus()
+  if (!root.value) return
+  const { width, height } = root.value.getBoundingClientRect()
+  rect.value = { width, height }
+  const first = root.value.querySelector<HTMLElement>('[data-menu-entry]:not([disabled])') ?? root.value
+  first.focus()
 })
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
+  if (event.key === 'Escape' || event.key === 'Tab') {
     event.preventDefault()
+    event.stopPropagation()
     emit('close')
     return
   }
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-  const items = [...(root.value?.querySelectorAll<HTMLElement>('[data-menu-entry]') ?? [])]
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  const items = [...(root.value?.querySelectorAll<HTMLElement>('[data-menu-entry]:not([disabled])') ?? [])]
   if (!items.length) return
   event.preventDefault()
   const index = items.indexOf(document.activeElement as HTMLElement)
-  const step = event.key === 'ArrowDown' ? 1 : -1
-  items[(index + step + items.length) % items.length].focus()
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+    : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+  items[next]?.focus()
 }
 </script>
 
@@ -170,13 +174,14 @@ function onKeydown(event: KeyboardEvent): void {
 
     <div
       ref="root"
-      class="vxs-card fixed z-50 max-h-[80vh] w-56 overflow-y-auto rounded-md border border-line bg-elevated py-1 shadow-lg"
+      class="vxs-menu fixed z-50 max-h-[calc(100dvh-1rem)] w-56 max-w-[calc(100dvw-1rem)] overflow-y-auto"
       :style="position"
       role="menu"
+      tabindex="-1"
       :aria-label="t('explorer.menu.actionsFor', { subject })"
       @keydown="onKeydown"
     >
-      <p class="truncate px-2 pt-0.5 pb-1 text-small text-faint" :title="subject">
+      <p class="truncate px-2 pt-0.5 pb-1 text-small text-faint" :data-vxs-tooltip="subject">
         {{ subject }}
       </p>
 
@@ -191,8 +196,9 @@ function onKeydown(event: KeyboardEvent): void {
           type="button"
           data-menu-entry
           role="menuitem"
-          class="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left disabled:opacity-40"
-          :class="item.danger ? 'text-danger hover:bg-danger-soft' : 'hover:bg-hover'"
+          class="vxs-menu-item flex w-full items-center gap-2"
+          tabindex="-1"
+          :class="item.danger && 'vxs-menu-item--danger'"
           :disabled="busy"
           @click="emit('run', item.action)"
         >

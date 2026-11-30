@@ -5,15 +5,15 @@ and three things in it remember where it was assembled:
 
 * ``direct_url.json`` (PEP 610) names the directory the backend was installed from;
 * every ``.pyc`` stores the absolute path of the source it was compiled from;
-* each console-script launcher in ``Scripts`` embeds the interpreter it was made for.
+* each console-script launcher embeds the interpreter it was made for.
 
 None of them is needed there — the launchers cannot even start, their interpreter being on
 the build machine — and all of them publish a path that may hold a user name.
 
     python -I -B strip-build-paths.py <runtime> <forbidden root> [<forbidden root> ...]
 
-``prepare-runtime.ps1`` runs this with the bundled interpreter once the runtime is complete,
-naming the checkout and the builder's home directory. The last step is the one that keeps
+The Windows and Arch builds run this with the bundled interpreter once the runtime is
+complete, naming the build directory and the builder's home directory. The last step keeps
 the others honest: every file is read, and the build fails if one still names a forbidden
 root. A dependency that starts recording paths somewhere new stops the build instead of
 reaching a release.
@@ -118,9 +118,13 @@ def main(argv: list[str]) -> int:
         return 2
     runtime = Path(argv[1]).resolve()
     home = runtime / "python"
-    sources = forget_local_sources(home / "Lib" / "site-packages")
-    launchers = remove_bound_launchers(home / "Scripts", marks)
-    compile_relative(home / "Lib", home)
+    lib, scripts = home / "Lib", home / "Scripts"
+    if not lib.is_dir():
+        lib = home / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}"
+        scripts = home / "bin"
+    sources = forget_local_sources(lib / "site-packages")
+    launchers = remove_bound_launchers(scripts, marks)
+    compile_relative(lib, home)
     print(
         f"Build paths: removed {len(sources)} direct_url.json and {len(launchers)} launcher(s), "
         "recompiled bytecode with relative source paths."

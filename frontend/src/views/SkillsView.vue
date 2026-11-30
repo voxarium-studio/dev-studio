@@ -383,48 +383,48 @@ async function reveal(path: string): Promise<void> {
 
 <template>
   <div class="h-full overflow-auto">
-    <header class="vxs-pane flex items-center gap-3 border-b border-pane bg-surface px-pane py-2">
-      <div class="min-w-0 flex-1">
-        <h1 class="text-title font-medium">{{ t('skills.title') }}</h1>
+    <header class="vxs-pane flex flex-wrap items-center gap-3 border-b border-pane bg-surface px-pane py-2">
+      <div class="min-w-0 grow basis-48">
+        <h1 class="vxs-type-headline">{{ t('skills.title') }}</h1>
         <p class="truncate text-small text-faint">{{ folder }}</p>
       </div>
       <button
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+        class="vxs-btn vxs-btn--outlined vxs-compact inline-flex shrink-0 items-center gap-1.5"
         :disabled="store.loading"
         @click="store.refresh()"
       >
         <RefreshCw class="size-3.5" :class="{ 'animate-spin': store.loading }" /> {{ t('common.refresh') }}
       </button>
       <button
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover"
-        :title="t('skills.openFolderTitle', { folder })"
+        class="vxs-btn vxs-btn--outlined vxs-compact inline-flex shrink-0 items-center gap-1.5"
+        :data-vxs-tooltip="t('skills.openFolderTitle', { folder })"
         @click="reveal(folder)"
       >
         <FolderOpen class="size-3.5" /> {{ t('skills.openFolder') }}
       </button>
     </header>
 
-    <p v-if="error ?? store.error" class="bg-danger-soft px-pane py-1 text-danger">
+    <p v-if="error ?? store.error" class="bg-danger-soft px-pane py-1 wrap-anywhere text-danger">
       {{ error ?? store.error }}
     </p>
 
     <!-- The introduction and each section are the page's bands (`vxs-enter`, §7). The create
          form and the editor open on a click, and a band waits its turn — so neither has one. -->
-    <div class="max-w-3xl space-y-6 p-pane">
+    <div class="@container/catalog vxs-page-list space-y-6 p-pane">
       <LoadingBars v-if="store.loading && !overview" />
 
       <template v-else>
-        <p class="vxs-enter text-muted">
+        <p class="vxs-page-prose vxs-enter text-muted">
           <I18nT keypath="skills.intro">
             <template #file><span class="font-mono">SKILL.md</span></template>
           </I18nT>
         </p>
 
         <section class="vxs-enter">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="font-medium">{{ t('skills.list.title') }}</h2>
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 class="vxs-type-title">{{ t('skills.list.title') }}</h2>
             <button
-              class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover"
+              class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
               @click="startCreate"
             >
               <Plus class="size-3.5" /> {{ t('skills.create.button') }}
@@ -433,48 +433,48 @@ async function reveal(path: string): Promise<void> {
 
           <form
             v-if="creating"
-            class="mb-2 space-y-3 rounded-lg border border-line bg-surface p-3"
+            class="vxs-page-form mb-2 space-y-3 rounded-lg border border-line bg-surface p-3"
             @submit.prevent="create"
           >
-            <h3 class="font-medium">{{ t('skills.create.title') }}</h3>
-            <label class="flex items-center gap-3">
-              <span class="w-24 shrink-0 text-muted">{{ t('skills.create.name') }}</span>
+            <h3 class="vxs-type-title">{{ t('skills.create.title') }}</h3>
+            <label class="grid gap-1 @min-[30rem]/catalog:grid-cols-[8rem_minmax(0,1fr)] @min-[30rem]/catalog:items-center @min-[30rem]/catalog:gap-3">
+              <span class="text-muted">{{ t('skills.create.name') }}</span>
               <input
                 ref="nameField"
                 v-model="draft.name"
-                class="skill-mono flex-1 rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+                class="vxs-field vxs-compact skill-mono min-w-0"
                 placeholder="level-prototyping"
                 spellcheck="false"
               />
             </label>
-            <p class="pl-27 text-small text-faint">
+            <p class="wrap-anywhere text-small @min-[30rem]/catalog:pl-35 text-faint">
               <I18nT keypath="skills.create.nameHint">
                 <template #path>
                   <span class="font-mono">{{ folder }}/{{ draft.name.trim() || 'name' }}/SKILL.md</span>
                 </template>
               </I18nT>
             </p>
-            <label class="flex items-start gap-3">
-              <span class="w-24 shrink-0 pt-1 text-muted">{{ t('skills.create.description') }}</span>
+            <label class="grid items-start gap-1 @min-[30rem]/catalog:grid-cols-[8rem_minmax(0,1fr)] @min-[30rem]/catalog:gap-3">
+              <span class="text-muted @min-[30rem]/catalog:pt-1">{{ t('skills.create.description') }}</span>
               <textarea
                 v-model="draft.description"
                 rows="2"
-                class="flex-1 rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+                class="vxs-field min-w-0"
                 :placeholder="t('skills.create.descriptionPlaceholder')"
               />
             </label>
-            <p class="pl-27 text-small text-faint">{{ t('skills.create.descriptionHint') }}</p>
-            <div class="flex gap-2 pl-27">
+            <p class="wrap-anywhere text-small @min-[30rem]/catalog:pl-35 text-faint">{{ t('skills.create.descriptionHint') }}</p>
+            <div class="flex flex-wrap gap-2 @min-[30rem]/catalog:pl-35">
               <button
                 type="submit"
-                class="vxs-btn-primary px-3 py-1 disabled:opacity-50"
+                class="vxs-btn vxs-btn--filled"
                 :disabled="busy !== null || !draft.name.trim()"
               >
                 {{ t('common.create') }}
               </button>
               <button
                 type="button"
-                class="rounded-md border border-line px-3 py-1 hover:bg-hover"
+                class="vxs-btn vxs-btn--outlined vxs-compact"
                 @click="creating = false"
               >
                 {{ t('common.cancel') }}
@@ -488,13 +488,13 @@ async function reveal(path: string): Promise<void> {
             type="search"
             :placeholder="t('skills.search')"
             :aria-label="t('skills.search')"
-            class="mb-3 w-full rounded-md border border-line bg-inset px-3 py-1.5 outline-none focus:border-accent"
+            class="vxs-field vxs-field--search vxs-compact mb-3 w-full"
           />
           <SkillFilters v-if="skills.length" v-model:backend="backendFilter" v-model:scope="scopeFilter"
             :skills="skills" class="mb-3 rounded-lg border border-line bg-inset/50 p-3" />
-          <div v-if="skills.length" class="mb-3 flex items-center justify-between text-small text-faint">
+          <div v-if="skills.length" class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-small text-faint">
             <span role="status" aria-live="polite">{{ t('skills.picker.results', { count: filteredSkills.length }) }}</span>
-            <button v-if="hasFilters" type="button" class="text-accent hover:underline" @click="clearFilters">{{ t('skills.picker.reset') }}</button>
+            <button v-if="hasFilters" type="button" class="vxs-btn vxs-btn--text vxs-compact" @click="clearFilters">{{ t('skills.picker.reset') }}</button>
           </div>
           <p v-if="skills.length && !filteredSkills.length" class="py-3 text-muted">{{ t('skills.noMatches') }}</p>
           <ul class="space-y-2">
@@ -504,17 +504,17 @@ async function reveal(path: string): Promise<void> {
               class="rounded-lg border bg-surface"
               :class="editor?.name === skill.name ? 'border-accent-border' : 'border-line'"
             >
-              <div class="flex items-start gap-3 p-3">
+              <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-3 @min-[34rem]/catalog:grid-cols-[auto_minmax(0,1fr)_auto]">
                 <GraduationCap class="mt-0.5 size-5 shrink-0" style="color: var(--vxs-nav-skills)" />
 
                 <div class="min-w-0 flex-1">
-                  <p class="truncate font-medium" :title="skill.path">{{ skillDisplayName(skill) }}</p>
+                  <p class="truncate font-medium" :data-vxs-tooltip="skill.path">{{ skillDisplayName(skill) }}</p>
                   <p v-if="skill.source" class="text-small text-faint">
                     {{ skill.scope ? t(`skills.scope.${skill.scope}`) : t('skills.scope.builtin') }} · {{ skill.source }}
                     <span v-if="skill.backends?.length"> · {{ skill.backends.join(', ') }}</span>
                     <span v-else-if="skill.scope !== 'builtin' && skill.scope"> · {{ t('skills.allBackends') }}</span>
                   </p>
-                  <ClampText v-if="skill.description" class="text-muted" :text="skill.description" />
+                  <ClampText v-if="skill.description" class="vxs-page-prose text-muted" :text="skill.description" />
                   <p v-if="skill.warning" class="mt-0.5 flex items-start gap-1.5 text-small text-warning">
                     <AlertTriangle class="mt-0.5 size-3.5 shrink-0" /> {{ skill.warning }}
                   </p>
@@ -522,7 +522,7 @@ async function reveal(path: string): Promise<void> {
                   <p class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small text-faint">
                     <span
                       class="font-mono"
-                      :title="skill.files.length ? skill.files.join('\n') : t('skills.list.nothingBesides')"
+                      :data-vxs-tooltip="skill.files.length ? skill.files.join('\n') : t('skills.list.nothingBesides')"
                     >
                       {{ describeFiles(skill) }}
                     </span>
@@ -543,30 +543,30 @@ async function reveal(path: string): Promise<void> {
                   </p>
                 </div>
 
-                <div class="flex shrink-0 gap-2">
+                <div class="col-span-2 flex min-w-0 flex-wrap gap-2 @min-[34rem]/catalog:col-span-1">
                   <button
-                    class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+                    class="vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5"
                     :disabled="busy === skill.name || editor?.name === skill.name"
-                    :title="t(skill.source ? 'skills.list.viewTitle' : 'skills.list.editTitle')"
+                    :data-vxs-tooltip="t(skill.source ? 'skills.list.viewTitle' : 'skills.list.editTitle')"
                     @click="openEditor(skill.name)"
                   >
                     <FileText v-if="skill.source" class="size-3.5" />
                     <Pencil v-else class="size-3.5" />
                     {{ t(skill.source ? 'skills.list.view' : 'common.edit') }}
                   </button>
-                  <button
+                  <button :aria-label="t('skills.list.revealTitle')"
                     v-if="!skill.source"
-                    class="inline-flex items-center rounded-md border border-line px-2 py-1 hover:bg-hover"
-                    :title="t('skills.list.revealTitle')"
+                    class="vxs-icon-btn vxs-icon-btn--compact items-center"
+                    :data-vxs-tooltip="t('skills.list.revealTitle')"
                     @click="reveal(skill.path)"
                   >
                     <FolderOpen class="size-3.5" />
                   </button>
-                  <button
+                  <button :aria-label="t('skills.list.deleteTitle')"
                     v-if="!skill.source && !(sourceMissing && editor?.name === skill.name)"
-                    class="inline-flex items-center rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50"
+                    class="vxs-icon-btn vxs-icon-btn--compact items-center"
                     :disabled="busy === skill.name"
-                    :title="t('skills.list.deleteTitle')"
+                    :data-vxs-tooltip="t('skills.list.deleteTitle')"
                     @click="askDelete(skill)"
                   >
                     <Trash2 class="size-3.5" />
@@ -577,7 +577,7 @@ async function reveal(path: string): Promise<void> {
               <!-- SKILL.md, whole: frontmatter included, because the description in it is the
                    line agents read and hiding it behind a form would hide the format too. -->
               <div v-if="editor?.name === skill.name" class="space-y-2 border-t border-line p-3">
-                <p class="flex items-center gap-1.5 text-small text-faint">
+                <p class="flex flex-wrap items-center gap-1.5 wrap-anywhere text-small text-faint">
                   <FileText class="size-3.5" />
                   <span class="font-mono">{{ skill.path }}/SKILL.md</span>
                   <span v-if="editorDirty" class="text-warning">· {{ t('skills.editor.unsaved') }}</span>
@@ -590,7 +590,7 @@ async function reveal(path: string): Promise<void> {
                   :readonly="!!skill.source"
                   rows="18"
                   spellcheck="false"
-                  class="skill-mono w-full rounded-md border border-line bg-inset p-2 outline-none focus:border-accent"
+                  class="vxs-field skill-mono w-full"
                   @keydown="onEditorKey"
                 />
 
@@ -601,13 +601,13 @@ async function reveal(path: string): Promise<void> {
                   <AlertTriangle class="size-3.5 shrink-0" />
                   <span class="flex-1">{{ t('skills.editor.changedOnDisk') }}</span>
                   <button
-                    class="rounded-md border border-line bg-surface px-2 py-0.5 text-primary hover:bg-hover"
+                    class="vxs-btn vxs-btn--outlined vxs-compact"
                     @click="reload"
                   >
                     {{ t('common.reload') }}
                   </button>
                   <button
-                    class="rounded-md border border-line bg-surface px-2 py-0.5 text-primary hover:bg-hover disabled:opacity-50"
+                    class="vxs-btn vxs-btn--outlined vxs-compact"
                     :disabled="busy !== null"
                     @click="save(true)"
                   >
@@ -615,10 +615,10 @@ async function reveal(path: string): Promise<void> {
                   </button>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <button
                     v-if="!skill.source"
-                    class="vxs-btn-primary px-3 py-1 disabled:opacity-50"
+                    class="vxs-btn vxs-btn--filled"
                     :disabled="busy !== null || !editorDirty || sourceMissing"
                     @click="save()"
                   >
@@ -626,13 +626,13 @@ async function reveal(path: string): Promise<void> {
                   </button>
                   <button
                     v-if="!skill.source"
-                    class="rounded-md border border-line px-3 py-1 hover:bg-hover disabled:opacity-50"
+                    class="vxs-btn vxs-btn--outlined vxs-compact"
                     :disabled="!editorDirty"
                     @click="editor.text = editor.detail.content"
                   >
                     {{ t('skills.editor.revert') }}
                   </button>
-                  <button class="rounded-md border border-line px-3 py-1 hover:bg-hover" @click="closeEditor">
+                  <button class="vxs-btn vxs-btn--outlined vxs-compact" @click="closeEditor">
                     {{ t('common.close') }}
                   </button>
                   <span v-if="!skill.source" class="text-small text-faint">{{ t('skills.editor.shortcutHint') }}</span>
@@ -670,17 +670,17 @@ async function reveal(path: string): Promise<void> {
                   }}
                 </span>
               </span>
-              <button
-                class="inline-flex shrink-0 items-center rounded-md border border-line px-2 py-0.5 hover:bg-hover"
-                :title="t('skills.invalid.revealTitle')"
+              <button :aria-label="t('skills.invalid.revealTitle')"
+                class="vxs-icon-btn vxs-icon-btn--compact shrink-0 items-center"
+                :data-vxs-tooltip="t('skills.invalid.revealTitle')"
                 @click="reveal(`${folder}/${entry.name}`)"
               >
                 <FolderOpen class="size-3.5" />
               </button>
-              <button
-                class="inline-flex shrink-0 items-center rounded-md border border-line px-2 py-0.5 hover:bg-hover disabled:opacity-50"
+              <button :aria-label="t('skills.invalid.deleteTitle')"
+                class="vxs-icon-btn vxs-icon-btn--compact shrink-0 items-center"
                 :disabled="busy === entry.name"
-                :title="t('skills.invalid.deleteTitle')"
+                :data-vxs-tooltip="t('skills.invalid.deleteTitle')"
                 @click="askDeleteFolder(entry)"
               >
                 <Trash2 class="size-3.5" />
@@ -713,9 +713,9 @@ async function reveal(path: string): Promise<void> {
                 </span>
               </span>
               <button
-                class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-0.5 hover:bg-hover disabled:opacity-50"
+                class="vxs-btn vxs-btn--outlined vxs-compact inline-flex shrink-0 items-center gap-1.5"
                 :disabled="busy === entry.name"
-                :title="t('skills.missing.takeOffTitle', { name: entry.name })"
+                :data-vxs-tooltip="t('skills.missing.takeOffTitle', { name: entry.name })"
                 @click="takeOff(entry)"
               >
                 <UserMinus class="size-3.5" /> {{ t('skills.missing.takeOff') }}
@@ -725,14 +725,14 @@ async function reveal(path: string): Promise<void> {
         </section>
 
         <section class="vxs-enter">
-          <h2 class="mb-2 font-medium">{{ t('skills.usage.title') }}</h2>
+          <h2 class="mb-2 vxs-type-title">{{ t('skills.usage.title') }}</h2>
           <div class="space-y-2 rounded-lg border border-line bg-surface p-3 text-muted">
-            <p>
+            <p class="vxs-page-prose">
               <I18nT keypath="skills.usage.body">
                 <template #file><span class="font-mono">SKILL.md</span></template>
               </I18nT>
             </p>
-            <p class="text-small text-faint">
+            <p class="vxs-page-prose text-small text-faint">
               <I18nT
                 keypath="skills.usage.note"
                 :params="{ settings: t('teams.settings.title'), section: t('agentPrompts.title') }"

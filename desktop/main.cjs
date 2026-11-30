@@ -227,11 +227,17 @@ async function startBackendImpl() {
 function openExternal(url) {
   if (navigationKind(url) === 'external') shell.openExternal(url).catch(() => {});
 }
-// DevTools remain available in packaged builds without an application menu (§2.7).
-function enableDeveloperTools(contents) {
+// Native shortcuts also work in packaged builds without an application menu (§2.7).
+function registerRendererShortcuts(contents, reload = () => contents.reload()) {
   contents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || input.isAutoRepeat) return;
     const key = input.key.toLowerCase();
+    const reloadModifier = input.meta ? process.platform === 'darwin' && !input.control : input.control;
+    if (reloadModifier && !input.shift && !input.alt && (key === 'r' || input.code === 'KeyR')) {
+      event.preventDefault();
+      reload();
+      return;
+    }
     if (key !== 'f12' && !(key === 'i' && (input.control || input.meta) && input.shift && !input.alt)) return;
     event.preventDefault();
     if (contents.isDevToolsOpened()) contents.closeDevTools();
@@ -267,7 +273,7 @@ function createDesktopController({ backend, canonicalizeRoot, shellURL = SHELL_U
       viewBindings.set(view, binding);
       const release = bridge.registerProjectView(view, binding);
       const contents = view.webContents;
-      enableDeveloperTools(contents);
+      registerRendererShortcuts(contents);
       const external = (event, address) => {
         if (navigationKind(address) === 'external') { event.preventDefault(); openExternal(address); }
       };
@@ -431,7 +437,16 @@ function createDesktopController({ backend, canonicalizeRoot, shellURL = SHELL_U
       for (const event of ['move', 'focus', 'maximize', 'unmaximize']) native.on(event, changed);
       native.on('close', close);
       shellContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
-      enableDeveloperTools(shellContents);
+      registerRendererShortcuts(shellContents, () => {
+        // The tab strip can hold keyboard focus while a project is visible (§5.3).
+        const project = native.contentView.children.find(view => viewBindings.has(view));
+        if (project) {
+          project.webContents.reload();
+        } else {
+          if (menuWindows.delete(id)) layoutMenu(id);
+          shellContents.reload();
+        }
+      });
       configureContents(shellContents);
       configureWindow(native);
       const loaded = native.loadURL(shellURL);
@@ -548,7 +563,7 @@ async function boot() {
   splash = new BrowserWindow({ width: 460, height: 300, frame: false, resizable: false,
     center: true, show: false, backgroundColor: '#17191e', title: productName, icon: appIcon,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, devTools: true } });
-  enableDeveloperTools(splash.webContents);
+  registerRendererShortcuts(splash.webContents);
   splash.once('ready-to-show', () => splash.show());
   await splash.loadFile(path.join(__dirname, 'splash.html'), { query: { message: messages.loading } });
   splash.show();
@@ -624,12 +639,12 @@ async function boot() {
     icon: nativeImage.createFromPath(path.join(__dirname, 'assets/tray.png')), productName,
     messages: locale => { if (locale) desktopLocale = locale; return currentMessages(); },
   });
-  const startup = require('./startup.cjs').registerStartup({ app, ipcMain, authorize: bridge.authorize });
   const broadcast = (channel, value) => {
     for (const contents of bridge.allContents()) {
       if (!contents.isDestroyed()) { try { contents.send(channel, value); } catch {} }
     }
   };
+  const startup = require('./startup.cjs').registerStartup({ app, ipcMain, authorize: bridge.authorize, broadcast });
   let updates;
   if (app.isPackaged) {
     updates = require('./updates.cjs').registerUpdates({ ipcMain, authorize: bridge.authorize, broadcast,

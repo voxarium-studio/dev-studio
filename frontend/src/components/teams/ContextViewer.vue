@@ -222,22 +222,22 @@ onBeforeUnmount(() => { generation++ })
           </div>
         </div>
         <div v-if="active" class="compact-switch">
-          <button type="button" :aria-pressed="compactPane === 'map'" @click="compactPane = 'map'">{{ t('contextViewer.map') }}</button>
-          <button type="button" :aria-pressed="compactPane === 'reader'" @click="compactPane = 'reader'">{{ t('contextViewer.content') }}</button>
+          <button type="button" :aria-pressed="compactPane === 'map'" @click="compactPane = 'map'" class="vxs-chip">{{ t('contextViewer.map') }}</button>
+          <button type="button" :aria-pressed="compactPane === 'reader'" @click="compactPane = 'reader'" class="vxs-chip">{{ t('contextViewer.content') }}</button>
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          <button type="button" class="viewer-icon" :disabled="loading" :aria-label="t('contextViewer.refresh')"
-            :title="t('contextViewer.refresh')" @click="load()">
+          <button type="button" class="vxs-icon-btn vxs-icon-btn--compact" :disabled="loading" :aria-label="t('contextViewer.refresh')"
+            :data-vxs-tooltip="t('contextViewer.refresh')" @click="load()">
             <RefreshCw class="size-4" :class="{ 'animate-spin': loading }" />
           </button>
-          <button ref="closeButton" type="button" class="viewer-icon" :aria-label="t('common.close')" @click="emit('close')">
+          <button ref="closeButton" type="button" class="vxs-icon-btn vxs-icon-btn--compact" :aria-label="t('common.close')" @click="emit('close')">
             <X class="size-5" />
           </button>
         </div>
       </header>
 
       <div v-if="error" class="mx-5 my-3 rounded-md bg-danger-soft p-3 text-small text-danger" role="alert">
-        {{ error }} <button class="ml-2 underline" @click="load(retryView)">{{ t('contextViewer.retry') }}</button>
+        {{ error }} <button class="vxs-btn vxs-btn--text vxs-compact ml-2" @click="load(retryView)">{{ t('contextViewer.retry') }}</button>
       </div>
       <p v-if="loading && !data" class="p-12 text-center text-muted" role="status">{{ t('contextViewer.loading') }}</p>
       <div v-else-if="data" class="viewer-body" :class="{ 'has-sources': active }" :data-pane="compactPane">
@@ -253,11 +253,11 @@ onBeforeUnmount(() => { generation++ })
                 <span>{{ t(`contextViewer.origins.${data.origin}`) }}</span>
                 <div class="flex flex-wrap items-center gap-2">
                   <button v-if="localView === 'studio' || data.has_studio_view && data.origin.endsWith('_journal')"
-                    type="button" class="map-action" :disabled="loading" @click="load(localView === 'studio' ? 'auto' : 'studio')">
+                    type="button" class="vxs-btn vxs-btn--text vxs-compact shrink-0" :disabled="loading" @click="load(localView === 'studio' ? 'auto' : 'studio')">
                     {{ t(localView === 'studio' ? 'contextViewer.showJournal' : 'contextViewer.showStudio') }}
                   </button>
-                  <button v-if="data.can_inspect" type="button" class="map-action"
-                    :disabled="loading" :title="t('contextViewer.inspectHint')" @click="load('runtime')">
+                  <button v-if="data.can_inspect" type="button" class="vxs-btn vxs-btn--text vxs-compact shrink-0"
+                    :disabled="loading" :data-vxs-tooltip="t('contextViewer.inspectHint')" @click="load('runtime')">
                     {{ t(inspecting ? 'contextViewer.inspecting' : 'contextViewer.inspect') }}
                   </button>
                 </div>
@@ -270,13 +270,13 @@ onBeforeUnmount(() => { generation++ })
             <section v-else class="map-pane min-w-0" :aria-label="t('contextViewer.map')">
               <div class="map-toolbar">
                 <div class="flex min-w-0 items-center gap-2">
-                  <button v-if="expanded" type="button" class="map-action" @click="backToCategories">
+                  <button v-if="expanded" type="button" class="vxs-btn vxs-btn--text vxs-compact shrink-0" @click="backToCategories">
                     <ArrowLeft class="size-3.5" /> {{ t('contextViewer.back') }}
                   </button>
                   <h3 class="truncate font-medium">{{ expanded && active ? categoryLabel(active.id) : t('contextViewer.map') }}</h3>
                 </div>
-                <button v-if="!expanded && active && active.id !== 'unattributed'" type="button" class="map-action"
-                  :title="t('contextViewer.expandHint')" @click="expandCategory(active.id)">
+                <button v-if="!expanded && active && active.id !== 'unattributed'" type="button" class="vxs-btn vxs-btn--text vxs-compact shrink-0"
+                  :data-vxs-tooltip="t('contextViewer.expandHint')" @click="expandCategory(active.id)">
                   <Maximize2 class="size-3.5" /> {{ t('contextViewer.openFragments') }}
                 </button>
                 <span v-else class="text-faint">{{ t('contextViewer.mapHint') }}</span>
@@ -289,7 +289,7 @@ onBeforeUnmount(() => { generation++ })
                   :style="{ left: `${block.x}%`, top: `${block.y / 62 * 100}%`, width: `${block.width}%`, height: `${block.height / 62 * 100}%`, '--source-color': block.color }"
                   :aria-pressed="selectedId === block.id"
                   :aria-label="describeEntry(block)"
-                  :title="[describeEntry(block, true), expanded ? t('contextViewer.backHint') : block.category !== 'unattributed' && t('contextViewer.expandHint')].filter(Boolean).join('\n')"
+                  :data-vxs-tooltip="[describeEntry(block, true), expanded ? t('contextViewer.backHint') : block.category !== 'unattributed' && t('contextViewer.expandHint')].filter(Boolean).join('\n')"
                   @click="selectEntry(block)" @dblclick="expandCategory(block.category)">
                   <span class="block-label">{{ block.label }}</span>
                   <strong class="block-value">{{ count(block.tokens) }}</strong>
@@ -304,8 +304,8 @@ onBeforeUnmount(() => { generation++ })
             <h3 class="map-toolbar font-medium">{{ t(expanded ? 'contextViewer.fragments' : 'contextViewer.bySource') }}</h3>
             <div :key="expanded ? active?.id : 'overview'" class="source-rows"
               :style="expanded ? undefined : { '--category-rows': Math.min(entries.length, 10) }">
-              <button v-for="entry in entries" :key="entry.id" type="button" class="source-row"
-                :title="describeEntry(entry, true)" :aria-label="describeEntry(entry)"
+              <button v-for="entry in entries" :key="entry.id" type="button" class="vxs-list-action source-row"
+                :data-vxs-tooltip="describeEntry(entry, true)" :aria-label="describeEntry(entry)"
                 :class="{ 'is-selected': selectedId === entry.id }" :aria-pressed="selectedId === entry.id" @click="selectEntry(entry)">
                 <span class="source-dot" :style="{ background: entry.color }" />
                 <span class="source-name min-w-0 flex-1">
@@ -322,7 +322,7 @@ onBeforeUnmount(() => { generation++ })
           <div class="map-toolbar">
             <div class="flex min-w-0 items-center gap-2">
               <span class="source-dot" :style="{ background: colors[active.id] }" />
-              <h3 class="truncate font-medium" :title="fragment?.label ?? categoryLabel(active.id)">{{ fragment?.label ?? categoryLabel(active.id) }}</h3>
+              <h3 class="truncate font-medium" :data-vxs-tooltip="fragment?.label ?? categoryLabel(active.id)">{{ fragment?.label ?? categoryLabel(active.id) }}</h3>
             </div>
             <span class="ml-auto shrink-0 text-small text-faint">{{ t(data.basis === 'runtime' ? 'contextViewer.tokenCount' : 'contextViewer.tokenEstimate', { tokens: count(fragment?.tokens ?? active.tokens) }) }}</span>
           </div>
@@ -348,7 +348,7 @@ onBeforeUnmount(() => { generation++ })
                 {{ t(expanded && source.text_key
                   ? (fragmentError ? 'contextViewer.fragmentUnavailable' : 'contextViewer.loadingFragment')
                   : 'contextViewer.truncated') }}
-                <button v-if="!expanded && source.text_key" type="button" class="ml-1 underline"
+                <button v-if="!expanded && source.text_key" type="button" class="vxs-btn vxs-btn--text vxs-compact ml-1"
                   @click="expandCategory(active.id, source.id)">{{ t('contextViewer.fullText') }}</button>
               </p>
             </article>
@@ -363,8 +363,6 @@ onBeforeUnmount(() => { generation++ })
 .context-viewer { --map-height: 280px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 :global(.vxs-veil:has(> .context-viewer-panel)) { padding-block: clamp(4px, 1dvh, 12px); }
 .viewer-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--vxs-border); }
-.viewer-icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 6px; cursor: pointer; }
-.viewer-icon:hover, .source-row:hover { background: var(--vxs-bg-hover); }
 .viewer-body { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); padding: 10px 18px; }
 .viewer-body.has-sources { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); column-gap: 20px; }
 .viewer-navigation { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
@@ -379,8 +377,6 @@ onBeforeUnmount(() => { generation++ })
 .viewer-notice { font-size: 12px; line-height: 1.6; color: var(--vxs-text-muted); padding: 10px 12px; margin-bottom: 16px; border: 1px solid var(--vxs-border); border-radius: 6px; }
 .map-pane { flex: none; display: flex; flex-direction: column; }
 .map-toolbar { display: flex; min-height: 30px; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 12px; }
-.map-action { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--vxs-border); border-radius: 5px; color: var(--vxs-text-muted); cursor: pointer; }
-.map-action:hover { background: var(--vxs-bg-hover); color: var(--vxs-text-primary); }
 .source-list { flex: none; min-width: 0; border-top: 1px solid var(--vxs-border); padding-top: 8px; }
 .source-list .map-toolbar { min-height: 20px; margin-bottom: 4px; }
 .source-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px 10px; }
@@ -394,6 +390,7 @@ onBeforeUnmount(() => { generation++ })
 .context-block { position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; min-height: 0; padding: 0; border: 0; box-shadow: inset 0 0 0 1px var(--vxs-bg-surface); overflow: hidden; text-align: left; background: color-mix(in srgb, var(--source-color) 23%, var(--vxs-bg-surface)); color: var(--vxs-text-primary); cursor: pointer; }
 .context-block > span, .context-block > strong { margin-inline: 14px; max-width: calc(100% - 28px); overflow: hidden; }
 .context-block:hover { background: color-mix(in srgb, var(--source-color) 36%, var(--vxs-bg-surface)); }
+.context-block:focus-visible { outline-offset: -2px; z-index: 1; }
 .context-block.is-selected { box-shadow: inset 0 0 0 2px var(--source-color); }
 .block-label { max-width: 100%; font-size: 12px; line-height: 1.4; font-weight: 500; overflow: hidden; }
 .block-value { margin-top: 6px; font-size: clamp(16px, 2vw, 27px); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -407,10 +404,9 @@ onBeforeUnmount(() => { generation++ })
 .is-small .block-value { margin-top: 2px; font-size: 13px; }
 .is-small .block-percent { display: none; }
 .is-tiny > * { visibility: hidden; }
-.source-row { display: flex; align-items: center; min-width: 0; width: 100%; gap: 6px; border-radius: 6px; padding: 5px 6px; text-align: left; font-size: 12px; line-height: 1.3; cursor: pointer; }
+.source-row { display: flex; align-items: center; min-width: 0; width: 100%; gap: 6px; padding: 5px 6px; text-align: left; font-size: 12px; line-height: 1.3; }
 .source-list:not(.fragment-list) .source-name { white-space: normal; overflow-wrap: anywhere; }
 .source-share { min-width: 4ch; }
-.source-row.is-selected { background: var(--vxs-bg-inset); }
 .source-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
 .source-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .source-texts { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 6px; background: var(--vxs-bg-inset); padding: 14px; }
@@ -418,7 +414,7 @@ onBeforeUnmount(() => { generation++ })
 .source-origin { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; font-size: 11px; color: var(--vxs-text-muted); overflow-wrap: anywhere; }
 .journal-path { padding-bottom: 8px; border-bottom: 1px solid var(--vxs-border); }
 .viewer-footnote { margin-bottom: 8px; font-size: 11px; line-height: 1.4; color: var(--vxs-text-faint); }
-button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--vxs-accent); outline-offset: 2px; }
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--vxs-control-primary); outline-offset: 2px; }
 @media (max-height: 850px) {
   .context-viewer { --map-height: 200px; }
 }
@@ -440,8 +436,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--vxs-ac
   .viewer-header { flex-wrap: wrap; gap: 4px 8px; }
   .viewer-header > :first-child { flex: 1; }
   .compact-switch { display: flex; order: 3; flex-basis: 100%; gap: 4px; }
-  .compact-switch button { border-radius: 5px; padding: 4px 8px; font-size: 12px; color: var(--vxs-text-muted); cursor: pointer; }
-  .compact-switch button[aria-pressed="true"] { background: var(--vxs-bg-inset); color: var(--vxs-text-primary); }
+  .compact-switch button { font-size: 12px; }
   .viewer-body[data-pane="map"] .source-detail, .viewer-body.has-sources[data-pane="reader"] .viewer-navigation { display: none; }
 }
 @media (max-width: 960px), (max-height: 500px) {

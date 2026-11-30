@@ -37,6 +37,9 @@
   --color-line-strong: var(--vxs-border-strong);
 
   --color-accent: var(--vxs-accent);
+  /* A graph fill or project swatch can use the exact seed. A link or a label
+     cannot: it needs to stay legible even when that seed matches the page. */
+  --text-color-accent: var(--vxs-control-primary);
   --color-accent-hover: var(--vxs-accent-hover);
   --color-accent-soft: var(--vxs-accent-soft);
   --color-accent-border: var(--vxs-accent-border);
@@ -45,6 +48,10 @@
   --color-warning: var(--vxs-warning);
   --color-danger: var(--vxs-danger);
   --color-info: var(--vxs-info);
+  --text-color-success: var(--vxs-text-success);
+  --text-color-warning: var(--vxs-text-warning);
+  --text-color-danger: var(--vxs-text-danger);
+  --text-color-info: var(--vxs-text-info);
   --color-success-soft: var(--vxs-success-soft);
   --color-warning-soft: var(--vxs-warning-soft);
   --color-danger-soft: var(--vxs-danger-soft);

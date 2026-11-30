@@ -89,12 +89,14 @@ function pinTitle(port: PortSchema): string {
       <div class="flex items-center gap-2">
         <input
           :value="node.label ?? schema?.name ?? node.type"
-          class="min-w-0 flex-1 rounded-sm bg-transparent font-medium outline-none hover:bg-hover focus:bg-inset"
+          class="vxs-field vxs-compact min-w-0 flex-1 font-medium"
+          :aria-label="t('common.rename')"
           @change="emit('update', { label: ($event.target as HTMLInputElement).value })"
         />
-        <button
-          class="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-danger-soft hover:text-danger"
-          :title="t('pipelines.config.deleteNode')"
+        <button type="button"
+          class="vxs-icon-btn vxs-icon-btn--compact vxs-btn--danger shrink-0"
+          :data-vxs-tooltip="t('pipelines.config.deleteNode')"
+          :aria-label="t('pipelines.config.deleteNode')"
           @click="emit('remove')"
         >
           <Trash2 class="size-3.5" />
@@ -123,21 +125,21 @@ function pinTitle(port: PortSchema): string {
         <p v-if="schema.description" class="text-muted">{{ schema.description }}</p>
 
         <section class="space-y-2">
-          <label class="flex cursor-pointer items-center gap-2">
+          <label class="vxs-choice flex cursor-pointer items-center gap-2 py-1">
             <input
               type="checkbox"
               :checked="node.disabled"
-              class="accent-[var(--vxs-accent)]"
+              class="vxs-check"
               @change="emit('update', { disabled: ($event.target as HTMLInputElement).checked })"
             />
             <span>{{ t('pipelines.config.skip') }}</span>
           </label>
 
-          <label class="flex cursor-pointer items-start gap-2">
+          <label class="vxs-choice flex cursor-pointer items-start gap-2 py-1">
             <input
               type="checkbox"
               :checked="node.pause_on_complete"
-              class="mt-0.5 accent-[var(--vxs-accent)]"
+              class="vxs-check mt-0.5"
               @change="
                 emit('update', {
                   pause_on_complete: ($event.target as HTMLInputElement).checked,
@@ -161,9 +163,11 @@ function pinTitle(port: PortSchema): string {
             <div v-if="connectedPorts.has(port.id)" class="rounded-md border border-line-subtle p-2">
               <div class="flex items-baseline gap-1">
                 <p class="font-medium">{{ port.label || port.id }}</p>
-                <button
-                  class="ml-auto grid size-5 shrink-0 place-items-center rounded-sm text-accent hover:bg-hover"
-                  :title="pinTitle(port)"
+                <button type="button"
+                  class="vxs-icon-btn vxs-icon-btn--compact ml-auto shrink-0"
+                  :data-vxs-tooltip="pinTitle(port)"
+                  :aria-label="pinTitle(port)"
+                  :aria-pressed="pinned(port)"
                   @click="togglePin(port)"
                 >
                   <Pin class="size-3" />
@@ -178,10 +182,11 @@ function pinTitle(port: PortSchema): string {
               @update:model-value="setParam(port.id, $event)"
             >
               <template #actions>
-                <button
-                  class="grid size-5 shrink-0 place-items-center rounded-sm hover:bg-hover"
-                  :class="pinned(port) ? 'text-accent' : 'text-faint'"
-                  :title="pinTitle(port)"
+                <button type="button"
+                  class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+                  :data-vxs-tooltip="pinTitle(port)"
+                  :aria-label="pinTitle(port)"
+                  :aria-pressed="pinned(port)"
                   @click.stop.prevent="togglePin(port)"
                 >
                   <component :is="pinned(port) ? Pin : PinOff" class="size-3" />
@@ -222,8 +227,8 @@ function pinTitle(port: PortSchema): string {
     </div>
 
     <footer class="border-t border-line p-2">
-      <button
-        class="w-full rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+      <button type="button"
+        class="vxs-btn vxs-btn--tonal vxs-compact w-full"
         @click="emit('runFrom')"
       >
         {{ t('pipelines.config.runFromHere') }}

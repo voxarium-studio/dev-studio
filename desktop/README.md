@@ -32,7 +32,7 @@ on the first upgrade attempt; on the second, choose Yes and finish the wizard.
 The test checks that cancelling preserves the worker and old files, while confirmation
 terminates the worker and completes the upgrade.
 
-The NSIS installer is written to `desktop/dist/`. It installs for the current user,
+The NSIS installer is written to `desktop/dist/windows/`. It installs for the current user,
 offers an installation directory and a desktop shortcut. Python, Node.js, npm,
 the backend, built-in plugins and frontend are bundled. First launch requires no
 package installation. Agent credentials and external tools such as Git or game
@@ -87,6 +87,9 @@ npm start
 Developer tools are available in packaged builds: press **F12** or **Ctrl+Shift+I**
 (**Cmd+Shift+I** on macOS) to toggle a detached inspector for the focused project
 page or shell. They are also available on the startup screen.
+
+Press **Ctrl+R** (**Cmd+R** also works on macOS) to reload the active project's
+current page, including when the tab strip has focus. In an empty window this reloads the shell.
 
 The shell uses the built SPA. For browser HMR continue using `run.cmd -Dev`.
 Close confirms that running tasks will stop when the shell owns the backend.
@@ -145,8 +148,8 @@ to 5: 7za alone needs 50 s instead of 130 s, for 3 MB more. Set
 `ELECTRON_BUILDER_COMPRESSION_LEVEL` to choose another level — `1` packs in 14 s for
 22 MB more, `7` restores the previous size.
 Inside a real build the step takes about 100 s rather than 50: Microsoft Defender scans
-the freshly written `dist/win-unpacked` while 7za reads it, and 7za waits for it. Only a
-Defender exclusion for `desktop/dist` removes that wait, which is the build machine
+the freshly written `dist/windows/win-unpacked` while 7za reads it, and 7za waits for it. Only a
+Defender exclusion for `desktop/dist/windows` removes that wait, which is the build machine
 owner's decision; without one, levels below 5 gain little.
 Most of the payload is the Electron/Chromium runtime, the Claude Code executable
 bundled by the agent SDK, and the standalone Python and Node runtimes. The Claude

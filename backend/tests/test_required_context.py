@@ -1,17 +1,21 @@
 """Required Teams materials persist and reach real orchestration before model dispatch (§10.10)."""
 
+import asyncio
 from pathlib import Path
 
 import pytest
 import yaml
+from sqlalchemy import text
 
 from voxarium_studio.core.config import TeamsConfig, load_config
+from voxarium_studio.core.db import Database
 from voxarium_studio.core.paths import ProjectPaths
-from voxarium_studio.models.teams import AgentMessage, TaskStatus, TeamMember
+from voxarium_studio.models.teams import AgentMessage, TaskStatus, TeamMember, TeamTask
 from voxarium_studio.teams.backends import base
 from voxarium_studio.teams.backends.base import AgentEvent
 from voxarium_studio.teams.chat import UserContext
 from voxarium_studio.teams.docs import DocStore
+from voxarium_studio.teams.effort_solver_runner import EffortSolution
 from voxarium_studio.teams.installed_skills import InstalledSkill
 from voxarium_studio.teams.project_skills import SkillStore
 from voxarium_studio.teams.required_context import checked_documents, load_required_context
@@ -24,13 +28,14 @@ DEV = f"{TEAM}__dev"
 
 def materials(project: Path):
     paths = ProjectPaths(project)
-    for name in ("shared-skill", "member-skill", "optional-skill"):
+    for name in ("shared-skill", "member-skill", "task-skill", "optional-skill"):
         folder = paths.skills / name
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "SKILL.md").write_text(f"---\ndescription: {name}\n---\nACTIVATE {name}", encoding="utf-8")
     paths.docs.mkdir(parents=True, exist_ok=True)
     (paths.docs / "required.md").write_text("# Required\nДокумент целиком\n", encoding="utf-8")
     (paths.docs / "local.md").write_text("LOCAL DOCUMENT", encoding="utf-8")
+    (paths.docs / "task.md").write_text("TASK DOCUMENT", encoding="utf-8")
     return paths
 
 
@@ -125,6 +130,74 @@ def test_invalid_old_document_requirement_can_be_removed(project):
     assert checked_documents(DocStore(paths), ["required.md"], ["../outside.md"]) == ["required.md"]
 
 
+def test_task_requirements_create_read_replace_and_clear(client, project):
+    paths = materials(project)
+    endpoint = f"/api/teams/{TEAM}/tasks"
+    base_task = {"assignee_id": DEV, "title": "Required task materials"}
+    default = client.post(endpoint, json=base_task).json()
+    assert default["required_skills"] == default["required_documents"] == []
+
+    created = client.post(endpoint, json={
+        **base_task,
+        "required_skills": ["member-skill", "task-skill", "member-skill"],
+        "required_documents": ["task", "task.md", "local.md"],
+    })
+    assert created.status_code == 201, created.text
+    expected_skills, expected_docs = ["member-skill", "task-skill"], ["task.md", "local.md"]
+    url = f"{endpoint}/{created.json()['id']}"
+    for data in (created.json(), client.get(url).json(),
+                 client.patch(url, json={"brief": "Different description"}).json()):
+        assert data["required_skills"] == expected_skills
+        assert data["required_documents"] == expected_docs
+    assert client.delete("/api/skills/task-skill").status_code == 409
+    (paths.skills / "task-skill" / "SKILL.md").unlink()
+    (paths.docs / "task.md").unlink()
+    kept = client.patch(url, json={
+        "required_skills": ["task-skill"], "required_documents": ["task"],
+    })
+    assert kept.status_code == 200, kept.text
+    assert kept.json()["required_skills"] == ["task-skill"]
+    assert kept.json()["required_documents"] == ["task.md"]
+    cleared = client.patch(url, json={"required_skills": [], "required_documents": []})
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["required_skills"] == cleared.json()["required_documents"] == []
+    assert client.delete("/api/skills/task-skill").status_code == 200
+
+
+@pytest.mark.parametrize("requirements", [
+    {"required_skills": ["unknown"]},
+    {"required_documents": ["unknown"]},
+    {"required_documents": ["../secret.md"]},
+    {"required_documents": ["/secret.md"]},
+    {"required_documents": [" /secret.md"]},
+    {"required_documents": ["C:\\secret.md"]},
+])
+def test_task_validates_new_requirements_atomically(client, requirements):
+    endpoint = f"/api/teams/{TEAM}/tasks"
+    base_task = {"assignee_id": DEV, "title": "Keep title"}
+    assert client.post(endpoint, json={**base_task, **requirements}).status_code == 400
+    created = client.post(endpoint, json=base_task).json()
+    url = f"{endpoint}/{created['id']}"
+    assert client.patch(url, json={"title": "Do not save", **requirements}).status_code == 400
+    assert client.get(url).json()["title"] == "Keep title"
+
+
+async def test_existing_task_rows_get_empty_requirements(ctx):
+    task = await ctx.teams.create_task(team_id=TEAM, assignee_id=DEV, title="Existing", brief="")
+    async with ctx.db._engine.begin() as conn:
+        await conn.execute(text("ALTER TABLE team_task DROP COLUMN required_documents"))
+        await conn.execute(text("ALTER TABLE team_task DROP COLUMN required_skills"))
+    reopened = Database(ctx.db.path)
+    try:
+        await reopened.create_all()
+        async with reopened.session() as session:
+            saved = await session.get(TeamTask, task.id)
+            assert saved.title == task.title and saved.status == task.status
+            assert saved.required_skills == saved.required_documents == []
+    finally:
+        await reopened.close()
+
+
 def test_required_installed_skill_survives_backend_change(project):
     paths = materials(project)
     name = "installed:" + "a" * 32
@@ -169,13 +242,13 @@ async def recorded(ctx, monkeypatch):
     return ctx, requests
 
 
-async def launch(ctx, surface):
+async def launch(ctx, surface, **task_fields):
     if surface == "chat":
         job = await ctx.chats.create_chat(DEV)
         await ctx.chats.send(job.id, "Start assignment", UserContext())
     else:
         job = await ctx.teams.create_task(team_id=TEAM, assignee_id=DEV,
-            title="Required materials", brief="Start assignment", auto_start=False)
+            title="Required materials", brief="Start assignment", auto_start=False, **task_fields)
         await ctx.teams.update_task(job.id, {"status": TaskStatus.PENDING})
         await ctx.teams.start_task(job.id)
     return job
@@ -280,7 +353,7 @@ async def test_missing_requirements_fail_before_backend_call(recorded, wait_for,
 
 async def test_task_compaction_restores_full_required_context(recorded, wait_for, monkeypatch):
     ctx, requests = recorded
-    job = await launch(ctx, "task")
+    job = await launch(ctx, "task", required_skills=["task-skill"], required_documents=["task.md"])
     await wait_for(job.id)
 
     async def compress(_backend, request):
@@ -298,4 +371,94 @@ async def test_task_compaction_restores_full_required_context(recorded, wait_for
     assert fresh.resume_session_id is None
     assert "COMPACTED HISTORY" in fresh.prompt
     assert fresh.prompt.count("ACTIVATE shared-skill") == 1
+    assert fresh.prompt.count("ACTIVATE task-skill") == fresh.prompt.count("TASK DOCUMENT") == 1
     assert fresh.prompt.count("Документ целиком") == 1
+
+
+async def test_task_scope_order_deduplication_and_recovery_without_repeating_on_resume(recorded, wait_for):
+    ctx, requests = recorded
+    job = await launch(ctx, "task", required_skills=["member-skill", "task-skill", "shared-skill"],
+                       required_documents=["local", "task.md", "required.md"])
+    await wait_for(job.id)
+    first = requests[-1]
+    markers = ("ACTIVATE shared-skill", "ACTIVATE member-skill", "ACTIVATE task-skill",
+               "BEGIN REQUIRED DOCUMENT: required.md", "LOCAL DOCUMENT", "TASK DOCUMENT")
+    assert [first.prompt.index(marker) for marker in markers] == sorted(first.prompt.index(m) for m in markers)
+    assert all(first.prompt.count(marker) == 1 for marker in markers)
+    assert "task-skill" in first.skill_files
+
+    await ctx.teams.update_task(job.id, {"required_skills": ["optional-skill"], "required_documents": ["task.md"]})
+    (ctx.paths.docs / "task.md").write_text("UPDATED MATERIAL", encoding="utf-8")
+    await ctx.teams.request_changes(job.id, "Continue")
+    await wait_for(job.id)
+    resumed = requests[-1]
+    assert resumed.resume_session_id == "required-session"
+    assert "UPDATED MATERIAL" not in resumed.prompt and "ACTIVATE optional-skill" not in resumed.prompt
+    assert "ACTIVATE task-skill" not in resumed.recovery_prompt and "TASK DOCUMENT" not in resumed.recovery_prompt
+    assert resumed.recovery_prompt.count("UPDATED MATERIAL") == resumed.recovery_prompt.count("ACTIVATE optional-skill") == 1
+
+    chat = await launch(ctx, "chat")
+    await wait_for(chat.id)
+    assert "UPDATED MATERIAL" not in requests[-1].prompt
+    assert "ACTIVATE optional-skill" not in requests[-1].prompt
+
+
+@pytest.mark.parametrize("kind", ["skill", "document"])
+async def test_missing_task_material_blocks_before_dispatch(recorded, wait_for, kind):
+    ctx, requests = recorded
+    job = await ctx.teams.create_task(
+        team_id=TEAM, assignee_id=DEV, title="Needs material",
+        required_skills=["task-skill"], required_documents=["task.md"], brief="", auto_start=False,
+    )
+    gone = ctx.paths.skills / "task-skill" / "SKILL.md" if kind == "skill" else ctx.paths.docs / "task.md"
+    gone.unlink()
+    await ctx.teams.update_task(job.id, {"status": TaskStatus.PENDING})
+    await ctx.teams.start_task(job.id)
+    await wait_for(job.id)
+    assert requests == []
+    saved = await ctx.teams.find_task(job.id)
+    assert saved.status == TaskStatus.BLOCKED
+    assert ("task-skill" if kind == "skill" else "task.md") in saved.error
+
+
+async def test_subagent_starts_with_latest_parent_task_requirements(recorded, monkeypatch):
+    ctx, requests = recorded
+    ctx.jobs.update_limits({"agent": 1})
+    (ctx.paths.docs / "new-task.md").write_text("NEW MATERIAL FOR THE WORKER", encoding="utf-8")
+
+    async def solve(*_args):
+        return EffortSolution(model=2, effort=2, effort_level="medium")
+
+    monkeypatch.setattr(ctx.teams.subagents, "_solve_effort", solve)
+
+    class ParentBackend:
+        named_agents = False
+        supports_effort = False
+
+        def is_available(self):
+            return True, "test backend"
+
+        async def run(self, request):
+            requests.append(request)
+            if len(requests) == 1:
+                assert "TASK DOCUMENT" in request.prompt
+                await ctx.teams.update_task(request.task.id, {
+                    "required_skills": ["task-skill"], "required_documents": ["new-task.md"],
+                })
+                await ctx.teams.subagents.create(request.task.id, DEV, description="Check material",
+                                                 prompt="Inspect", backend="required_test", model="worker")
+            yield AgentEvent(kind="result", text="Done", is_final=True)
+
+    monkeypatch.setitem(base._BACKENDS, "required_parent_test", ParentBackend)
+    job = await launch(ctx, "task", agent_backend="required_parent_test", model="parent",
+                       required_documents=["task.md"])
+    await asyncio.wait_for(ctx.jobs.get(job.id).task, timeout=10)
+    _, worker, following = requests
+    assert worker.prompt.count("ACTIVATE task-skill") == worker.recovery_prompt.count("ACTIVATE task-skill") == 1
+    assert "task-skill" in worker.skill_files
+    assert "TASK DOCUMENT" not in worker.prompt
+    assert worker.prompt.count("NEW MATERIAL FOR THE WORKER") == 1
+    assert worker.recovery_prompt.count("NEW MATERIAL FOR THE WORKER") == 1
+    assert following.prompt.count("ACTIVATE task-skill") == 1
+    assert following.prompt.count("NEW MATERIAL FOR THE WORKER") == 1
+    assert "TASK DOCUMENT" not in following.prompt

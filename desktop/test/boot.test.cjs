@@ -14,8 +14,8 @@ async function boot({ existing = null, packaged = true, studioVersion = packaged
   confirmationResponse = 1, project = { root: 'D:\\Games\\CurrentProject' }, projectOk = true,
   recheckedExisting, token, realServices = false, stopFailures = 0, backendSurvivesStop = false,
   projectStatus = 500, ensureOk = true, projectLoadFails = false, manifest, manifestError, missingRoots = [], epoch = 'epoch-1', onEnsure,
-  projectEvents = false } = {}) {
-  const calls = { launch: [], stop: [], errors: [], pages: [], exits: [], updates: [], diagnostics: [],
+  projectEvents = false, platform = 'win32' } = {}) {
+  const calls = { launch: [], stop: [], errors: [], pages: [], reloads: [], exits: [], updates: [], diagnostics: [],
     confirmations: [], projects: [], ensured: [], windows: [], views: [], trays: [], permissionInstalls: 0, registrations: [],
     dragConstructors: [], dragWindows: [], dragOperations: [], dragDisposals: 0,
     closeAck: true, closeRequests: [], quits: 0, manifests: [], restoredPages: [], sessionReads: 0, timeline: [] };
@@ -61,6 +61,7 @@ async function boot({ existing = null, packaged = true, studioVersion = packaged
     constructor() { super(); this.destroyed = false; this.mainFrame = { url: 'about:blank' }; this.session = session; this.sent = []; }
     isDestroyed() { return this.destroyed; }
     getURL() { return this.mainFrame.url; }
+    reload() { calls.reloads.push(this.getURL()); }
     setWindowOpenHandler(fn) { this.windowOpen = fn; }
     async loadURL(url) {
       calls.pages.push(url); this.mainFrame.url = url;
@@ -242,7 +243,7 @@ async function boot({ existing = null, packaged = true, studioVersion = packaged
       if (name.includes('/locales/')) return require('../../frontend/src/locales/en.json');
       return require(name.startsWith('.') ? path.resolve(desktop, name) : name);
     },
-    process: { env: token ? { VOXARIUM_STUDIO_TOKEN: token } : {}, pid: 1234, resourcesPath: path.resolve('test-resources') },
+    process: { env: token ? { VOXARIUM_STUDIO_TOKEN: token } : {}, platform, pid: 1234, resourcesPath: path.resolve('test-resources') },
     fetch: async (url, options = {}) => {
       if (url === `${ORIGIN}/api/desktop/session`) {
         if (options.method === 'GET') {
@@ -618,6 +619,45 @@ test('failed second shell cleans only its registry and native listeners, leaving
   assert.equal((await f.invoke('studio:update', f.views[0].webContents, 'state')).supported, true);
   assert.equal(f.permissionInstalls, 1);
   assert.equal(f.launch.length, 1);
+});
+
+function sendReloadKey(contents, overrides = {}) {
+  let prevented = false;
+  contents.emit('before-input-event', { preventDefault() { prevented = true; } },
+    { type: 'keyDown', key: 'r', code: 'KeyR', control: true, ...overrides });
+  return prevented;
+}
+
+test('Ctrl+R reloads the current project from its page or tab strip and reloads an empty shell', async t => {
+  const f = await boot(); t.after(() => f.app.emit('will-quit'));
+  const native = f.controller.getActiveWindow();
+  await f.controller.openProject('D:\\Games\\B', String(native.id));
+  const project = f.views[1].webContents;
+  const page = project.getURL() + 'tasks';
+  await project.loadURL(page);
+
+  for (const input of [{ control: false }, { shift: true }, { alt: true }, { meta: true },
+    { control: false, meta: true }, { isAutoRepeat: true }, { type: 'keyUp' }, { key: 's', code: 'KeyS' }]) {
+    assert.equal(sendReloadKey(project, input), false, JSON.stringify(input));
+  }
+  assert.equal(sendReloadKey(project), true);
+  native.webContents.focus();
+  assert.equal(sendReloadKey(native.webContents, { key: 'к' }), true);
+  const empty = await f.controller.createWindow();
+  empty.webContents.focus();
+  assert.equal(sendReloadKey(empty.webContents), true);
+
+  assert.deepEqual(f.reloads, [page, page, f.shellURL]);
+  assert.equal(f.ensured.length, 2);
+  assert.equal(f.launch.length, 1);
+  assert.equal(f.stop.length, 0);
+});
+
+test('Cmd+R also reloads the project on macOS', async t => {
+  const f = await boot({ platform: 'darwin' }); t.after(() => f.app.emit('will-quit'));
+  const project = f.views[0].webContents;
+  assert.equal(sendReloadKey(project, { control: false, meta: true }), true);
+  assert.deepEqual(f.reloads, [project.getURL()]);
 });
 
 test('shell owns title/strip hit zones and menu reserves the entire surface without reloading A/B', async t => {

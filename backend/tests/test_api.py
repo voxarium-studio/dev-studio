@@ -427,6 +427,16 @@ def test_a_partial_theme_patch_leaves_the_other_fields_alone(client: TestClient)
     # And it is the stored config that changed, not just the response.
     assert client.get("/api/settings").json()["theme"]["mode"] == "light"
 
+    # A payload containing only the retired key is a no-op, not a reset to defaults.
+    response = client.put("/api/settings", json={"theme": {"canvas_grid": "none"}})
+    assert response.status_code == 200
+    assert response.json()["theme"] == after
+
+    # Older clients may still submit "auto"; the API responds with the canonical value.
+    response = client.put("/api/settings", json={"theme": {"sidebar": "auto"}})
+    assert response.status_code == 200
+    assert response.json()["theme"] == {**after, "sidebar": "labels"}
+
 
 def test_the_theme_defaults_are_the_graphite_design(client: TestClient) -> None:
     """The Graphite design's violet and JetBrains Mono are what a project gets before it
@@ -437,7 +447,7 @@ def test_the_theme_defaults_are_the_graphite_design(client: TestClient) -> None:
     assert (theme["accent"], theme["mono_font"]) == ("#a394e8", "jetbrains")
     assert theme["text_size"] is None, "unset takes the app's own size"
     assert theme["sidebar"] == "icons"
-    for gone in ("look", "palette", "surfaces", "radius", "density", "reduce_motion", "font"):
+    for gone in ("look", "palette", "surfaces", "radius", "density", "reduce_motion", "font", "canvas_grid"):
         assert gone not in theme, gone
 
 
@@ -456,8 +466,10 @@ def test_the_new_theme_knobs_round_trip_and_are_bounded(client: TestClient) -> N
         },
     ).json()["theme"]
     assert after["text_size"] == 15
+    assert "canvas_grid" not in after
     stored = client.get("/api/settings").json()["theme"]
     assert (stored["sidebar"], stored["node_tint"], stored["mono_font"]) == ("icons", 30, "jetbrains")
+    assert "canvas_grid" not in stored
 
     for bad in ({"text_size": 40}, {"node_tint": 200}, {"sidebar": "hidden"}):
         assert client.put("/api/settings", json={"theme": bad}).status_code == 422, bad

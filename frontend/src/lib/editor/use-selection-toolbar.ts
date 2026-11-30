@@ -13,6 +13,7 @@
  */
 
 import type { Editor } from '@tiptap/core'
+import type { Selection, Transaction } from '@tiptap/pm/state'
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 
 import type { TextColor } from '@/lib/md'
@@ -25,8 +26,12 @@ export interface ToolbarPosition {
   below: boolean
 }
 
-const HEIGHT = 40
+const HEIGHT = 44
 const GAP = 8
+
+function isToolbarTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && !!target.closest('[data-selection-toolbar]')
+}
 
 export function useSelectionToolbar(editor: Ref<Editor | undefined>) {
   const position = ref<ToolbarPosition | null>(null)
@@ -35,13 +40,18 @@ export function useSelectionToolbar(editor: Ref<Editor | undefined>) {
   const linkDraft = ref('')
   /** So does the colour picker: eleven swatches are still narrower than the link field. */
   const pickingColor = ref(false)
+  let dismissedSelection: Selection | null = null
 
   function refresh(): void {
     const instance = editor.value
-    if (!instance || !instance.isFocused) return hide()
+    if (!instance) return hide()
 
     const { state, view } = instance
     const { selection } = state
+    // Focus restoration and unrelated transactions must not undo an explicit dismissal.
+    if (dismissedSelection?.eq(selection)) return hide()
+    dismissedSelection = null
+    if (!instance.isFocused && !isToolbarTarget(view.dom.ownerDocument.activeElement)) return hide()
 
     // Whole blocks selected — §4.4 says this toolbar stays away.
     if (getBlockSelection(state)) return hide()
@@ -59,7 +69,7 @@ export function useSelectionToolbar(editor: Ref<Editor | undefined>) {
     const below = top - HEIGHT - GAP < 0
     position.value = {
       top: below ? bottom + GAP : top - HEIGHT - GAP,
-      left: centre,
+      left: Math.max(160, Math.min(window.innerWidth - 160, centre)),
       below,
     }
   }
@@ -68,6 +78,17 @@ export function useSelectionToolbar(editor: Ref<Editor | undefined>) {
     position.value = null
     editingLink.value = false
     pickingColor.value = false
+  }
+
+  function dismiss(): void {
+    dismissedSelection = editor.value?.state.selection ?? null
+    hide()
+  }
+
+  function show(): boolean {
+    dismissedSelection = null
+    refresh()
+    return position.value !== null
   }
 
   function startColor(): void {
@@ -91,7 +112,7 @@ export function useSelectionToolbar(editor: Ref<Editor | undefined>) {
 
   function startLink(): void {
     const instance = editor.value
-    if (!instance) return
+    if (!instance || (!position.value && !show())) return
     linkDraft.value = String(instance.getAttributes('link').href ?? '')
     editingLink.value = true
   }
@@ -109,15 +130,29 @@ export function useSelectionToolbar(editor: Ref<Editor | undefined>) {
   watch(
     editor,
     (instance, _previous, onCleanup) => {
+      dismissedSelection = null
       if (!instance) return
       const update = () => refresh()
+      const transact = ({ transaction }: { transaction: Transaction }) => {
+        // Tiptap dispatches the blur transaction before emitting its blur event and
+        // before the browser moves activeElement to relatedTarget.
+        const event = transaction.getMeta('blur')?.event as FocusEvent | undefined
+        if (!event || !isToolbarTarget(event.relatedTarget)) refresh()
+      }
+      const blur = ({ event }: { event: FocusEvent }) => {
+        // The teleported toolbar (especially the link field) is outside the editor.
+        // ProseMirror still owns the selection there, including while transactions map it.
+        if (!isToolbarTarget(event.relatedTarget)) hide()
+      }
       instance.on('selectionUpdate', update)
-      instance.on('transaction', update)
-      instance.on('blur', hide)
+      instance.on('transaction', transact)
+      instance.on('focus', update)
+      instance.on('blur', blur)
       onCleanup(() => {
         instance.off('selectionUpdate', update)
-        instance.off('transaction', update)
-        instance.off('blur', hide)
+        instance.off('transaction', transact)
+        instance.off('focus', update)
+        instance.off('blur', blur)
       })
     },
     { immediate: true },
@@ -135,5 +170,7 @@ export function useSelectionToolbar(editor: Ref<Editor | undefined>) {
     startColor,
     applyColor,
     hide,
+    dismiss,
+    show,
   }
 }

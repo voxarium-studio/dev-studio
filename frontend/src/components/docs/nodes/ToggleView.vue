@@ -21,6 +21,7 @@ const props = defineProps(nodeViewProps)
 
 const open = ref(props.node.attrs.open === true)
 const untitled = computed(() => props.node.firstChild?.content.size === 0)
+const caption = computed(() => props.node.firstChild?.textContent.trim() || t('editor.blocks.toggle'))
 </script>
 
 <template>
@@ -31,9 +32,10 @@ const untitled = computed(() => props.node.firstChild?.content.size === 0)
   >
     <button
       type="button"
-      class="toggle-chevron"
+      class="vxs-icon-btn vxs-icon-btn--compact toggle-chevron"
       :aria-expanded="open"
-      :title="t('editor.placeholder.title')"
+      :data-vxs-tooltip="caption"
+      :aria-label="caption"
       contenteditable="false"
       @click="open = !open"
     >

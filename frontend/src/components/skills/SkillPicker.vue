@@ -16,6 +16,7 @@ const props = withDefaults(defineProps<{
   loading?: boolean
   error?: string | null
   placeholder?: string
+  compact?: boolean
 }>(), { selected: () => [], disabled: false, loading: false, error: null })
 const emit = defineEmits<{ select: [name: string] }>()
 
@@ -83,20 +84,21 @@ function onSearchKeydown(event: KeyboardEvent): void {
   <PopoverRoot v-model:open="open">
     <PopoverTrigger
       type="button"
-      class="skill-picker-trigger flex w-full min-w-0 items-center gap-2 rounded-md border border-line bg-inset px-3 py-2 text-left text-small hover:border-line-strong hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
+      class="vxs-btn vxs-btn--outlined w-full min-w-0 text-left text-small"
+      :class="{ 'vxs-compact px-2.5': compact }"
       :disabled="disabled"
     >
       <GraduationCap class="size-4 shrink-0 text-faint" aria-hidden="true" />
-      <span class="min-w-0 flex-1 truncate">{{ placeholder || t('skills.picker.add') }}</span>
-      <span v-if="!pending && !error" class="font-mono text-[11px] text-faint">{{ available.length }}</span>
-      <ChevronDown class="size-3.5 shrink-0 text-faint" aria-hidden="true" />
+      <span class="min-w-0 flex-1" :class="{ truncate: !compact }">{{ placeholder || t('skills.picker.add') }}</span>
+      <span v-if="!compact && !pending && !error" class="font-mono text-[11px] text-faint">{{ available.length }}</span>
+      <ChevronDown v-if="!compact" class="size-3.5 shrink-0 text-faint" aria-hidden="true" />
     </PopoverTrigger>
     <PopoverPortal>
       <PopoverContent
         align="start"
         :side-offset="6"
         :collision-padding="12"
-        class="skill-picker-panel z-[70] flex flex-col overflow-hidden rounded-xl border border-line bg-surface text-primary shadow-lg"
+        class="vxs-menu skill-picker-panel z-[70] flex flex-col overflow-hidden"
         :aria-label="placeholder || t('skills.picker.add')"
         @open-auto-focus="focusSearch"
       >
@@ -114,10 +116,10 @@ function onSearchKeydown(event: KeyboardEvent): void {
             :aria-label="t('skills.search')"
             :placeholder="t('skills.search')"
             autocomplete="off"
-            class="min-w-0 flex-1 bg-transparent text-small outline-none placeholder:text-faint focus-visible:outline-none"
+            class="vxs-field vxs-compact min-w-0 flex-1 text-small placeholder:text-faint"
             @keydown="onSearchKeydown"
           />
-          <button v-if="query" type="button" class="grid size-5 place-items-center rounded text-faint hover:bg-hover hover:text-primary" :aria-label="t('skills.picker.clearSearch')" @click="query = ''; searchField?.focus()">
+          <button v-if="query" type="button" class="vxs-icon-btn vxs-icon-btn--compact" :aria-label="t('skills.picker.clearSearch')" @click="query = ''; searchField?.focus()">
             <X class="size-3.5" aria-hidden="true" />
           </button>
         </div>
@@ -131,17 +133,17 @@ function onSearchKeydown(event: KeyboardEvent): void {
           <div v-else-if="!filtered.length" class="px-4 py-7 text-center">
             <Search class="mx-auto mb-2 size-5 text-faint" aria-hidden="true" />
             <p class="text-small font-medium">{{ t(hasFilters ? 'skills.noMatches' : 'skills.picker.empty') }}</p>
-            <button v-if="hasFilters" type="button" class="mt-2 text-small text-accent hover:underline" @click="clearFilters(); searchField?.focus()">{{ t('skills.picker.reset') }}</button>
+            <button v-if="hasFilters" type="button" class="vxs-btn vxs-btn--text vxs-compact mt-2 text-small" @click="clearFilters(); searchField?.focus()">{{ t('skills.picker.reset') }}</button>
           </div>
           <div
             v-for="(skill, index) in pending || error ? [] : filtered"
             :id="`${id}-option-${index}`"
             :key="skill.name"
             role="option"
-            :aria-selected="activeIndex === index"
-            class="skill-picker-option group flex cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2.5"
-            :class="activeIndex === index ? 'bg-active' : 'hover:bg-hover'"
-            :title="`${skillDisplayName(skill)}\n${skill.description}\n${skill.path}`"
+            aria-selected="false"
+            :data-highlighted="activeIndex === index ? '' : undefined"
+            class="vxs-menu-item group flex items-start gap-2.5 py-2.5"
+            :data-vxs-tooltip="`${skillDisplayName(skill)}\n${skill.description}\n${skill.path}`"
             @pointermove="activeIndex = index"
             @mousedown.prevent
             @click="choose(skill)"
@@ -177,8 +179,4 @@ function onSearchKeydown(event: KeyboardEvent): void {
   animation: none;
 }
 .skill-picker-results { max-height: 21rem; }
-:global(.skill-picker-trigger:active:not(:disabled)) { transform: scale(0.99); }
-@media (prefers-reduced-motion: reduce) {
-  :global(.skill-picker-trigger:active:not(:disabled)) { transform: none; }
-}
 </style>

@@ -42,20 +42,18 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <aside class="flex w-64 shrink-0 flex-col overflow-auto border-l border-line bg-surface">
+  <aside class="doc-side-panel flex w-64 min-w-0 shrink-0 flex-col overflow-auto border-l border-line bg-surface">
     <section class="border-b border-line-subtle p-3">
       <h2 class="mb-2 flex items-center gap-1.5 text-small tracking-wide text-faint uppercase">
         <ListTree class="size-3" /> {{ t('docs.sidePanel.outline') }}
       </h2>
-      <button
+      <button type="button"
         v-for="heading in headings"
         :key="heading.pos"
-        class="block w-full truncate rounded-sm py-0.5 text-left hover:bg-hover"
+        class="vxs-list-action block w-full truncate text-left"
+        :aria-current="heading.pos === active ? 'location' : undefined"
         :style="{ paddingLeft: `${(heading.level - 1) * 10}px` }"
-        :class="[
-          heading.level === 1 ? 'font-medium' : 'text-muted',
-          heading.pos === active && 'bg-accent-soft text-primary',
-        ]"
+        :class="{ 'font-medium': heading.level === 1 }"
         @click="emit('goHeading', heading)"
       >
         {{ heading.text || '—' }}
@@ -81,14 +79,14 @@ const emit = defineEmits<{
         <CornerUpLeft class="size-3" /> {{ t('docs.sidePanel.backlinks') }}
       </h2>
       <div v-for="link in backlinks" :key="link.path" class="mb-2">
-        <button class="block w-full truncate text-left hover:underline" @click="emit('open', link.path)">
+        <button type="button" class="vxs-list-action block w-full truncate text-left" @click="emit('open', link.path)">
           {{ link.title }}
         </button>
         <p
           v-for="(context, index) in link.contexts"
           :key="index"
           class="truncate border-l-2 border-line pl-2 text-small text-faint"
-          :title="context"
+          :data-vxs-tooltip="context"
         >
           {{ context }}
         </p>
@@ -108,8 +106,8 @@ const emit = defineEmits<{
         class="mb-1 flex items-center gap-2"
       >
         <code class="min-w-0 flex-1 truncate font-mono text-small">{{ link.target }}</code>
-        <button
-          class="shrink-0 rounded-sm border border-line px-1.5 py-0.5 text-small hover:bg-hover"
+        <button type="button"
+          class="vxs-btn vxs-btn--outlined vxs-compact shrink-0"
           @click="emit('create', link.target)"
         >
           {{ t('common.create') }}

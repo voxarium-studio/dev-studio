@@ -24,9 +24,8 @@
  * Mutations are called on the store directly rather than emitted upward, as `TaskDetail`
  * does: the page owns which task is *open*, but not what is done to a card.
  *
- * The card is a `div` with a button role rather than a real `<button>`: it has to contain
- * the rename input and the actions menu, and nesting either inside a button is invalid
- * markup that browsers resolve by swallowing the inner element's clicks.
+ * Card selection and auxiliary actions are separate targets. The card body loses its
+ * button role while it contains the rename field.
  */
 import {
   Archive,
@@ -191,6 +190,7 @@ const draggingId = ref<string | null>(null)
 const dropTarget = ref<string | null>(null)
 
 const menuFor = ref<string | null>(null)
+let menuTrigger: HTMLElement | null = null
 const confirmingRemoval = ref<string | null>(null)
 const renamingId = ref<string | null>(null)
 const renameDraft = ref('')
@@ -425,9 +425,10 @@ function toggleMenu(taskId: string, event: MouseEvent): void {
     menuFor.value = null
     return
   }
-  const anchor = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  menuTrigger = event.currentTarget as HTMLElement
+  const anchor = menuTrigger.getBoundingClientRect()
   const top = Math.max(8, Math.min(anchor.bottom + 4, window.innerHeight - 8 - MENU_HEIGHT))
-  const left = Math.max(8, anchor.right - MENU_WIDTH)
+  const left = Math.max(8, Math.min(anchor.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8))
   menuAt.value = {
     top,
     left,
@@ -436,12 +437,21 @@ function toggleMenu(taskId: string, event: MouseEvent): void {
     origin: `${Math.round(anchor.left + anchor.width / 2 - left)}px ${Math.round(anchor.top + anchor.height / 2 - top)}px`,
   }
   menuFor.value = taskId
+  void nextTick(() => {
+    document.querySelector<HTMLElement>('[data-task-popover] button:not(:disabled), [data-task-popover] select:not(:disabled)')
+      ?.focus({ preventScroll: true })
+  })
 }
 
 function closeMenu(): void {
   if (menuFor.value === null) return
   menuFor.value = null
   confirmingRemoval.value = null
+}
+
+function closeMenuAndRestore(): void {
+  closeMenu()
+  menuTrigger?.focus({ preventScroll: true })
 }
 
 /**
@@ -464,20 +474,25 @@ function onDocumentPointerDown(event: PointerEvent): void {
   closeMenu()
 }
 
+function onDocumentScroll(event: Event): void {
+  if (event.target instanceof Element && event.target.closest('[data-task-popover]')) return
+  closeMenu()
+}
+
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
-  document.addEventListener('scroll', closeMenu, true)
+  document.addEventListener('scroll', onDocumentScroll, true)
   window.addEventListener('resize', closeMenu)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('scroll', closeMenu, true)
+  document.removeEventListener('scroll', onDocumentScroll, true)
   window.removeEventListener('resize', closeMenu)
 })
 </script>
 
 <template>
-  <div class="flex h-full gap-3 overflow-x-auto p-pane">
+  <div class="task-board flex h-full min-w-0 gap-3 overflow-x-auto p-pane">
     <!-- `vxs-sheet` is the column's material (`base.css`): a step under the surface, on an
          inset edge. The drop target is an outline rather than a ring, because a ring is a
          box-shadow and the material owns the column's box-shadow. Each column is one of the
@@ -490,7 +505,8 @@ onBeforeUnmount(() => {
     <section
       v-for="{ column, tasks: columnTasks } in grouped"
       :key="column.key"
-      class="vxs-sheet vxs-enter flex max-w-96 min-w-56 flex-1 flex-col rounded-lg border border-column bg-surface"
+      class="task-board-column vxs-sheet vxs-enter flex max-w-96 min-w-56 flex-1 flex-col rounded-lg border border-column bg-surface"
+      :aria-label="column.label"
       :class="dropTarget === column.key ? 'outline-1 -outline-offset-1 outline-accent' : ''"
       @dragover="overColumn($event, column)"
       @dragleave="leaveColumn($event, column)"
@@ -500,7 +516,8 @@ onBeforeUnmount(() => {
            that status — a task's badge and its column read alike (§7). A column that folds
            several is named in words, with the three dots of what it holds; the archive is
            named by its icon, because it is not a status at all. -->
-      <header class="flex items-center gap-2 px-3 pt-3 pb-1" :title="column.hint">
+      <header class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-3 pb-1" :data-vxs-tooltip="column.hint">
+        <h2 class="vxs-type-title min-w-0 max-w-full">
         <StatusBadge
           v-if="column.statuses.length === 1"
           :status="column.statuses[0]!"
@@ -510,7 +527,7 @@ onBeforeUnmount(() => {
              folds in place of one. -->
         <span
           v-else
-          class="vxs-badge inline-flex items-center gap-1.5 rounded-pill px-2 py-0.5 text-small font-medium text-muted"
+          class="vxs-badge vxs-type-label inline-flex items-center gap-1.5 rounded-pill px-2 py-0.5 text-muted"
         >
           <Archive v-if="column.dropStatus === null" class="size-3" />
           <span v-else class="flex items-center gap-0.5">
@@ -523,7 +540,8 @@ onBeforeUnmount(() => {
           </span>
           {{ column.label }}
         </span>
-        <span class="ml-auto text-small text-faint">{{ columnTasks.length }}</span>
+        </h2>
+        <span class="vxs-type-label ml-auto text-muted">{{ columnTasks.length }}</span>
       </header>
 
       <!-- A `TransitionGroup` (`vxs-tile-list-*`, the motion section of `base.css`): a card that
@@ -561,20 +579,19 @@ onBeforeUnmount(() => {
           @animationend="settled(task.id, $event)"
         >
           <div
-            class="cursor-pointer p-3"
-            role="button"
-            tabindex="0"
-            @click="emit('select', task.id)"
+            class="task-card-action vxs-list-action p-3 focus-visible:-outline-offset-2"
+            :role="renamingId === task.id ? undefined : 'button'"
+            :tabindex="renamingId === task.id ? undefined : 0"
+            @click="renamingId !== task.id && emit('select', task.id)"
             @keydown.enter.self="emit('select', task.id)"
+            @keydown.space.self.prevent="emit('select', task.id)"
           >
-            <!-- The rename box alone keeps clear of the actions button in the corner:
-                 renaming starts with a double-click on the card, so the pointer is on it and
-                 the button is showing, and it would sit over the end of the box. -->
-            <div v-if="renamingId === task.id" class="pr-4">
+            <div v-if="renamingId === task.id">
               <input
                 v-model="renameDraft"
                 v-select-on-mount
-                class="w-full rounded-sm border border-accent bg-inset px-1 py-0.5 font-medium outline-none"
+                :aria-label="t('tasks.board.card.renameHint')"
+                class="vxs-field vxs-compact w-full"
                 @click.stop
                 @keydown.enter.prevent="commitRename(task)"
                 @keydown.esc.prevent="renamingId = null"
@@ -586,39 +603,38 @@ onBeforeUnmount(() => {
                  or clip the title. It is text, never an input — the number is assigned on
                  creation and no route can change it (§10.2). In a column that folds
                  several statuses the card's own badge sits on this line, because there the
-                 column header cannot say which of them this card is in. The badge ends at the
-                 card's 12px padding like every row under it, so the actions button, shown on
-                 hover, lies over its corner — chosen over a row cut short for the button. -->
-            <div v-else class="flex items-center gap-2">
-              <span class="font-mono text-small text-faint">{{ task.display_id }}</span>
+                 column header cannot say which of them this card is in. The card body
+                 reserves the action button's hit area, even at coarse-pointer density. -->
+            <div v-else class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="vxs-type-label font-mono text-muted">{{ task.display_id }}</span>
               <!-- How the work ended, beside the status it ended in (§10.4): the reviewer
                    reads the colour before opening the card. -->
               <span
                 v-if="task.status === 'needs_review' && task.result_type"
                 class="ml-auto size-2 shrink-0 rounded-full"
                 :style="{ background: resultTypeColor(task.result_type) }"
-                :title="resultTypeLabel(task.result_type)"
+                :data-vxs-tooltip="resultTypeLabel(task.result_type)"
                 :aria-label="resultTypeLabel(task.result_type)"
               />
               <StatusBadge
                 v-if="isMixed(column)"
                 :status="task.status"
                 :class="task.status === 'needs_review' && task.result_type ? '' : 'ml-auto'"
-                :title="statusLabel(task.status)"
+                :data-vxs-tooltip="statusLabel(task.status)"
               />
             </div>
             <p
               v-if="renamingId !== task.id"
-              class="line-clamp-2 font-medium"
-              :title="t('tasks.board.card.renameHint')"
+              class="task-card-title vxs-type-body line-clamp-2 font-medium [overflow-wrap:anywhere]"
+              :data-vxs-tooltip="t('tasks.board.card.renameHint')"
               @dblclick.stop="startRename(task)"
             >
               {{ task.title }}
             </p>
 
-            <p class="mt-1 flex items-center gap-1.5 text-small text-faint">
+            <p class="vxs-type-label mt-1 flex flex-wrap items-center gap-1.5 text-muted">
               <MemberMark :member="teams.memberById.get(task.assignee_id) ?? null" />
-              <span v-if="teams.isHuman(task.assignee_id)" :title="t('tasks.board.card.person')">
+              <span v-if="teams.isHuman(task.assignee_id)" :data-vxs-tooltip="t('tasks.board.card.person')">
                 <User class="size-3 shrink-0" />
               </span>
               <span class="max-w-[50%] shrink-0 truncate">
@@ -627,7 +643,7 @@ onBeforeUnmount(() => {
               <span
                 v-if="task.depends_on.length"
                 class="shrink-0"
-                :title="t('tasks.board.card.waitsFor', { count: task.depends_on.length })"
+                :data-vxs-tooltip="t('tasks.board.card.waitsFor', { count: task.depends_on.length })"
               >
                 <Link2 class="size-3" />
               </span>
@@ -639,13 +655,13 @@ onBeforeUnmount(() => {
                 v-if="subagentCount(task)"
                 class="vxs-subagent-running flex shrink-0 items-center gap-0.5"
                 :style="{ color: statusColor('in_progress') }"
-                :title="t('tasks.board.card.subagents', { count: subagentCount(task) })"
+                :data-vxs-tooltip="t('tasks.board.card.subagents', { count: subagentCount(task) })"
               >
                 <Bot class="size-3" />
                 {{ subagentCount(task) }}
               </span>
             </p>
-            <TokenUsageChip v-if="task.total_tokens > 0 || task.total_cost_usd > 0" class="mt-1"
+            <TokenUsageChip v-if="task.total_tokens > 0 || task.total_cost_usd > 0" class="task-card-usage mt-1"
               :input-tokens="usageById.get(task.id)?.inputTokens ?? null"
               :output-tokens="usageById.get(task.id)?.outputTokens ?? null"
               :cached-tokens="usageById.get(task.id)?.cacheReadTokens ?? null"
@@ -661,7 +677,7 @@ onBeforeUnmount(() => {
               <span
                 :key="activitySeq(task)"
                 class="vxs-task-activity min-w-0 truncate font-mono"
-                :title="activityText(task)"
+                :data-vxs-tooltip="activityText(task)"
               >
                 {{ activityText(task) }}
               </span>
@@ -670,24 +686,25 @@ onBeforeUnmount(() => {
               {{ task.error }}
             </p>
 
-            <!-- The way off the board, on the card and only in Done (§10.4). A row of its
-                 own rather than an icon in the corner: the corner is where the menu lives,
-                 and this is the one action a finished card is for. The archived card
-                 carries the way back in the same place. -->
+          </div>
+
+          <!-- The archive operation is a separate keyboard target, not a button inside
+               the task's button. The archived card carries the way back in the same place. -->
+          <div v-if="task.status === 'done' || task.archived" class="px-3 pb-3">
             <button
               v-if="task.status === 'done' && !task.archived"
-              class="mt-2 flex w-full items-center justify-center gap-1 rounded-sm border border-line-subtle py-0.5 text-small text-faint hover:bg-hover hover:text-primary disabled:opacity-50"
+              class="vxs-btn vxs-btn--outlined vxs-compact w-full text-small"
               :disabled="teams.busy"
-              :title="t('tasks.board.card.archiveHint')"
+              :data-vxs-tooltip="t('tasks.board.card.archiveHint')"
               @click.stop="setArchived(task, true)"
             >
               <Archive class="size-3" /> {{ t('tasks.board.card.archive') }}
             </button>
             <button
               v-else-if="task.archived"
-              class="mt-2 flex w-full items-center justify-center gap-1 rounded-sm border border-line-subtle py-0.5 text-small text-faint hover:bg-hover hover:text-primary disabled:opacity-50"
+              class="vxs-btn vxs-btn--outlined vxs-compact w-full text-small"
               :disabled="teams.busy"
-              :title="t('tasks.board.card.unarchiveHint')"
+              :data-vxs-tooltip="t('tasks.board.card.unarchiveHint')"
               @click.stop="setArchived(task, false)"
             >
               <ArchiveRestore class="size-3" /> {{ t('tasks.board.card.unarchive') }}
@@ -697,28 +714,32 @@ onBeforeUnmount(() => {
           <span
             class="absolute top-1.5 -left-1 hidden text-faint group-hover:block"
             :class="isLocked(task) ? 'opacity-30' : 'cursor-grab'"
-            :title="isLocked(task) ? t('tasks.board.card.locked') : t('tasks.board.card.drag')"
+            :data-vxs-tooltip="isLocked(task) ? t('tasks.board.card.locked') : t('tasks.board.card.drag')"
           >
             <GripVertical class="size-3" />
           </span>
           <button
-            class="absolute top-1 right-1 grid size-5 place-items-center rounded-sm text-faint opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-primary"
-            :class="menuFor === task.id ? 'opacity-100' : ''"
-            :title="t('tasks.board.card.actions')"
+            class="vxs-icon-btn vxs-icon-btn--compact absolute top-1 right-1"
+            :aria-expanded="menuFor === task.id"
+            :aria-label="t('tasks.board.card.actions')"
+            :data-vxs-tooltip="t('tasks.board.card.actions')"
             data-task-menu
             @click.stop="toggleMenu(task.id, $event)"
+            @keydown.esc="menuFor === task.id && ($event.preventDefault(), $event.stopPropagation(), closeMenuAndRestore())"
           >
             <MoreHorizontal class="size-3.5" />
           </button>
 
           <!-- Teleported and placed from the button (see `menuAt`), closed by the document
                listener (`onDocumentPointerDown`) rather than by a backdrop of its own. A
-               floating menu, so it wears `vxs-card` like the rest. -->
+               floating action panel; it also contains a native select. -->
           <Teleport v-if="menuFor === task.id" to="body">
             <div
-              class="vxs-card fixed z-40 max-h-[calc(100vh-16px)] w-52 overflow-y-auto rounded-md border border-line bg-surface p-1 shadow-lg"
+              class="vxs-menu fixed z-40 max-h-[calc(100vh-16px)] w-52 max-w-[calc(100vw-16px)] overflow-y-auto p-1"
               :style="{ top: `${menuAt.top}px`, left: `${menuAt.left}px`, '--vxs-origin': menuAt.origin }"
               data-task-menu
+              data-task-popover
+              @keydown.esc.stop.prevent="closeMenuAndRestore"
             >
               <p class="px-2 py-1 text-small font-semibold text-faint uppercase">
                 {{ t('tasks.board.menu.moveTo') }}
@@ -726,7 +747,8 @@ onBeforeUnmount(() => {
               <button
                 v-for="status in ALL_STATUSES"
                 :key="status"
-                class="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left hover:bg-hover disabled:opacity-40"
+                class="vxs-list-action flex w-full items-center gap-2 px-2 text-left"
+                :aria-current="task.status === status ? 'true' : undefined"
                 :disabled="teams.busy || (isLocked(task) && status !== task.status)"
                 @click="move(task, status)"
               >
@@ -734,8 +756,8 @@ onBeforeUnmount(() => {
                   class="size-1.5 shrink-0 rounded-full"
                   :style="{ background: statusColor(status) }"
                 />
-                <span class="truncate">{{ statusLabel(status) }}</span>
-                <span v-if="task.status === status" class="ml-auto text-small text-faint">
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ statusLabel(status) }}</span>
+                <span v-if="task.status === status" class="ml-auto min-w-0 text-small text-faint [overflow-wrap:anywhere]">
                   {{ t('tasks.board.menu.current') }}
                 </span>
               </button>
@@ -747,7 +769,8 @@ onBeforeUnmount(() => {
               </p>
               <select
                 :value="task.assignee_id"
-                class="mb-1 w-full rounded-sm border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+                :aria-label="t('tasks.assignTo')"
+                class="vxs-field vxs-compact mb-1 w-full"
                 :disabled="teams.busy || isLocked(task)"
                 @change="reassign(task, ($event.target as HTMLSelectElement).value)"
               >
@@ -763,7 +786,7 @@ onBeforeUnmount(() => {
               <div class="border-t border-line-subtle pt-1">
                 <button
                   v-if="confirmingRemoval !== task.id"
-                  class="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-danger hover:bg-danger-soft"
+                  class="vxs-btn vxs-btn--danger vxs-compact w-full text-left"
                   @click="confirmingRemoval = task.id"
                 >
                   <Trash2 class="size-3.5" /> {{ t('tasks.board.menu.delete') }}
@@ -774,14 +797,14 @@ onBeforeUnmount(() => {
                   </p>
                   <div class="flex gap-1 px-1 pb-1">
                     <button
-                      class="flex-1 rounded-sm bg-danger px-2 py-1 font-medium text-on-accent disabled:opacity-50"
+                      class="vxs-btn vxs-btn--danger vxs-compact flex-1"
                       :disabled="teams.busy"
                       @click="remove(task.id)"
                     >
                       {{ t('common.delete') }}
                     </button>
                     <button
-                      class="flex-1 rounded-sm border border-line px-2 py-1 hover:bg-hover"
+                      class="vxs-btn vxs-btn--outlined vxs-compact flex-1"
                       @click="confirmingRemoval = null"
                     >
                       {{ t('tasks.board.menu.keep') }}
@@ -806,3 +829,19 @@ onBeforeUnmount(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+/* Reserve the action target instead of painting it over the title or rename field. */
+.task-card-action { padding-inline-end: calc(var(--vxs-control-compact) + 8px); }
+.task-card-usage { max-inline-size: 100%; flex-wrap: wrap; }
+@media (pointer: coarse) {
+  .task-card-action { padding-inline-end: calc(var(--vxs-control-touch) + 8px); }
+}
+@container task-workspace (width < 600px) {
+  /* Keep adjacent drop lanes and the horizontal board, but don't make each card
+     artificially narrow when the board is already scrolling. */
+  .task-board { padding: var(--vxs-space-4); }
+  .task-board-column { min-inline-size: min(78%, 18rem); }
+  .task-card-title { -webkit-line-clamp: 3; }
+}
+</style>

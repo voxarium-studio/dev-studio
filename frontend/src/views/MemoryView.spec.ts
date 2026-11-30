@@ -91,7 +91,7 @@ function button(label: string, within: ParentNode = root): HTMLButtonElement {
 
 function card(name = 'fact'): HTMLLIElement {
   const found = [...root.querySelectorAll('li')].find((node) =>
-    node.querySelector(`[title=".voxarium_studio/memory/${name}.md"]`))
+    node.querySelector(`[data-vxs-tooltip=".voxarium_studio/memory/${name}.md"]`))
   expect(found, `memory card ${name}`).toBeDefined()
   return found!
 }
@@ -209,8 +209,8 @@ describe('MemoryView scoped inventory recovery', () => {
       expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([2, 7, 'backward'])
       expectDraft(draftText, draftSummary)
       expect(root.querySelectorAll('li')).toHaveLength(2)
-      expect(root.querySelectorAll('[title=".voxarium_studio/memory/fact.md"]')).toHaveLength(1)
-      expect(root.querySelector('[title=".voxarium_studio/memory/hidden.md"]')).toBeNull()
+      expect(root.querySelectorAll('[data-vxs-tooltip=".voxarium_studio/memory/fact.md"]')).toHaveLength(1)
+      expect(root.querySelector('[data-vxs-tooltip=".voxarium_studio/memory/hidden.md"]')).toBeNull()
       expect(card('other')).toBeDefined()
       expect(root.textContent).not.toContain(t('memory.editor.deletedOnDisk', { name: 'fact' }))
       expectNoWrites()
@@ -242,7 +242,7 @@ describe('MemoryView scoped inventory recovery', () => {
     expectDraft(draftText, draftSummary)
     expect(root.querySelectorAll('li')).toHaveLength(2)
     expect(card('hidden')).toBeDefined()
-    expect(root.querySelector('[title=".voxarium_studio/memory/other.md"]')).toBeNull()
+    expect(root.querySelector('[data-vxs-tooltip=".voxarium_studio/memory/other.md"]')).toBeNull()
     vi.mocked(window.confirm).mockReturnValueOnce(false)
     await click(button(t('common.close')))
     expect(content()).toBe(text)
@@ -252,11 +252,11 @@ describe('MemoryView scoped inventory recovery', () => {
     expect(window.confirm).toHaveBeenCalledTimes(2)
     expect(window.confirm).toHaveBeenLastCalledWith(t('memory.editor.discardConfirm', { name: 'fact' }))
     expect(root.querySelector('textarea.memory-mono')).toBeNull()
-    expect(root.querySelector('[title=".voxarium_studio/memory/fact.md"]')).toBeNull()
+    expect(root.querySelector('[data-vxs-tooltip=".voxarium_studio/memory/fact.md"]')).toBeNull()
     expect(root.querySelectorAll('li')).toHaveLength(1)
     await input(search, 'other')
     expect(card('other')).toBeDefined()
-    expect(root.querySelector('[title=".voxarium_studio/memory/hidden.md"]')).toBeNull()
+    expect(root.querySelector('[data-vxs-tooltip=".voxarium_studio/memory/hidden.md"]')).toBeNull()
     expectNoWrites()
   })
 
@@ -281,7 +281,7 @@ describe('MemoryView scoped inventory recovery', () => {
     }
     await click(button(t('common.close')))
     expect(root.querySelector('textarea.memory-mono')).toBeNull()
-    expect(root.querySelector('[title=".voxarium_studio/memory/fact.md"]')).toBeNull()
+    expect(root.querySelector('[data-vxs-tooltip=".voxarium_studio/memory/fact.md"]')).toBeNull()
     expect(card('other')).toBeDefined()
     expect(window.confirm).not.toHaveBeenCalled()
     expectNoWrites()
@@ -517,7 +517,7 @@ describe('MemoryView explicit user actions', () => {
     expectMissing()
     await click(button(t('common.close')))
     expect(root.querySelector('textarea.memory-mono')).toBeNull()
-    expect(root.querySelector('[title=".voxarium_studio/memory/fact.md"]')).toBeNull()
+    expect(root.querySelector('[data-vxs-tooltip=".voxarium_studio/memory/fact.md"]')).toBeNull()
     expect(window.confirm).toHaveBeenCalledTimes(2)
     expectNoWrites()
   })
@@ -527,7 +527,7 @@ describe('MemoryView explicit user actions', () => {
     await open()
     await type()
     api.deleteMemoryEntry.mockResolvedValue(page())
-    const remove = [...card().querySelectorAll('button')].find((node) => node.title === t('memory.list.deleteTitle'))
+    const remove = [...card().querySelectorAll('button')].find((node) => node.getAttribute('aria-label') === t('memory.list.deleteTitle'))
     expect(remove).toBeDefined()
     await click(remove!)
     const dialog = document.body.querySelector('[role="alertdialog"]')

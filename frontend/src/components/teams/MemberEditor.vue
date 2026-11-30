@@ -105,6 +105,7 @@ function draftOf(member: TeamMember): Draft {
 
 const draft = ref<Draft>(draftOf(props.member))
 const confirmingRemoval = ref(false)
+defineExpose({ requestRemoval: () => { if (!props.member.builtin) confirmingRemoval.value = true } })
 const removing = ref(false)
 const saving = ref(false)
 /** The last save was refused (a circular reporting line, an unknown backend). Nothing is
@@ -414,8 +415,9 @@ async function remove() {
         <p class="truncate font-mono text-small text-faint">{{ member.id }}</p>
       </div>
       <button
-        class="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-        :title="t('common.close')"
+        class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+        :data-vxs-tooltip="t('common.close')"
+        :aria-label="t('common.close')"
         @click="emit('close')"
       >
         <X class="size-3.5" />
@@ -432,13 +434,13 @@ async function remove() {
         <div class="flex gap-2">
           <label class="flex-1">
             <span class="mb-1 block text-small text-faint">{{ t('teams.fields.name') }}</span>
-            <input v-model="draft.name" class="field" />
+            <input v-model="draft.name" class="vxs-field vxs-compact w-full" />
           </label>
           <label class="flex-1">
             <span class="mb-1 block text-small text-faint">{{ t('teams.fields.role') }}</span>
             <input
               v-model="draft.role_title"
-              class="field"
+              class="vxs-field vxs-compact w-full"
               :placeholder="t('teams.editor.rolePlaceholder')"
             />
           </label>
@@ -446,19 +448,13 @@ async function remove() {
 
         <div>
           <span class="mb-1 block text-small text-faint">{{ t('teams.fields.kind') }}</span>
-          <div class="flex gap-2">
+          <div role="group" :aria-label="t('teams.fields.kind')" class="flex gap-2">
             <button
               v-for="kind in (['agent', 'human'] as MemberKind[])"
               :key="kind"
               :disabled="kindDisabled(kind)"
-              class="flex flex-1 items-center justify-center gap-1.5 rounded-md border px-3 py-1.5"
-              :class="
-                kindDisabled(kind)
-                  ? 'cursor-not-allowed border-line-subtle bg-inset text-faint opacity-40'
-                  : draft.kind === kind
-                  ? 'border-accent bg-accent-soft'
-                  : 'border-line hover:bg-hover'
-              "
+              class="vxs-chip flex-1"
+              :aria-pressed="draft.kind === kind"
               @click="draft.kind = kind"
             >
               <component :is="kind === 'agent' ? Bot : User" class="size-3.5" />
@@ -473,21 +469,21 @@ async function remove() {
         <div class="flex items-end gap-2">
           <label class="flex-1">
             <span class="mb-1 block text-small text-faint">{{ t('teams.editor.tags') }}</span>
-            <input v-model="draft.tags" class="field" placeholder="engine, ui" />
+            <input v-model="draft.tags" class="vxs-field vxs-compact w-full" placeholder="engine, ui" />
           </label>
           <label class="shrink-0">
             <span class="mb-1 block text-small text-faint">{{ t('teams.editor.colour') }}</span>
             <input
               :value="draft.avatar_color ?? '#7c5cff'"
               type="color"
-              class="h-[30px] w-12 cursor-pointer rounded-md border border-line bg-inset"
+              class="vxs-swatch w-12"
               @input="draft.avatar_color = ($event.target as HTMLInputElement).value"
             />
           </label>
           <button
             v-if="draft.avatar_color"
-            class="shrink-0 rounded-md border border-line px-2 py-1 text-small hover:bg-hover"
-            :title="t('teams.editor.clearColourTitle')"
+            class="vxs-btn vxs-btn--outlined vxs-compact shrink-0 text-small"
+            :data-vxs-tooltip="t('teams.editor.clearColourTitle')"
             @click="draft.avatar_color = null"
           >
             {{ t('teams.editor.clearColour') }}
@@ -528,7 +524,7 @@ async function remove() {
             <input
               type="checkbox"
               :checked="anyoneAllowed"
-              class="accent-[var(--vxs-accent)]"
+              class="vxs-check"
               @change="toggleAnyone"
             />
             {{ t('teams.editor.anyone') }}
@@ -544,7 +540,7 @@ async function remove() {
                 type="checkbox"
                 :checked="entry.viaVertical || draft.can_assign_to.includes(entry.member.id)"
                 :disabled="entry.viaVertical"
-                class="accent-[var(--vxs-accent)]"
+                class="vxs-check"
                 @change="draft.can_assign_to = toggle(draft.can_assign_to, entry.member.id)"
               />
               <MemberMark :member="entry.member" />
@@ -573,14 +569,14 @@ async function remove() {
           :aria-label="t('teams.editor.responsibility')"
           readonly
           rows="8"
-          class="field resize-y text-muted"
+          class="vxs-field vxs-compact w-full resize-y"
         />
         <textarea
           v-else
           v-model="draft.responsibility"
           :aria-label="t('teams.editor.responsibility')"
           rows="4"
-          class="field resize-y"
+          class="vxs-field vxs-compact w-full resize-y"
         />
         <p class="text-small text-faint">
           {{
@@ -608,7 +604,7 @@ async function remove() {
             v-for="chip in chips"
             :key="chip.name"
             class="flex min-w-0 items-center gap-1 rounded-md border border-line bg-inset py-0.5 pr-0.5 pl-1.5"
-            :title="
+            :data-vxs-tooltip="
               chip.missing
                 ? t('teams.editor.skillMissing', { folder: skillsFolder })
                 : chip.skill?.description || chip.name
@@ -626,8 +622,13 @@ async function remove() {
             </span>
             <button
               type="button"
-              class="grid size-4 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-danger"
-              :title="
+              class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+              :data-vxs-tooltip="
+                draft.name
+                  ? t('teams.editor.takeOffSkill', { skill: chip.name, member: draft.name })
+                  : t('teams.editor.takeOffSkillUnnamed', { skill: chip.name })
+              "
+              :aria-label="
                 draft.name
                   ? t('teams.editor.takeOffSkill', { skill: chip.name, member: draft.name })
                   : t('teams.editor.takeOffSkillUnnamed', { skill: chip.name })
@@ -700,7 +701,7 @@ async function remove() {
           <span class="mb-1 block text-small text-faint">{{ t('teams.editor.runsAs') }}</span>
           <input
             v-model="draft.agent"
-            class="field font-mono"
+            class="vxs-field vxs-compact w-full font-mono"
             :placeholder="generatedAgentName"
           />
           <span class="mt-1 block text-small text-faint">
@@ -722,13 +723,13 @@ async function remove() {
 
         <div class="space-y-2 rounded-md border border-line p-2">
           <label class="flex cursor-pointer items-center gap-2">
-            <input v-model="draft.run_settings_override" type="checkbox" class="accent-[var(--vxs-accent)]" />
+            <input v-model="draft.run_settings_override" type="checkbox" class="vxs-check" />
             <span>{{ t('teams.editor.runSettingsOverride') }}</span>
           </label>
           <div v-if="draft.run_settings_override" class="space-y-2">
             <label class="block">
               <span class="mb-1 block text-small text-faint">{{ t('teams.editor.permissionModeOverride') }}</span>
-              <select v-model="draft.permission_mode" class="field">
+              <select v-model="draft.permission_mode" class="vxs-field vxs-compact w-full">
                 <option v-for="mode in options?.permission_modes ?? []" :key="mode" :value="mode">
                   {{ mode }}
                 </option>
@@ -736,7 +737,7 @@ async function remove() {
             </label>
             <label class="block">
               <span class="mb-1 block text-small text-faint">{{ t('teams.editor.maxTurnsOverride') }}</span>
-              <input v-model.number="draft.max_turns" type="number" min="1" max="1000" class="field" />
+              <input v-model.number="draft.max_turns" type="number" min="1" max="1000" class="vxs-field vxs-compact w-full" />
             </label>
           </div>
           <p v-else class="text-small text-faint">
@@ -760,7 +761,7 @@ async function remove() {
           <input
             v-model="draft.solo_mode"
             type="checkbox"
-            class="mt-0.5 accent-[var(--vxs-accent)]"
+            class="vxs-check mt-0.5"
           />
           <span>
             {{ t('teams.editor.soloMode') }}
@@ -774,7 +775,7 @@ async function remove() {
           <input
             v-model="draft.isolate_worktree"
             type="checkbox"
-            class="mt-0.5 accent-[var(--vxs-accent)]"
+            class="vxs-check mt-0.5"
           />
           <span>
             {{ t('teams.editor.isolate') }}
@@ -795,7 +796,7 @@ async function remove() {
               <input
                 type="checkbox"
                 :checked="draft.allowed_tools.includes(tool)"
-                class="accent-[var(--vxs-accent)]"
+                class="vxs-check"
                 @change="draft.allowed_tools = toggle(draft.allowed_tools, tool)"
               />
               <span class="truncate font-mono text-[12px]">{{ tool }}</span>
@@ -803,7 +804,7 @@ async function remove() {
           </div>
           <input
             v-model="extraTools"
-            class="field mt-2"
+            class="vxs-field vxs-compact w-full mt-2"
             :placeholder="t('teams.editor.otherTools')"
           />
           <p class="mt-1 text-small text-faint">
@@ -839,8 +840,9 @@ async function remove() {
         </p>
         <button
           v-if="!member.builtin"
-          class="grid place-items-center rounded-md border border-line px-2 py-1.5 text-danger hover:bg-danger-soft"
-          :title="t('teams.editor.removeTitle')"
+          class="vxs-btn vxs-btn--danger vxs-compact"
+          :data-vxs-tooltip="t('teams.editor.removeTitle')"
+          :aria-label="t('teams.editor.removeTitle')"
           @click="confirmingRemoval = true"
         >
           <Trash2 class="size-3.5" />
@@ -867,12 +869,12 @@ async function remove() {
         </p>
         <div class="flex justify-end gap-2 pt-2">
           <button
-            class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+            class="vxs-btn vxs-btn--outlined vxs-compact"
             :disabled="removing"
             @click="confirmingRemoval = false"
           >{{ t('common.cancel') }}</button>
           <button
-            class="rounded-md bg-danger px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+            class="vxs-btn vxs-btn--danger vxs-compact"
             :disabled="teams.busy || removing"
             @click="remove"
           >{{ t('teams.editor.removePermanently') }}</button>

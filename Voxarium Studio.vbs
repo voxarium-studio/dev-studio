@@ -3,7 +3,7 @@ Dim shell, files, root, executable, arguments
 Set shell = CreateObject("WScript.Shell")
 Set files = CreateObject("Scripting.FileSystemObject")
 root = files.GetParentFolderName(WScript.ScriptFullName)
-executable = root & "\desktop\dist\win-unpacked\Voxarium Studio.exe"
+executable = root & "\desktop\dist\windows\win-unpacked\Voxarium Studio.exe"
 arguments = ""
 If Not files.FileExists(executable) Then
   executable = root & "\desktop\node_modules\electron\dist\electron.exe"

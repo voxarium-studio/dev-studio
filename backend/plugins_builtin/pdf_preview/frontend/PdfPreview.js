@@ -49,23 +49,34 @@ export default function (runtime) {
       return () => {
         const name = props.path.split('/').pop()
         const note = error.value
-          ? t('failed', { reason: error.value })
-          : !url.value ? t('loading') : t('unsupported')
+          ? null
+          : !url.value ? t('loading') : !supported ? t('unsupported') : null
         return h('div', {
           style: { height: '100%', display: 'flex', flexDirection: 'column', minHeight: '0' },
         }, [
+          h('p', { role: 'status', class: note ? 'p-pane text-muted' : null }, note),
+          h('p', {
+            role: 'alert',
+            class: error.value ? 'p-pane' : null,
+            style: { color: 'var(--vxs-status-error)', overflowWrap: 'anywhere' },
+          }, error.value ? t('failed', { reason: error.value }) : null),
           url.value && supported
             ? h('iframe', {
                 src: url.value,
                 title: t('title', { name }),
                 style: { width: '100%', flex: '1', minHeight: '0', border: '0' },
               })
-            : h('p', { role: error.value ? 'alert' : 'status', class: 'p-pane text-muted' }, note),
-          url.value ? h('a', {
-            href: url.value,
-            download: name,
-            class: 'border-t border-line px-pane py-2 text-small underline',
-          }, t('download')) : null,
+            : null,
+          // Keep the native link/download and the iframe’s own PDF viewer (spec §7).
+          url.value
+            ? h('div', { class: 'border-t border-line px-pane py-2' }, [
+                h('a', {
+                  href: url.value,
+                  download: name,
+                  class: 'vxs-btn vxs-btn--outlined vxs-compact',
+                }, t('download')),
+              ])
+            : null,
         ])
       }
     },

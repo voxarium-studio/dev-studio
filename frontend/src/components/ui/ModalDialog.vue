@@ -19,7 +19,7 @@
  * A click outside closes it, and "outside" means **both halves of the click**: see
  * `onOverlayUp`.
  */
-import { nextTick, onMounted, onScopeDispose, provide, ref } from 'vue'
+import { nextTick, onMounted, onScopeDispose, onUnmounted, provide, ref } from 'vue'
 
 import { dialogEscape, type EscapeConsumer } from '@/lib/dialog'
 import { useLeave } from '@/lib/leave'
@@ -27,6 +27,9 @@ import { useLeave } from '@/lib/leave'
 const props = defineProps<{
   /** Named for assistive technology, which has no header to read from a slot. */
   label: string
+  /** Destructive confirmations use the same frame and focus lifecycle. */
+  role?: 'dialog' | 'alertdialog'
+  describedby?: string
   /** Size and shape of the panel — everything else about it is fixed here. */
   panelClass?: string
   /**
@@ -39,6 +42,40 @@ const emit = defineEmits<{ close: [] }>()
 
 const overlay = ref<HTMLElement | null>(null)
 const panel = ref<HTMLElement | null>(null)
+const opener = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+  ? document.activeElement : null
+
+onUnmounted(() => {
+  // Don't steal focus if the caller focused another control or opened a replacement dialog.
+  if (opener?.isConnected && document.activeElement === document.body) {
+    opener.focus({ preventScroll: true })
+  }
+})
+
+const TABBABLE = 'button, input, select, textarea, a[href], summary, [tabindex], [contenteditable="true"]'
+
+function onTab(event: KeyboardEvent): void {
+  const dialog = panel.value
+  if (!dialog || event.defaultPrevented || event.isComposing) return
+  const candidates = [...dialog.querySelectorAll<HTMLElement>(TABBABLE)].filter(node =>
+    node.tabIndex >= 0 && !node.matches(':disabled') && !node.closest('[inert]') &&
+    node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible',
+  )
+  // A native radio group takes one sequential stop, not one stop per unselected radio.
+  const tabbable = candidates.filter(node => {
+    if (!(node instanceof HTMLInputElement) || node.type !== 'radio' || !node.name) return true
+    const peers = candidates.filter((peer): peer is HTMLInputElement =>
+      peer instanceof HTMLInputElement && peer.type === 'radio' && peer.name === node.name && peer.form === node.form,
+    )
+    return node === (peers.find(peer => peer.checked) ?? (event.shiftKey ? peers.at(-1) : peers[0]))
+  })
+  const active = document.activeElement
+  if (!tabbable.length || active === dialog || active === (event.shiftKey ? tabbable[0] : tabbable.at(-1))) {
+    event.preventDefault()
+    const target = (event.shiftKey ? tabbable.at(-1) : tabbable[0]) ?? dialog
+    target.focus({ preventScroll: true })
+  }
+}
 
 // The dialog goes out the way it came in. The caller's `v-if` still unmounts it at once;
 // what fades for a beat afterwards is the overlay Vue has already let go of (`lib/leave.ts`).
@@ -61,7 +98,10 @@ provide(dialogEscape, (consumer: EscapeConsumer) => {
   onScopeDispose(() => consumers.delete(consumer))
 })
 
-function onEscape(): void {
+function onEscape(event: KeyboardEvent): void {
+  if (event.isComposing || event.defaultPrevented) return
+  event.stopPropagation()
+  event.preventDefault()
   for (const consumer of consumers) if (consumer()) return
   emit('close')
 }
@@ -90,7 +130,7 @@ function onFocusOut(event: FocusEvent): void {
   void nextTick(() => {
     // `preventScroll`, because this fires on an ordinary click into the transcript as well:
     // focusing the panel must never jump the panel under the reader.
-    if (!panel.value?.contains(document.activeElement)) panel.value?.focus({ preventScroll: true })
+    if (document.activeElement === document.body) panel.value?.focus({ preventScroll: true })
   })
 }
 
@@ -128,7 +168,7 @@ function onOverlayUp(event: PointerEvent): void {
          arrives, and out again as it leaves; `data-instant` switches both off. -->
     <div
       ref="overlay"
-      class="vxs-veil fixed inset-0 z-50 flex items-center justify-center bg-canvas/70 p-6"
+      class="vxs-veil fixed inset-0 z-50 flex items-center justify-center p-6"
       :data-instant="instant ? '' : undefined"
       @pointerdown="onOverlayDown"
       @pointerup="onOverlayUp"
@@ -140,13 +180,15 @@ function onOverlayUp(event: PointerEvent): void {
            against the container, which is the whole point of the cap. -->
       <div
         ref="panel"
-        class="vxs-card flex max-h-full max-w-full flex-col overflow-hidden rounded-xl border border-card bg-surface shadow-lg outline-none"
+        class="vxs-dialog flex max-h-full max-w-full flex-col overflow-hidden"
         :class="panelClass"
-        role="dialog"
+        :role="role ?? 'dialog'"
         aria-modal="true"
         :aria-label="label"
+        :aria-describedby="describedby"
         tabindex="-1"
-        @keydown.esc.prevent="onEscape"
+        @keydown.esc="onEscape"
+        @keydown.tab="onTab"
         @focusout="onFocusOut"
       >
         <slot />

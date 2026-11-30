@@ -58,7 +58,7 @@ onMounted(async () => {
         <h2 class="font-medium">{{ t('project.changelog.title') }}</h2>
         <!-- The build this changelog belongs to, in the same words the rail's footer uses:
              the file describes releases, and which one is running is the missing half. -->
-        <p class="truncate text-small text-faint" :title="path">
+        <p class="truncate text-small text-faint" :data-vxs-tooltip="path">
           <template v-if="session.project?.version">
             {{ t('project.changelog.thisBuild', { version: session.project.version.display }) }}
           </template>
@@ -66,8 +66,9 @@ onMounted(async () => {
         </p>
       </div>
       <button
-        class="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-primary"
-        :title="t('common.close')"
+        class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+        :data-vxs-tooltip="t('common.close')"
+        :aria-label="t('common.close')"
         @click="emit('close')"
       >
         <X class="size-4" />

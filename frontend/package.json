@@ -1,6 +1,6 @@
 {
   "name": "voxarium_studio-frontend",
-  "version": "5.0.0",
+  "version": "6.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,11 +8,14 @@
     "build": "vue-tsc --build && vite build",
     "build:only": "vite build",
     "typecheck": "vue-tsc --build",
+    "genui:generate": "node src/lib/genui/generate-types.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@cfworker/json-schema": "4.1.1",
+    "@dagrejs/dagre": "3.1.4",
     "@shikijs/langs": "^4.4.1",
     "@shikijs/themes": "^4.4.1",
     "@tiptap/core": "^3.32.2",
@@ -35,6 +38,8 @@
     "@vue-flow/minimap": "^1.5.4",
     "@vueuse/core": "^14.4.0",
     "allo-font": "^1.0.0",
+    "d3-scale": "4.0.3",
+    "d3-shape": "3.2.1",
     "json5": "^2.2.3",
     "lucide-vue-next": "^1.0.0",
     "mdast-util-gfm-table": "^2.0.0",
@@ -55,6 +60,8 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
+    "@types/d3-scale": "4.0.9",
+    "@types/d3-shape": "3.2.0",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.1.2",
     "@vitejs/plugin-vue": "^6.0.8",

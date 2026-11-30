@@ -8,7 +8,23 @@ from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 
+async def publish_application_change(state: Any, kind: EventType) -> None:
+    """Fan out a secret-free invalidation on the existing project buses (§5.1–5.3).
+
+    The legacy browser receives it once through its selected resident's forwarder.
+    Standalone routers without a Studio workspace have no subscribers to notify.
+    """
+    for resident in tuple(getattr(state, "project_contexts", {}).values()):
+        await resident.bus.publish(kind)
+
+
 class EventType(StrEnum):
+    # Application settings (§5.2): authenticated invalidations, never config data.
+    APPLICATION_SETTINGS_CHANGED = "application.settings_changed"
+    APPLICATION_API_BACKENDS_CHANGED = "application.api_backends_changed"
+    APPLICATION_REMOTE_SERVERS_CHANGED = "application.remote_servers_changed"
+    APPLICATION_AI_ACCESS_CHANGED = "application.ai_access_changed"
+
     # Pipeline execution
     RUN_STARTED = "run.started"
     RUN_COMPLETED = "run.completed"

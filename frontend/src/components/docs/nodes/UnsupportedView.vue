@@ -36,7 +36,7 @@ const text = computed(() => {
     :as="inline ? 'span' : 'div'"
     class="unsupported"
     :class="[inline ? 'unsupported-inline' : 'unsupported-block', selected && 'unsupported-selected']"
-    :title="t('editor.unsupported.hint')"
+    :data-vxs-tooltip="t('editor.unsupported.hint')"
   >
     <span v-if="!inline" class="unsupported-label">{{ t('editor.blocks.unsupported') }}</span>
     <code class="unsupported-source">{{ text }}</code>

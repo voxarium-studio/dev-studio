@@ -1,5 +1,28 @@
 /** App-wide element defaults, expressed purely in terms of the tokens. */
 
+/* §7: title-only faces. Face descriptors keep axes and OpenType features attached
+   to the actual font selected for a glyph, not inherited as element properties.
+   Allo reuses the full variable asset imported by main.ts (not Friendly). */
+@font-face {
+  font-family: 'Studio Allo Title';
+  src: url('../../node_modules/allo-font/fonts/webfonts/AlloVariable.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  font-variation-settings: 'ROND' 100;
+}
+
+@font-face {
+  font-family: 'Studio Inter Title';
+  src: url('/fonts/title/Inter-SemiBold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  /* Single-storey Cyrillic а (also Latin a and its variants) and rounded
+     quotes and commas. Inter has no roundness axis. */
+  font-feature-settings: 'cv11' 1, 'ss03' 1;
+}
+
 *,
 *::before,
 *::after {
@@ -20,9 +43,9 @@ body {
   background-position: bottom;
   background-size: 100% 100%;
   color: var(--vxs-text-primary);
-  font-family: var(--vxs-font-sans);
-  font-size: var(--vxs-text-size);
-  line-height: 1.5;
+  font-family: var(--md-sys-typescale-body-medium-font);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
   -webkit-font-smoothing: antialiased;
   overflow: hidden; /* panes scroll individually; the shell itself never does */
 }
@@ -30,7 +53,10 @@ body {
 /* The project WebContentsView starts below the native header (§5.3.4).
    Sample the same window-sized gradient as the shell renderer above it. */
 body.desktop-project {
+  background-origin: border-box;
   background-size: 100% calc(100% + var(--vxs-titlebar-height));
+  /* Same M3 surface as the selected tab in the shell renderer (§5.3.4, §7). */
+  border-block-start: var(--vxs-space-2) solid var(--md-sys-color-surface);
 }
 
 /* A native `<select>`'s list. The preflight makes every select transparent and inherit the
@@ -43,21 +69,22 @@ optgroup {
 }
 
 :focus-visible {
-  outline: 2px solid var(--vxs-accent);
+  outline: 2px solid var(--vxs-control-primary);
   outline-offset: 1px;
 }
 
-/* A mix of the accent rather than `--vxs-accent-soft`, which is a grey step here: a selection
-   one step lighter than the page is a selection nobody can see. */
+/* Explicitly pair selection ink and fill. A raw white seed on light used to
+   produce an invisible selection; the browser still owns forced-colors mode. */
 ::selection {
-  background: color-mix(in oklab, var(--vxs-accent) 35%, transparent);
+  background-color: var(--vxs-control-primary);
+  color: var(--vxs-control-on-primary);
 }
 
 /* Thin, themed scrollbars — the default chrome looks out of place against a dark
    tool surface, and every pane in this app scrolls. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--vxs-gray-600) transparent;
+  scrollbar-color: var(--vxs-control-outline) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -73,7 +100,7 @@ optgroup {
   background: var(--vxs-border);
   border: 2px solid transparent;
   background-clip: content-box;
-  border-radius: 999px;
+  border-radius: var(--vxs-radius-pill);
 }
 
 *::-webkit-scrollbar-thumb:hover {
@@ -110,6 +137,57 @@ optgroup {
   h1 {
     letter-spacing: -0.011em;
   }
+}
+
+/* §7: the app bar uses Title Large; section headings, body copy and action
+   labels are separate roles. Opt in instead of restyling authored Markdown,
+   monospace traces or headings in an external plugin's content. */
+@layer components {
+  .vxs-type-headline {
+    font: var(--md-sys-typescale-title-large-weight) var(--md-sys-typescale-title-large-size) /
+      var(--md-sys-typescale-title-large-line-height) var(--md-sys-typescale-title-large-font);
+    letter-spacing: normal;
+  }
+
+  .vxs-type-title {
+    font: var(--md-sys-typescale-title-medium-weight) var(--md-sys-typescale-title-medium-size) /
+      var(--md-sys-typescale-title-medium-line-height) var(--md-sys-typescale-title-medium-font);
+    letter-spacing: var(--md-sys-typescale-title-medium-tracking);
+  }
+
+  /* A status badge can label a task-board column inside its title heading.
+     It is still a label: keep its own sizing and the ordinary sans face. */
+  :where(.vxs-type-headline, .vxs-type-title) > .vxs-badge {
+    font-family: var(--md-sys-typescale-label-large-font);
+  }
+
+  .vxs-type-body {
+    font: var(--md-sys-typescale-body-medium-weight) var(--md-sys-typescale-body-medium-size) /
+      var(--md-sys-typescale-body-medium-line-height) var(--md-sys-typescale-body-medium-font);
+    letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+  }
+
+  .vxs-type-label {
+    font: var(--md-sys-typescale-label-large-weight) var(--md-sys-typescale-label-large-size) /
+      var(--md-sys-typescale-label-large-line-height) var(--md-sys-typescale-label-large-font);
+    letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  }
+}
+
+/* The floating chat and task launchers share the raised primary-button finish. */
+.vxs-corner-launcher {
+  background: var(--vxs-accent-gradient);
+  color: var(--vxs-accent);
+  box-shadow:
+    inset 0 0 0 1px var(--vxs-border-strong),
+    var(--vxs-shadow-lg);
+}
+
+.vxs-corner-launcher:hover {
+  background: var(--vxs-accent-gradient-hover);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--vxs-border-strong), var(--vxs-text-primary) 12%),
+    var(--vxs-shadow-lg);
 }
 
 /* The primary action — one per page: a grey with a lit edge and a button's corner, never an
@@ -191,9 +269,83 @@ header.vxs-pane {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  padding: var(--vxs-space-2);
+  padding: var(--vxs-page-gutter, var(--vxs-space-2));
   border-radius: var(--vxs-radius-xl);
   background: var(--vxs-bg-canvas);
+}
+
+/* §7 / VS-250: the CSS viewport (including zoom), not the screen or rail mode,
+   selects the window class. The surface still fills its column (§5.3.4).
+   Limit the measure of prose and forms, not the workspace around them. */
+@media (width >= 1200px) {
+  .studio-workspace {
+    --vxs-page-gutter: var(--vxs-space-4);
+    --vxs-page-list-max: 62rem;
+    --vxs-page-catalog-max: 68rem;
+    --vxs-page-prose-max: 75ch;
+    --vxs-page-form-max: 52rem;
+  }
+}
+
+@media (width >= 1600px) {
+  .studio-workspace {
+    --vxs-page-gutter: var(--vxs-space-5);
+    --vxs-page-list-max: 72rem;
+    --vxs-page-catalog-max: 90rem;
+  }
+}
+
+.vxs-page-list {
+  max-inline-size: var(--vxs-page-list-max, 48rem);
+  margin-inline: auto;
+}
+
+.vxs-page-catalog {
+  max-inline-size: var(--vxs-page-catalog-max, var(--vxs-catalog-default-max, 64rem));
+  margin-inline: auto;
+}
+
+.vxs-page-prose { max-inline-size: var(--vxs-page-prose-max, none); }
+.vxs-page-form { max-inline-size: var(--vxs-page-form-max, none); }
+
+/* Opt in only where there is a useful second pane, not an empty placeholder.
+   Check the usable pane width after the viewport has reached Extra Large. */
+.vxs-page-compare {
+  container: vxs-page-compare / inline-size;
+}
+.vxs-page-compare-grid {
+  display: grid;
+  gap: var(--vxs-space-5);
+  align-items: start;
+}
+@media (width >= 1600px) {
+  @container vxs-page-compare (inline-size >= 66rem) {
+    .vxs-page-compare-grid.has-supporting-pane {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+  }
+}
+
+/* Plugin settings with a live status pane can use the comparison pattern;
+   other plugin forms (and a missing status response) keep their reading width. */
+.vxs-plugin-settings {
+  max-inline-size: 42rem;
+  margin-inline: auto;
+}
+@media (width >= 1600px) {
+  .vxs-plugin-settings.has-supporting-pane {
+    max-inline-size: min(var(--vxs-page-catalog-max), 76rem);
+  }
+}
+
+/* Conversations keep their full canvas for tables, code and attachments. */
+.studio-workspace .markdown-chat > :is(p, ul, ol, blockquote):not(:has(table, pre, img)) {
+  max-inline-size: var(--vxs-page-prose-max, none);
+}
+
+body.desktop-project .vxs-main { padding-block-start: 0; }
+body.desktop-project .vxs-page-surface {
+  border-start-start-radius: 0;
 }
 
 /* Content cards on built-in and plugin pages. Section dividers and form controls
@@ -217,22 +369,10 @@ header.vxs-pane {
   background-color: var(--vxs-accent-container);
 }
 
-/* The switcher: a well of the canvas grey with the checked option raised out of it on its own
-   edge — the same raised grey as the rail's current section, in a button's corners. The thumb
-   that carries the raise from option to option is the motion section's. */
-.vxs-segmented {
-  border-radius: var(--vxs-radius-md);
-  background-color: var(--vxs-bg-canvas);
-}
-
-.vxs-segmented > [role='radio'] {
-  border-radius: calc(var(--vxs-radius-md) - 2px);
-}
-
 .vxs-segmented > [aria-checked='true'],
 .vxs-segmented[data-thumb]::before {
   background-color: var(--vxs-accent-container);
-  box-shadow: inset 0 0 0 1px var(--vxs-accent-border);
+  color: var(--vxs-text-on-accent-container);
 }
 
 /* ------------------------------------------------------------------ motion
@@ -346,9 +486,13 @@ button.rounded-md.border:hover:not(:disabled) {
    keep still and answer in colour, as they do on hover. Both classes are spelled in the markup
    of every such row, which is why they are what the rule reads. The way back takes the fast
    beat of the rule the press interrupted. */
-button:not(.w-full, .text-left, .nav-link):active:not(:disabled) {
-  scale: 0.97;
-  transition-duration: var(--vxs-motion-press);
+@media (prefers-reduced-motion: no-preference) {
+  button:not(.w-full, .text-left, .nav-link, .vxs-btn, .vxs-icon-btn, .vxs-chip,
+      .vxs-fab, .vxs-switch, .vxs-swatch, .vxs-menu-item, .vxs-list-action, .vxs-disclosure, .vxs-tab,
+      [role='radio']):active:not(:disabled, [aria-disabled='true']) {
+    scale: 0.97;
+    transition-duration: var(--vxs-motion-press);
+  }
 }
 
 /* The accent swatches and the colour well take a ring under the pointer rather than growing: the
@@ -366,7 +510,7 @@ button:not(.w-full, .text-left, .nav-link):active:not(:disabled) {
    A board tile lifts two pixels on the fast beat, together with the brighter edge and the
    deeper shadow the chrome section gives it, so the card reads as one thing rising rather than
    as an outline changing colour. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .vxs-tile:hover {
     translate: 0 -2px;
   }
@@ -375,9 +519,11 @@ button:not(.w-full, .text-left, .nav-link):active:not(:disabled) {
 /* Pressed to be dragged, a tile is picked up — a touch larger, in the quick beat, so it has
    already risen by the time the browser takes the drag image. A running task's tile is not
    draggable, and does not pretend to be. */
-.vxs-tile[draggable='true']:active {
-  scale: 1.02;
-  transition-duration: var(--vxs-motion-quick);
+@media (prefers-reduced-motion: no-preference) {
+  .vxs-tile[draggable='true']:active {
+    scale: 1.02;
+    transition-duration: var(--vxs-motion-quick);
+  }
 }
 
 /* A row in a list — a tree row, a palette entry, a search result — nudges its content 2px
@@ -390,7 +536,7 @@ button:not(.w-full, .text-left, .nav-link):active:not(:disabled) {
   transition: translate var(--vxs-motion-fast) var(--vxs-ease-out);
 }
 
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .vxs-row:hover > * {
     translate: 2px 0;
   }
@@ -437,7 +583,7 @@ button:not(.w-full, .text-left, .nav-link):active:not(:disabled) {
   width: var(--vxs-thumb-w);
   height: var(--vxs-thumb-h);
   translate: var(--vxs-thumb-x) var(--vxs-thumb-y);
-  border-radius: calc(var(--vxs-radius-md) - 2px);
+  border-radius: var(--vxs-radius-pill);
   pointer-events: none;
   transition:
     translate var(--vxs-motion-base) var(--vxs-ease-spring),
@@ -449,92 +595,15 @@ button:not(.w-full, .text-left, .nav-link):active:not(:disabled) {
   box-shadow: none;
 }
 
-/* A field brightens its edge under the pointer and, focused, takes a soft ring in the
-   accent in place of the hard outline — a ring can fade in, an outline cannot. The border
-   goes to the accent as well: most fields write `focus:border-accent` themselves, and the
-   ring alone on the rest would make the two read as different controls. The ring is a mix of
-   the accent, not `--vxs-accent-soft`, which is a grey step on this palette. */
-:is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [type='color']):hover:not(
-    :disabled,
-    :focus
-  ) {
-  border-color: var(--vxs-border-strong);
-}
+/* Legacy fields retain the global focus ring; explicit fields also change their border. */
+@layer components {
+  .vxs-field:focus {
+    border-color: var(--vxs-control-primary);
+  }
 
-:is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [type='color']):focus-visible {
-  outline: none;
-  border-color: var(--vxs-accent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--vxs-accent) 25%, transparent);
-}
-
-/* The checkbox and the radio, redrawn. `appearance: none` is what makes any of it
-   stylable; the `::after` is the mark, which every engine renders on an unstyled input.
-   `accent-[…]` on the element is then unused and harmless. */
-input:is([type='checkbox'], [type='radio']) {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 15px;
-  height: 15px;
-  border: 1px solid var(--vxs-border-strong);
-  border-radius: var(--vxs-radius-sm);
-  background-color: var(--vxs-bg-inset);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.15);
-  cursor: pointer;
-}
-
-input[type='radio'] {
-  border-radius: var(--vxs-radius-pill);
-}
-
-input:is([type='checkbox'], [type='radio'])::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-color: var(--vxs-text-on-accent);
-  scale: 0;
-  opacity: 0;
-  transition:
-    scale var(--vxs-motion-base) var(--vxs-ease-spring),
-    opacity var(--vxs-motion-fast) var(--vxs-ease-out);
-}
-
-/* The tick is a mask, so it is drawn in the on-accent colour rather than baked white. */
-input[type='checkbox']::after {
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / 12px 12px no-repeat;
-}
-
-input[type='radio']::after {
-  inset: 3.5px;
-  border-radius: var(--vxs-radius-pill);
-}
-
-input:is([type='checkbox'], [type='radio']):checked {
-  border-color: var(--vxs-accent);
-  background-color: var(--vxs-accent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
-}
-
-input:is([type='checkbox'], [type='radio']):checked::after {
-  scale: 1;
-  opacity: 1;
-}
-
-/* The pointer anywhere on the label the box belongs to lights its edge. */
-input:is([type='checkbox'], [type='radio']):hover:not(:disabled, :checked),
-label:hover input:is([type='checkbox'], [type='radio']):not(:disabled, :checked) {
-  border-color: var(--vxs-accent);
-}
-
-input:is([type='checkbox'], [type='radio']):active:not(:disabled) {
-  scale: 0.9;
-  transition-duration: var(--vxs-motion-press);
-}
-
-input:is([type='checkbox'], [type='radio']):disabled {
-  opacity: 0.5;
-  cursor: default;
+  .vxs-field[aria-invalid='true']:focus {
+    border-color: var(--vxs-control-error);
+  }
 }
 
 /* The slider. Both halves of the platform control are pseudo-elements and Chromium's take
@@ -548,24 +617,28 @@ input[type='range'] {
   cursor: pointer;
 }
 
+[data-theme='light'] input[type='range'] {
+  --_range-outline: var(--vxs-control-outline);
+}
+
 input[type='range']::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: var(--vxs-radius-pill);
   background-color: var(--vxs-bg-inset);
-  box-shadow: inset 0 0 0 1px var(--vxs-border);
+  box-shadow: inset 0 0 0 1px var(--_range-outline, var(--vxs-border));
 }
 
 input[type='range']::-moz-range-track {
   height: 4px;
   border-radius: var(--vxs-radius-pill);
   background-color: var(--vxs-bg-inset);
-  box-shadow: inset 0 0 0 1px var(--vxs-border);
+  box-shadow: inset 0 0 0 1px var(--_range-outline, var(--vxs-border));
 }
 
 input[type='range']::-moz-range-progress {
   height: 4px;
   border-radius: var(--vxs-radius-pill);
-  background-color: var(--vxs-accent);
+  background-color: var(--vxs-control-primary);
 }
 
 input[type='range']::-webkit-slider-thumb {
@@ -575,7 +648,7 @@ input[type='range']::-webkit-slider-thumb {
   margin-top: -5px;
   border: 0;
   border-radius: var(--vxs-radius-pill);
-  background-color: var(--vxs-accent);
+  background-color: var(--vxs-control-primary);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.35),
     0 1px 3px rgb(0 0 0 / 0.3);
@@ -589,7 +662,7 @@ input[type='range']::-moz-range-thumb {
   height: 14px;
   border: 0;
   border-radius: var(--vxs-radius-pill);
-  background-color: var(--vxs-accent);
+  background-color: var(--vxs-control-primary);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.35),
     0 1px 3px rgb(0 0 0 / 0.3);
@@ -620,18 +693,19 @@ input[type='range']:active::-webkit-slider-thumb {
   scale: 1.15;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 0 0 5px color-mix(in oklab, var(--vxs-accent) 25%, transparent);
+    0 0 0 5px color-mix(in oklab, var(--vxs-control-primary) 25%, transparent);
 }
 
 input[type='range']:active::-moz-range-thumb {
   scale: 1.15;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 0 0 5px color-mix(in oklab, var(--vxs-accent) 25%, transparent);
+    0 0 0 5px color-mix(in oklab, var(--vxs-control-primary) 25%, transparent);
 }
 
-input[type='range']:focus-visible {
-  outline: none;
+input[type='range']:disabled {
+  opacity: .48;
+  cursor: default;
 }
 
 /* The canvas: a node's selection edge lights in the quick beat and its ring widens in the fast
@@ -655,7 +729,8 @@ input[type='range']:focus-visible {
     background-color var(--vxs-motion-quick) linear;
 }
 
-@media (hover: hover) and (pointer: fine) {
+/* Do not replace Vue Flow's positioning transform, including during a drag. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .vue-flow__handle:hover {
     scale: 1.35;
   }
@@ -672,7 +747,14 @@ input[type='range']:focus-visible {
    Explorer's prompts, the confirm dialog and the chat arrive the same way as the task
    dialog. */
 .vxs-veil {
+  background-color: var(--vxs-modal-scrim);
   animation: vxs-arrive-veil var(--vxs-motion-quick) linear;
+}
+
+@media (max-width: 599px), (max-height: 479px) {
+  .vxs-veil {
+    padding: var(--vxs-space-2);
+  }
 }
 
 :is([role='dialog'], [role='alertdialog']) {
@@ -737,11 +819,11 @@ input[type='range']:focus-visible {
 }
 
 .vxs-veil.vxs-leaving {
-  animation: vxs-leave-veil var(--vxs-motion-fast) var(--vxs-ease-out) forwards;
+  animation: vxs-leave-veil var(--vxs-motion-fast) var(--md-sys-motion-easing-emphasized-accelerate) forwards;
 }
 
 .vxs-leaving > :is([role='dialog'], [role='alertdialog']) {
-  animation: vxs-leave-dialog var(--vxs-motion-fast) var(--vxs-ease-out) forwards !important;
+  animation: vxs-leave-dialog var(--vxs-motion-fast) var(--md-sys-motion-easing-emphasized-accelerate) forwards !important;
 }
 
 @keyframes vxs-leave-veil {
@@ -755,35 +837,6 @@ input[type='range']:focus-visible {
     scale: 0.98;
     translate: 0 6px;
   }
-}
-
-/* The chat (§10.9) folds out of its round button and back into it — the origin is the
-   button's centre, 24px in from the popup's right edge and 36px under it — rather than rising
-   from the middle of itself like a dialog, which it is in role only. Transitions, not a
-   keyframe: the button is a toggle, and a second click while the popup is still on its way
-   has to turn it round from where it is. */
-.vxs-chat > [role='dialog'] {
-  transform-origin: calc(100% - 24px) calc(100% + 36px);
-  animation: none;
-}
-
-.vxs-chat-panel-enter-active {
-  transition:
-    opacity var(--vxs-motion-base) var(--vxs-ease-out),
-    scale var(--vxs-motion-base) var(--vxs-ease-out);
-}
-
-.vxs-chat-panel-leave-active {
-  pointer-events: none;
-  transition:
-    opacity var(--vxs-motion-fast) var(--vxs-ease-out),
-    scale var(--vxs-motion-fast) var(--vxs-ease-out);
-}
-
-.vxs-chat-panel-enter-from,
-.vxs-chat-panel-leave-to {
-  opacity: 0;
-  scale: 0.96;
 }
 
 /* A notification (§6.5) comes in from the edge its stack sits on and goes out through it, and
@@ -1053,11 +1106,11 @@ input[type='range']:focus-visible {
 
 .vue-flow__edge.selected .vue-flow__edge-path,
 .vue-flow__edge:hover .vue-flow__edge-path {
-  stroke: var(--vxs-accent);
+  stroke: var(--vxs-control-primary);
 }
 
 .vue-flow__edge.animated .vue-flow__edge-path {
-  stroke: var(--vxs-accent);
+  stroke: var(--vxs-control-primary);
 }
 
 .vue-flow__handle {
@@ -1069,12 +1122,12 @@ input[type='range']:focus-visible {
 }
 
 .vue-flow__handle:hover {
-  border-color: var(--vxs-accent);
+  border-color: var(--vxs-control-primary);
   background: var(--vxs-accent-soft);
 }
 
 .vue-flow__handle-connecting {
-  border-color: var(--vxs-accent);
+  border-color: var(--vxs-control-primary);
 }
 
 .vue-flow__controls {
@@ -1113,7 +1166,7 @@ input[type='range']:focus-visible {
 }
 
 .vue-flow__minimap-node.selected {
-  fill: var(--vxs-accent);
+  fill: var(--vxs-control-primary);
 }
 
 /* ------------------------------------------------------------------- canvas node skin
@@ -1152,7 +1205,7 @@ input[type='range']:focus-visible {
 
 /* The ring is a shadow, so selecting a node never moves it or its neighbours. */
 .vxs-node-selected {
-  border-color: var(--vxs-accent);
+  border-color: var(--vxs-control-primary);
   box-shadow: var(--vxs-shadow-md), var(--vxs-ring);
 }
 
@@ -1167,6 +1220,21 @@ input[type='range']:focus-visible {
   padding: 6px 10px;
   background: color-mix(in oklab, var(--node-accent) var(--vxs-node-tint, 16%), transparent);
   border-bottom: 1px solid var(--vxs-border-subtle);
+}
+
+.vxs-node-category-icon { color: var(--node-accent); }
+
+/* §7: carry the category hue in both the palette and the canvas. The icon
+   needs ink, while the header needs a wash that stays behind its text even
+   with the node tint slider at its maximum. The user's percentage still
+   controls the mix; the category seed itself is unchanged. */
+[data-theme='light'] .vxs-node-category-icon {
+  color: oklch(from var(--node-accent) 0.43 min(c, 0.15) h);
+}
+
+[data-theme='light'] .vxs-node-header {
+  background-color: color-mix(in oklab,
+    oklch(from var(--node-accent) max(l, 0.87) min(c, 0.10) h) var(--vxs-node-tint, 16%), transparent);
 }
 
 .vxs-node-body {
@@ -1223,6 +1291,11 @@ input[type='range']:focus-visible {
   margin-left: auto;
   font-size: 10px;
   color: var(--node-status, var(--vxs-text-faint));
+}
+
+/* Keep the strip in the shared status palette; the label needs text contrast. */
+[data-theme='light'] .vxs-node-chip {
+  color: oklch(from var(--node-status, var(--vxs-text-faint)) min(l, var(--vxs-status-ink-max)) min(c, 0.13) h);
 }
 
 .vxs-node-chip::before {
@@ -1451,12 +1524,13 @@ input[type='range']:focus-visible {
    without the fallback a link inside one would keep the accent while the words around it
    changed — the `a:hover` rule alone outranks the colour rule below. */
 .markdown-body a {
-  color: var(--vxs-md-color, var(--vxs-accent));
+  color: var(--vxs-md-color, var(--vxs-control-primary));
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .markdown-body a:hover {
-  color: var(--vxs-md-color, var(--vxs-accent-hover));
+  color: var(--vxs-md-color, var(--vxs-control-primary));
+  text-decoration-thickness: 2px;
 }
 
 .markdown-body code {
@@ -1513,29 +1587,7 @@ input[type='range']:focus-visible {
   top: var(--vxs-space-2);
   right: var(--vxs-space-2);
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--vxs-space-1);
-  padding: 0.2rem 0.4rem;
-  border: 1px solid var(--vxs-border);
-  border-radius: var(--vxs-radius-sm);
-  background: var(--vxs-bg-surface);
-  color: var(--vxs-text-secondary);
   font-family: var(--vxs-font-sans);
-  font-size: calc(var(--vxs-text-size) - 2px);
-  line-height: 1.2;
-  cursor: pointer;
-}
-
-.code-copy-button:hover,
-.code-copy-button:focus-visible {
-  background: var(--vxs-bg-hover);
-  color: var(--vxs-text-primary);
-}
-
-.code-copy-button:focus-visible {
-  outline: 2px solid var(--vxs-accent);
-  outline-offset: 2px;
 }
 
 .code-copy-button--inline {
@@ -1735,11 +1787,11 @@ input[type='range']:focus-visible {
 
 @keyframes vxs-task-activity-pulse {
   0% {
-    color: var(--vxs-accent);
+    color: var(--vxs-control-primary);
     opacity: 0.35;
   }
   20% {
-    color: var(--vxs-accent);
+    color: var(--vxs-control-primary);
     opacity: 1;
   }
   100% {
@@ -1786,6 +1838,7 @@ input[type='range']:focus-visible {
   .vxs-node-settle .vxs-node-status,
   .vxs-node-progress-unknown .vxs-node-progress-fill,
   .vxs-node-progress-fill::after,
+  .animate-spin,
   .animate-pulse,
   .vxs-enter,
   .vxs-pop,
@@ -1808,14 +1861,12 @@ input[type='range']:focus-visible {
     animation: none !important;
   }
 
-  /* The transitions that carry a notification, the chat and a board card in and out keep their
+  /* The transitions that carry a notification and a board card in and out keep their
      fade, in the quick beat: with only `opacity` on the list, the travel lands at once. Named
      with `!important` because the blanket rule below is, and has to be. */
   :is(
       .vxs-toast-enter-active,
       .vxs-toast-leave-active,
-      .vxs-chat-panel-enter-active,
-      .vxs-chat-panel-leave-active,
       .vxs-tile-list-enter-active,
       .vxs-tile-list-leave-active
     ) {

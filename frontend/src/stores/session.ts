@@ -8,20 +8,32 @@
  */
 
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { ApiError, api, recoverRuntime } from '@/api/client'
 import type { ProjectInfo, ProjectTaskCounts, RecentProject, StatusInfo } from '@/api/types'
 import { setLocale, t } from '@/i18n'
+import { loadApiConnections } from '@/lib/api-backends'
 import { FRONTEND_VERSION, waitForBackendVersion } from '@/lib/runtime-version'
 import { rendererSession } from '@/session/project-session'
 import { onEvent, ws } from '@/ws/connection'
+import { useApplicationSettingsStore, withApplicationSettings } from './application-settings'
 import { useDocsStore } from './docs'
 import { useSyncStore } from './sync'
 import { useThemeStore } from './theme'
 
 export const useSessionStore = defineStore('session', () => {
-  const project = ref<ProjectInfo | null>(null)
+  const application = useApplicationSettingsStore()
+  const projectInfo = ref<ProjectInfo | null>(null)
+  const project = computed({
+    get: () => {
+      const info = projectInfo.value
+      return info?.config && application.snapshot
+        ? { ...info, config: withApplicationSettings(info.config, application.snapshot) }
+        : info
+    },
+    set: (info: ProjectInfo | null) => { projectInfo.value = info },
+  })
   const status = ref<StatusInfo | null>(null)
   const recent = ref<RecentProject[]>([])
   const taskCounts = ref<ProjectTaskCounts | null>(null)
@@ -43,6 +55,14 @@ export const useSessionStore = defineStore('session', () => {
 
   let listening = false
   let reloadScheduled = false
+  let localeReady = Promise.resolve()
+  watch(() => project.value?.config?.language, language => {
+    if (language) localeReady = setLocale(language).catch(console.error)
+  }, { flush: 'sync' })
+
+  function refreshApplication(): void {
+    void application.refresh().catch(() => { /* Hello/reconnect retries the authoritative read. */ })
+  }
 
   /** Retire the legacy session before any late HTTP/socket continuation can apply. */
   function reloadLegacyProject(): void {
@@ -70,10 +90,10 @@ export const useSessionStore = defineStore('session', () => {
       listenForProjectSwitch()
       ws.connect()
       if (versionMismatch.value) return
-      // The browser cache is only the startup fallback; the user's config wins (§6.4).
-      if (info.config?.language) await setLocale(info.config.language)
+      // Initiate startup hydration before awaiting other renderer domains.
+      useThemeStore().hydrate(project.value?.config?.theme)
+      await localeReady
       current()
-      useThemeStore().hydrate(info.config?.theme)
       const docs = useDocsStore()
       docs.hydrate(info.config?.docs)
       // The folds are this browser's, not the config's — but which project's, only this knows.
@@ -262,14 +282,21 @@ export const useSessionStore = defineStore('session', () => {
     onEvent('team.task.created', () => void refreshTaskCounts())
     onEvent('team.task.status_changed', () => void refreshTaskCounts())
     onEvent('team.task.deleted', () => void refreshTaskCounts())
+    onEvent('application.settings_changed', refreshApplication)
+    onEvent('application.api_backends_changed', () => void loadApiConnections(true))
     onEvent('system.hello', () => {
+      // A fresh socket does not replay the gap between initial GET and subscribe.
+      refreshApplication()
+      void loadApiConnections(true)
       void refreshTaskCounts()
       void refreshVersion()
     })
     onEvent('system.dropped', (data, envelope) => {
-      if (rendererSession.isLegacy || reloadScheduled || !data.resync) return
-      if (!rendererSession.matches(envelope)) return
-      void resyncProject()
+      if (reloadScheduled || !data.resync) return
+      if (!rendererSession.isLegacy && !rendererSession.matches(envelope)) return
+      refreshApplication()
+      void loadApiConnections(true)
+      if (!rendererSession.isLegacy) void resyncProject()
     })
     onEvent('project.opened', (data) => {
       // This event describes only legacy browser selection, not desktop activation.

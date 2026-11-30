@@ -93,9 +93,10 @@ function close(): void {
         <p class="truncate text-small text-muted">{{ subtitle }}</p>
       </div>
       <button
-        class="rounded-md p-1 text-muted hover:bg-hover hover:text-primary disabled:opacity-40"
+        class="vxs-icon-btn vxs-icon-btn--compact"
         :disabled="locked"
-        :title="t('common.close')"
+        :data-vxs-tooltip="t('common.close')"
+        :aria-label="t('common.close')"
         @click="close"
       >
         <X class="size-4" />
@@ -111,7 +112,7 @@ function close(): void {
         </p>
         <div class="mt-3 flex gap-2">
           <button
-            class="vxs-btn-primary px-3 py-1.5 disabled:opacity-50"
+            class="vxs-btn vxs-btn--filled"
             :disabled="updates.busy"
             @click="updates.apply(true)"
             v-if="!updates.desktop"
@@ -119,7 +120,7 @@ function close(): void {
             {{ t('updates.dialog.updateAnyway') }}
           </button>
           <button
-            class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+            class="vxs-btn vxs-btn--outlined"
             @click="close"
           >
             {{ t('common.cancel') }}
@@ -143,7 +144,10 @@ function close(): void {
         <CodeCopyButton :text="updates.log.join('\n')" />
       </div>
       <div v-else-if="updates.desktop && !updates.refusal" class="space-y-3">
-        <progress v-if="updates.running && !restarting" class="w-full" :value="updates.progress" max="100" :aria-label="t('updates.desktop.downloading', { percent: updates.progress })" />
+        <div v-if="updates.running && !restarting" class="vxs-progress w-full" role="progressbar"
+          :aria-valuenow="updates.progress" :aria-label="t('updates.desktop.downloading', { percent: updates.progress })">
+          <div class="vxs-progress-fill" :style="{ inlineSize: `${updates.progress}%` }" />
+        </div>
         <p>{{ t(updates.downloaded ? 'updates.desktop.ready' : updates.available ? 'updates.desktop.intro' : updates.state === 'checking' ? 'updates.desktop.checking' : failed ? 'updates.dialog.stopped' : !status?.checked_at ? 'updates.desktop.unchecked' : 'updates.desktop.upToDate') }}</p>
       </div>
       <p v-else-if="!updates.refusal" class="text-muted">
@@ -161,25 +165,25 @@ function close(): void {
         <span v-if="status?.upstream"> {{ t('updates.dialog.tracking', { upstream: status.upstream }) }}</span>
       </p>
       <div class="flex gap-2">
-        <button v-if="updates.desktop && updates.downloaded" class="vxs-btn-primary px-3 py-1.5 disabled:opacity-50" :disabled="updates.busy || updates.running" @click="updates.installDesktop()">
+        <button v-if="updates.desktop && updates.downloaded" class="vxs-btn vxs-btn--filled" :disabled="updates.busy || updates.running" @click="updates.installDesktop()">
           {{ t('updates.desktop.install') }}
         </button>
-        <button v-else-if="updates.desktop && updates.available && !updates.running" class="vxs-btn-primary px-3 py-1.5 disabled:opacity-50" :disabled="updates.busy" @click="updates.apply()">
+        <button v-else-if="updates.desktop && updates.available && !updates.running" class="vxs-btn vxs-btn--filled" :disabled="updates.busy" @click="updates.apply()">
           {{ t('updates.desktop.download') }}
         </button>
-        <button v-else-if="updates.desktop && !updates.running" class="rounded-md border border-line px-3 py-1.5 disabled:opacity-50" :disabled="updates.busy" @click="updates.check()">
+        <button v-else-if="updates.desktop && !updates.running" class="vxs-btn vxs-btn--outlined" :disabled="updates.busy" @click="updates.check()">
           {{ t('settings.updates.checkNow') }}
         </button>
         <button
           v-if="failed && !updates.desktop"
-          class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+          class="vxs-btn vxs-btn--outlined"
           :disabled="updates.busy"
           @click="updates.apply(true)"
         >
           {{ t('updates.dialog.tryAgain') }}
         </button>
         <button
-          class="rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-40"
+          class="vxs-btn vxs-btn--outlined"
           :disabled="locked"
           @click="close"
         >

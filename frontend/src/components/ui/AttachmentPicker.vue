@@ -56,20 +56,22 @@ function dropped(event: DragEvent) {
 <template>
   <div class="space-y-2" @dragover.prevent @drop="dropped" @paste="pasted">
     <slot />
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap gap-2" :class="$slots.actions ? 'items-start' : 'items-center'">
       <input ref="input" type="file" multiple hidden @change="picked" />
-      <button type="button" class="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-small hover:bg-hover disabled:opacity-50" :disabled="disabled || uploading" @click="input?.click()">
+      <button type="button" class="vxs-btn vxs-btn--outlined vxs-compact text-small" :disabled="disabled || uploading" @click="input?.click()">
         <Paperclip class="size-4" />{{ t('attachments.add') }}
       </button>
-      <span class="text-small text-faint">{{ t(uploading ? 'attachments.uploading' : 'attachments.hint') }}</span>
+      <slot name="actions" />
+      <span v-if="!$slots.actions" class="text-small text-faint">{{ t(uploading ? 'attachments.uploading' : 'attachments.hint') }}</span>
     </div>
+    <p v-if="$slots.actions" class="text-small text-faint">{{ t(uploading ? 'attachments.uploading' : 'attachments.hint') }}</p>
     <div v-if="modelValue.length" class="flex flex-wrap gap-2">
       <div v-for="entry in modelValue" :key="entry.reference" class="flex max-w-60 items-center gap-2 rounded-md border border-line p-2">
         <a :href="attachmentUrl(entry.reference)" target="_blank" rel="noopener" class="min-w-0 text-small">
           <img v-if="entry.image" :src="attachmentUrl(entry.reference)" :alt="entry.name" class="mb-1 max-h-24 max-w-40 rounded object-contain" />
           <span class="block truncate">{{ entry.name }}</span>
         </a>
-        <button type="button" :disabled="disabled || uploading" :aria-label="t('attachments.remove', { name: entry.name })" @click="emit('update:modelValue', modelValue.filter(item => item.reference !== entry.reference))"><X class="size-4" /></button>
+        <button type="button" class="vxs-icon-btn vxs-icon-btn--compact" :disabled="disabled || uploading" :aria-label="t('attachments.remove', { name: entry.name })" @click="emit('update:modelValue', modelValue.filter(item => item.reference !== entry.reference))"><X class="size-4" /></button>
       </div>
     </div>
     <p v-if="error" role="alert" class="text-small text-danger">{{ error }}</p>

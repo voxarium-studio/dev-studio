@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
+
+from ..core.paths import user_config_dir
 
 MANIFEST_FILENAME = "plugin.yaml"
 
@@ -187,6 +190,9 @@ class PluginManifest(BaseModel):
             return None
         if not self.backend.python_env.is_declared():
             return None
+        # A system package owns its built-in sources (§2.5). Keep their venvs per user.
+        if self.scope == "builtin" and not os.access(self.root, os.W_OK):
+            return user_config_dir() / "builtin-plugin-envs" / self.id
         return self.root / ".venv"
 
     def venv_python(self) -> Path | None:

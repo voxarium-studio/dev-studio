@@ -7,5 +7,6 @@
 @import './tokens.css';
 @import './theme.css';
 @import './base.css';
+@import './controls.css';
 /* Last: the block editor wears `.markdown-body` and adds to it, so it has to win. */
 @import './editor.css';

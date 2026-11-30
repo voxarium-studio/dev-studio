@@ -1,0 +1,3153 @@
+{
+  "browser": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/158.0.8127.88",
+    "revision": "@0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "jsVersion": "15.8.62.31"
+  },
+  "builtinPluginSha256": "ebbcd67080f3a4bdbdf77bd9d8921827ecb20d1318e886180103f2821707b903",
+  "phases": {
+    "before": {
+      "project-en": {
+        "lang": "en",
+        "path": "/p/fixture/automations",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "h1.vxs-type-headline",
+            "text": "Automations",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 123.203,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 11
+              }
+            ]
+          },
+          "title": {
+            "selector": "h2.vxs-type-title",
+            "text": "Automations",
+            "className": "vxs-type-title",
+            "tag": "H2",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 96.031,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 11
+              }
+            ]
+          },
+          "body": {
+            "selector": ".vxs-enter.text-muted",
+            "text": "What the project does by itself. Each automation is one trigger and one action — when a task reaches review, send a notification; when a folder changes, run a pipeline. They live in a file that is committed with the project, and the Studio runs them for as long as it has the project open.",
+            "className": "vxs-enter text-muted",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 712.719,
+            "height": 56.969,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 286
+              }
+            ]
+          },
+          "label": {
+            "selector": "h2.vxs-type-title + button",
+            "text": "Add automation",
+            "className": "vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5",
+            "tag": "BUTTON",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 125.781,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 14
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/pipelines",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/automations",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "project-ru": {
+        "lang": "ru",
+        "path": "/p/fixture/automations",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "h1.vxs-type-headline",
+            "text": "Автоматизация",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 154.266,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Segoe UI",
+                "postScriptName": "SegoeUI",
+                "isCustomFont": false,
+                "glyphCount": 13
+              }
+            ]
+          },
+          "title": {
+            "selector": "h2.vxs-type-title",
+            "text": "Автоматизации",
+            "className": "vxs-type-title",
+            "tag": "H2",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 119.203,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 13
+              }
+            ]
+          },
+          "body": {
+            "selector": ".vxs-enter.text-muted",
+            "text": "Что проект делает сам. Каждая автоматизация — один триггер и одно действие: задача ушла на ревью — отправить уведомление; изменилась папка — запустить пайплайн. Они лежат в файле, который коммитится вместе с проектом, и Студия выполняет их, пока проект открыт.",
+            "className": "vxs-enter text-muted",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 702.344,
+            "height": 56.969,
+            "fonts": [
+              {
+                "familyName": "Segoe UI",
+                "postScriptName": "SegoeUI",
+                "isCustomFont": false,
+                "glyphCount": 210
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 48
+              }
+            ]
+          },
+          "label": {
+            "selector": "h2.vxs-type-title + button",
+            "text": "Добавить автоматизацию",
+            "className": "vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5",
+            "tag": "BUTTON",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 193.453,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 21
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 1
+              }
+            ]
+          },
+          "nestedBadge": {
+            "selector": "#title-badge-probe",
+            "text": "Готово",
+            "className": "vxs-badge inline-flex text-small font-medium text-muted",
+            "tag": "SPAN",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "12px",
+            "lineHeight": "18px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 38.547,
+            "height": 15,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 6
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/pipelines",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/automations",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "shell-en": {
+        "lang": "en",
+        "path": "/",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "[role=dialog] h1",
+            "text": "Open project",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 127.188,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 12
+              }
+            ]
+          },
+          "title": {
+            "selector": "[role=dialog] h2",
+            "text": "Recent",
+            "className": "vxs-type-title",
+            "tag": "H2",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 52.969,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 6
+              }
+            ]
+          },
+          "label": {
+            "selector": "[role=dialog] header button",
+            "text": "Cancel",
+            "className": "vxs-btn vxs-btn--text",
+            "tag": "BUTTON",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 46.094,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 6
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "shell-ru": {
+        "lang": "ru",
+        "path": "/",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "[role=dialog] h1",
+            "text": "Открыть проект",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 160.719,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Segoe UI",
+                "postScriptName": "SegoeUI",
+                "isCustomFont": false,
+                "glyphCount": 13
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 1
+              }
+            ]
+          },
+          "title": {
+            "selector": "[role=dialog] h2",
+            "text": "Недавние",
+            "className": "vxs-type-title",
+            "tag": "H2",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 75.547,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 8
+              }
+            ]
+          },
+          "label": {
+            "selector": "[role=dialog] header button",
+            "text": "Отмена",
+            "className": "vxs-btn vxs-btn--text",
+            "tag": "BUTTON",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 50.563,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 6
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "plugin-en": {
+        "lang": "en",
+        "path": "/p/fixture/plugins/graphify/settings",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "h1.vxs-type-headline",
+            "text": "Graphify",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 83.531,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 8
+              }
+            ]
+          },
+          "title": {
+            "selector": "h2.vxs-type-title",
+            "text": "Index",
+            "className": "vxs-type-title mb-3",
+            "tag": "H2",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 41.406,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 5
+              }
+            ]
+          },
+          "body": {
+            "selector": "h1.vxs-type-headline + p",
+            "text": "A knowledge graph of the code and the documents: the code from the local AST with no model or key, the documents read through the agent CLI you choose — Claude Code, Codex or Qwen Code. Search it from the rail (Ctrl+K); agents are told to query it before grepping — the wording is under Settings → Agent prompts → Code graph.",
+            "className": "vxs-type-body text-muted",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.25004px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 623.484,
+            "height": 76.953,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 322
+              }
+            ]
+          },
+          "label": {
+            "selector": "label.vxs-type-label",
+            "text": "Executable",
+            "className": "vxs-type-label",
+            "tag": "LABEL",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 74.063,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 10
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/graphify/assets/SettingsPage.js",
+            "type": "Script",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/graphify/settings",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "url": "/api/projects/fixture/plugins/graphify/actions/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/teams/member-options",
+            "type": "XHR",
+            "status": 200
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "plugin-ru": {
+        "lang": "ru",
+        "path": "/p/fixture/plugins/graphify/settings",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "h1.vxs-type-headline",
+            "text": "Graphify",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 83.531,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 8
+              }
+            ]
+          },
+          "title": {
+            "selector": "h2.vxs-type-title",
+            "text": "Индекс",
+            "className": "vxs-type-title mb-3",
+            "tag": "H2",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 56.078,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 6
+              }
+            ]
+          },
+          "body": {
+            "selector": "h1.vxs-type-headline + p",
+            "text": "Граф знаний по коду и документам: код разбирается локально по AST — без модели и ключа, документы читаются через выбранный агентский CLI — Claude Code, Codex или Qwen Code. Искать по графу можно из боковой панели (Ctrl+K); агентам предписано обращаться к нему, прежде чем искать через grep, — формулировка в разделе Настройки → Промпты агентов → Граф кода.",
+            "className": "vxs-type-body text-muted",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.25004px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 609.891,
+            "height": 96.938,
+            "fonts": [
+              {
+                "familyName": "Segoe UI",
+                "postScriptName": "SegoeUI",
+                "isCustomFont": false,
+                "glyphCount": 245
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 107
+              }
+            ]
+          },
+          "label": {
+            "selector": "label.vxs-type-label",
+            "text": "Исполняемый файл",
+            "className": "vxs-type-label",
+            "tag": "LABEL",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 133.188,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 15
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 1
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/graphify/assets/SettingsPage.js",
+            "type": "Script",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/graphify/settings",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "url": "/api/projects/fixture/plugins/graphify/actions/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/teams/member-options",
+            "type": "XHR",
+            "status": 200
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "documents-mixed": {
+        "lang": "ru",
+        "path": "/documents",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "title": {
+            "selector": "h2.vxs-type-title.truncate",
+            "text": "Allo — Форма",
+            "className": "vxs-type-title truncate",
+            "tag": "H2",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 105.641,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 5
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 7
+              }
+            ]
+          },
+          "editorHeading": {
+            "selector": ".ProseMirror h1",
+            "text": "Allo — Форма",
+            "className": "",
+            "tag": "H1",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "25.5px",
+            "lineHeight": "33.15px",
+            "tracking": "-0.2805px",
+            "variation": "normal",
+            "features": "\"liga\" 0",
+            "synthesis": "weight style small-caps",
+            "width": 158.938,
+            "height": 31,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 5
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Display-SemiBold",
+                "isCustomFont": true,
+                "glyphCount": 7
+              }
+            ]
+          },
+          "editorBody": {
+            "selector": ".ProseMirror p:first-of-type",
+            "text": "Body office — Русский.",
+            "className": "",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "15px",
+            "lineHeight": "22.5px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "\"liga\" 0",
+            "synthesis": "weight style small-caps",
+            "width": 161.219,
+            "height": 19,
+            "fonts": [
+              {
+                "familyName": "Segoe UI",
+                "postScriptName": "SegoeUI",
+                "isCustomFont": false,
+                "glyphCount": 7
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 15
+              }
+            ]
+          },
+          "mono": {
+            "selector": ".ProseMirror code",
+            "text": "const x = 1",
+            "className": "",
+            "tag": "CODE",
+            "family": "\"JetBrains Mono\", ui-monospace, \"Cascadia Code\", Consolas, monospace",
+            "weight": "400",
+            "size": "13.5px",
+            "lineHeight": "20.25px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 87.016,
+            "height": 16,
+            "fonts": [
+              {
+                "familyName": "Cascadia Code",
+                "postScriptName": "CascadiaCodeRoman",
+                "isCustomFont": false,
+                "glyphCount": 11
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/vcs/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/docs/folders",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/docs",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/docs/evidence.md",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/docs/graph",
+            "type": "XHR",
+            "status": 200
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      }
+    },
+    "after": {
+      "project-en": {
+        "lang": "en",
+        "path": "/p/fixture/automations",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Allo Title",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "\"ROND\" 100",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "h1.vxs-type-headline",
+            "text": "Automations",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 129.031,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-SemiBold-Round",
+                "isCustomFont": true,
+                "glyphCount": 11
+              }
+            ]
+          },
+          "title": {
+            "selector": "h2.vxs-type-title",
+            "text": "Automations",
+            "className": "vxs-type-title",
+            "tag": "H2",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 97.906,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-SemiBold-Round",
+                "isCustomFont": true,
+                "glyphCount": 11
+              }
+            ]
+          },
+          "body": {
+            "selector": ".vxs-enter.text-muted",
+            "text": "What the project does by itself. Each automation is one trigger and one action — when a task reaches review, send a notification; when a folder changes, run a pipeline. They live in a file that is committed with the project, and the Studio runs them for as long as it has the project open.",
+            "className": "vxs-enter text-muted",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 712.719,
+            "height": 56.969,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 286
+              }
+            ]
+          },
+          "label": {
+            "selector": "h2.vxs-type-title + button",
+            "text": "Add automation",
+            "className": "vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5",
+            "tag": "BUTTON",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 125.781,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 14
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/pipelines",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/automations",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "project-ru": {
+        "lang": "ru",
+        "path": "/p/fixture/automations",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Allo Title",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "\"ROND\" 100",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Inter Title",
+            "status": "loaded",
+            "weight": "600",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "\"cv11\", \"ss03\""
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "h1.vxs-type-headline",
+            "text": "Автоматизация",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 173.25,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Inter SemiBold",
+                "postScriptName": "Inter-SemiBold",
+                "isCustomFont": true,
+                "glyphCount": 13
+              }
+            ]
+          },
+          "title": {
+            "selector": "h2.vxs-type-title",
+            "text": "Автоматизации",
+            "className": "vxs-type-title",
+            "tag": "H2",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 128.625,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Inter SemiBold",
+                "postScriptName": "Inter-SemiBold",
+                "isCustomFont": true,
+                "glyphCount": 13
+              }
+            ]
+          },
+          "body": {
+            "selector": ".vxs-enter.text-muted",
+            "text": "Что проект делает сам. Каждая автоматизация — один триггер и одно действие: задача ушла на ревью — отправить уведомление; изменилась папка — запустить пайплайн. Они лежат в файле, который коммитится вместе с проектом, и Студия выполняет их, пока проект открыт.",
+            "className": "vxs-enter text-muted",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 702.344,
+            "height": 56.969,
+            "fonts": [
+              {
+                "familyName": "Segoe UI",
+                "postScriptName": "SegoeUI",
+                "isCustomFont": false,
+                "glyphCount": 210
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 48
+              }
+            ]
+          },
+          "label": {
+            "selector": "h2.vxs-type-title + button",
+            "text": "Добавить автоматизацию",
+            "className": "vxs-btn vxs-btn--outlined vxs-compact inline-flex items-center gap-1.5",
+            "tag": "BUTTON",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 193.453,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 21
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 1
+              }
+            ]
+          },
+          "nestedBadge": {
+            "selector": "#title-badge-probe",
+            "text": "Готово",
+            "className": "vxs-badge inline-flex text-small font-medium text-muted",
+            "tag": "SPAN",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "12px",
+            "lineHeight": "18px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 38.547,
+            "height": 15,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 6
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/pipelines",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/automations",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/fonts/title/Inter-SemiBold.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "5cb7103e4e605989afebc03d989c79201e54b21b5183db33981f70db9178a301"
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "shell-en": {
+        "lang": "en",
+        "path": "/",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Allo Title",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "\"ROND\" 100",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "[role=dialog] h1",
+            "text": "Open project",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 130.641,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-SemiBold-Round",
+                "isCustomFont": true,
+                "glyphCount": 12
+              }
+            ]
+          },
+          "title": {
+            "selector": "[role=dialog] h2",
+            "text": "Recent",
+            "className": "vxs-type-title",
+            "tag": "H2",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 53.625,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-SemiBold-Round",
+                "isCustomFont": true,
+                "glyphCount": 6
+              }
+            ]
+          },
+          "label": {
+            "selector": "[role=dialog] header button",
+            "text": "Cancel",
+            "className": "vxs-btn vxs-btn--text",
+            "tag": "BUTTON",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 46.094,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 6
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "shell-ru": {
+        "lang": "ru",
+        "path": "/",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Allo Title",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "\"ROND\" 100",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Inter Title",
+            "status": "loaded",
+            "weight": "600",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "\"cv11\", \"ss03\""
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "[role=dialog] h1",
+            "text": "Открыть проект",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 177.156,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Inter SemiBold",
+                "postScriptName": "Inter-SemiBold",
+                "isCustomFont": true,
+                "glyphCount": 13
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-SemiBold-Round",
+                "isCustomFont": true,
+                "glyphCount": 1
+              }
+            ]
+          },
+          "title": {
+            "selector": "[role=dialog] h2",
+            "text": "Недавние",
+            "className": "vxs-type-title",
+            "tag": "H2",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 80.797,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Inter SemiBold",
+                "postScriptName": "Inter-SemiBold",
+                "isCustomFont": true,
+                "glyphCount": 8
+              }
+            ]
+          },
+          "label": {
+            "selector": "[role=dialog] header button",
+            "text": "Отмена",
+            "className": "vxs-btn vxs-btn--text",
+            "tag": "BUTTON",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 50.563,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 6
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "method": "GET",
+            "url": "/fonts/title/Inter-SemiBold.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "5cb7103e4e605989afebc03d989c79201e54b21b5183db33981f70db9178a301"
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "plugin-en": {
+        "lang": "en",
+        "path": "/p/fixture/plugins/graphify/settings",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Allo Title",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "\"ROND\" 100",
+            "features": "normal"
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "h1.vxs-type-headline",
+            "text": "Graphify",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 87.078,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-SemiBold-Round",
+                "isCustomFont": true,
+                "glyphCount": 8
+              }
+            ]
+          },
+          "title": {
+            "selector": "h2.vxs-type-title",
+            "text": "Index",
+            "className": "vxs-type-title mb-3",
+            "tag": "H2",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 42.031,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-SemiBold-Round",
+                "isCustomFont": true,
+                "glyphCount": 5
+              }
+            ]
+          },
+          "body": {
+            "selector": "h1.vxs-type-headline + p",
+            "text": "A knowledge graph of the code and the documents: the code from the local AST with no model or key, the documents read through the agent CLI you choose — Claude Code, Codex or Qwen Code. Search it from the rail (Ctrl+K); agents are told to query it before grepping — the wording is under Settings → Agent prompts → Code graph.",
+            "className": "vxs-type-body text-muted",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.25004px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 623.484,
+            "height": 76.953,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 322
+              }
+            ]
+          },
+          "label": {
+            "selector": "label.vxs-type-label",
+            "text": "Executable",
+            "className": "vxs-type-label",
+            "tag": "LABEL",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 74.063,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 10
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/graphify/assets/SettingsPage.js",
+            "type": "Script",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/graphify/settings",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "url": "/api/projects/fixture/plugins/graphify/actions/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/teams/member-options",
+            "type": "XHR",
+            "status": 200
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "plugin-ru": {
+        "lang": "ru",
+        "path": "/p/fixture/plugins/graphify/settings",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Allo Title",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "\"ROND\" 100",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Inter Title",
+            "status": "loaded",
+            "weight": "600",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "\"cv11\", \"ss03\""
+          }
+        ],
+        "samples": {
+          "headline": {
+            "selector": "h1.vxs-type-headline",
+            "text": "Graphify",
+            "className": "vxs-type-headline",
+            "tag": "H1",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "22px",
+            "lineHeight": "28.0001px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 87.078,
+            "height": 26,
+            "fonts": [
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-SemiBold-Round",
+                "isCustomFont": true,
+                "glyphCount": 8
+              }
+            ]
+          },
+          "title": {
+            "selector": "h2.vxs-type-title",
+            "text": "Индекс",
+            "className": "vxs-type-title mb-3",
+            "tag": "H2",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 60.391,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Inter SemiBold",
+                "postScriptName": "Inter-SemiBold",
+                "isCustomFont": true,
+                "glyphCount": 6
+              }
+            ]
+          },
+          "body": {
+            "selector": "h1.vxs-type-headline + p",
+            "text": "Граф знаний по коду и документам: код разбирается локально по AST — без модели и ключа, документы читаются через выбранный агентский CLI — Claude Code, Codex или Qwen Code. Искать по графу можно из боковой панели (Ctrl+K); агентам предписано обращаться к нему, прежде чем искать через grep, — формулировка в разделе Настройки → Промпты агентов → Граф кода.",
+            "className": "vxs-type-body text-muted",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.25004px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 609.891,
+            "height": 96.938,
+            "fonts": [
+              {
+                "familyName": "Segoe UI",
+                "postScriptName": "SegoeUI",
+                "isCustomFont": false,
+                "glyphCount": 245
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 107
+              }
+            ]
+          },
+          "label": {
+            "selector": "label.vxs-type-label",
+            "text": "Исполняемый файл",
+            "className": "vxs-type-label",
+            "tag": "LABEL",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "500",
+            "size": "14px",
+            "lineHeight": "20px",
+            "tracking": "0.09996px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 133.188,
+            "height": 17,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 15
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Medium",
+                "isCustomFont": true,
+                "glyphCount": 1
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/graphify/assets/SettingsPage.js",
+            "type": "Script",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/plugins/graphify/settings",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "url": "/api/projects/fixture/plugins/graphify/actions/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/projects/fixture/teams/member-options",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/fonts/title/Inter-SemiBold.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "5cb7103e4e605989afebc03d989c79201e54b21b5183db33981f70db9178a301"
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      },
+      "documents-mixed": {
+        "lang": "ru",
+        "path": "/documents",
+        "fontFaces": [
+          {
+            "family": "Allo",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Allo Title",
+            "status": "loaded",
+            "weight": "100 900",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "\"ROND\" 100",
+            "features": "normal"
+          },
+          {
+            "family": "Studio Inter Title",
+            "status": "loaded",
+            "weight": "600",
+            "unicodeRange": "U+0-10FFFF",
+            "variation": "normal",
+            "features": "\"cv11\", \"ss03\""
+          }
+        ],
+        "samples": {
+          "title": {
+            "selector": "h2.vxs-type-title.truncate",
+            "text": "Allo — Форма",
+            "className": "vxs-type-title truncate",
+            "tag": "H2",
+            "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "16px",
+            "lineHeight": "24px",
+            "tracking": "0.15px",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 109.938,
+            "height": 20,
+            "fonts": [
+              {
+                "familyName": "Inter SemiBold",
+                "postScriptName": "Inter-SemiBold",
+                "isCustomFont": true,
+                "glyphCount": 5
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-SemiBold-Round",
+                "isCustomFont": true,
+                "glyphCount": 7
+              }
+            ]
+          },
+          "editorHeading": {
+            "selector": ".ProseMirror h1",
+            "text": "Allo — Форма",
+            "className": "",
+            "tag": "H1",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "600",
+            "size": "25.5px",
+            "lineHeight": "33.15px",
+            "tracking": "-0.2805px",
+            "variation": "normal",
+            "features": "\"liga\" 0",
+            "synthesis": "weight style small-caps",
+            "width": 158.938,
+            "height": 31,
+            "fonts": [
+              {
+                "familyName": "Segoe UI Semibold",
+                "postScriptName": "SegoeUI-Semibold",
+                "isCustomFont": false,
+                "glyphCount": 5
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable-Display-SemiBold",
+                "isCustomFont": true,
+                "glyphCount": 7
+              }
+            ]
+          },
+          "editorBody": {
+            "selector": ".ProseMirror p:first-of-type",
+            "text": "Body office — Русский.",
+            "className": "",
+            "tag": "P",
+            "family": "Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+            "weight": "400",
+            "size": "15px",
+            "lineHeight": "22.5px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "\"liga\" 0",
+            "synthesis": "weight style small-caps",
+            "width": 161.219,
+            "height": 19,
+            "fonts": [
+              {
+                "familyName": "Segoe UI",
+                "postScriptName": "SegoeUI",
+                "isCustomFont": false,
+                "glyphCount": 7
+              },
+              {
+                "familyName": "Allo Variable",
+                "postScriptName": "Allo-Variable",
+                "isCustomFont": true,
+                "glyphCount": 15
+              }
+            ]
+          },
+          "mono": {
+            "selector": ".ProseMirror code",
+            "text": "const x = 1",
+            "className": "",
+            "tag": "CODE",
+            "family": "\"JetBrains Mono\", ui-monospace, \"Cascadia Code\", Consolas, monospace",
+            "weight": "400",
+            "size": "13.5px",
+            "lineHeight": "20.25px",
+            "tracking": "normal",
+            "variation": "normal",
+            "features": "normal",
+            "synthesis": "weight style small-caps",
+            "width": 87.016,
+            "height": 16,
+            "fonts": [
+              {
+                "familyName": "Cascadia Code",
+                "postScriptName": "CascadiaCodeRoman",
+                "isCustomFont": false,
+                "glyphCount": 11
+              }
+            ]
+          }
+        },
+        "requests": [
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/project",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "blocked": true,
+            "type": "Stylesheet",
+            "url": "https://fonts.googleapis.com/css2"
+          },
+          {
+            "method": "GET",
+            "url": "/api/sync",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/project/task-counts",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/updates",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/search/providers",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/chats",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/settings/api-backends",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/plugins/pages",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/assets/AlloVariable-DL4r9rBU.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "6737f19e67702c54a3c74ef2752f9c8967037bff026c9d2cc81f2d247eefd412"
+          },
+          {
+            "method": "GET",
+            "url": "/api/vcs/status",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/docs/folders",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/docs",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/api/docs/evidence.md",
+            "type": "XHR",
+            "status": 200
+          },
+          {
+            "method": "GET",
+            "url": "/fonts/title/Inter-SemiBold.woff2",
+            "type": "Font",
+            "status": 200,
+            "sha256": "5cb7103e4e605989afebc03d989c79201e54b21b5183db33981f70db9178a301"
+          },
+          {
+            "method": "GET",
+            "url": "/api/docs/graph",
+            "type": "XHR",
+            "status": 200
+          }
+        ],
+        "fixtureErrors": [],
+        "runtimeErrors": []
+      }
+    }
+  },
+  "glyphProbes": {
+    "alloShipped": {
+      "selector": "#glyph-probe-text",
+      "text": "Allo oG",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+      "weight": "600",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "normal",
+      "features": "normal",
+      "synthesis": "weight style small-caps",
+      "width": 199.219,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Allo Variable",
+          "postScriptName": "Allo-Variable-Display-SemiBold-Round",
+          "isCustomFont": true,
+          "glyphCount": 7
+        }
+      ],
+      "svg": {
+        "x": 12,
+        "y": 8,
+        "width": 199.21875,
+        "height": 77,
+        "advance": 199.21875
+      },
+      "pngSha256": "ca3f655205abbe2d19efe50a12f12aac9d07bf1a8e5e56d9a6d30c46a56bdec9"
+    },
+    "alloExplicit100": {
+      "selector": "#glyph-probe-text",
+      "text": "Allo oG",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+      "weight": "600",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "\"ROND\" 100",
+      "features": "normal",
+      "synthesis": "weight style small-caps",
+      "width": 199.219,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Allo Variable",
+          "postScriptName": "Allo-Variable-Display-SemiBold-Round",
+          "isCustomFont": true,
+          "glyphCount": 7
+        }
+      ],
+      "svg": {
+        "x": 12,
+        "y": 8,
+        "width": 199.21875,
+        "height": 77,
+        "advance": 199.21875
+      },
+      "pngSha256": "ca3f655205abbe2d19efe50a12f12aac9d07bf1a8e5e56d9a6d30c46a56bdec9"
+    },
+    "alloExplicit0": {
+      "selector": "#glyph-probe-text",
+      "text": "Allo oG",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+      "weight": "600",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "\"ROND\" 0",
+      "features": "normal",
+      "synthesis": "weight style small-caps",
+      "width": 199.219,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Allo Variable",
+          "postScriptName": "Allo-Variable-Display-SemiBold-Sharp",
+          "isCustomFont": true,
+          "glyphCount": 7
+        }
+      ],
+      "svg": {
+        "x": 11,
+        "y": 8,
+        "width": 200.21875,
+        "height": 77,
+        "advance": 199.21875
+      },
+      "pngSha256": "622f1413ad46cd0e587c3be98ed82fb1057d492866c5ecddbef55fa851330d58"
+    },
+    "alloWeight400": {
+      "selector": "#glyph-probe-text",
+      "text": "Allo oG",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+      "weight": "400",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "normal",
+      "features": "normal",
+      "synthesis": "weight style small-caps",
+      "width": 192.031,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Allo Variable",
+          "postScriptName": "Allo-Variable-Display-Round",
+          "isCustomFont": true,
+          "glyphCount": 7
+        }
+      ],
+      "svg": {
+        "x": 12,
+        "y": 8,
+        "width": 192.03125,
+        "height": 77,
+        "advance": 192.03125
+      },
+      "pngSha256": "e68688758cb6f1691260e898558afa5053f6adbef511e400d973be2475abf3c7"
+    },
+    "interCyrillicShipped": {
+      "selector": "#glyph-probe-text",
+      "text": "ааа",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+      "weight": "600",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "normal",
+      "features": "normal",
+      "synthesis": "weight style small-caps",
+      "width": 119.813,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Inter SemiBold",
+          "postScriptName": "Inter-SemiBold",
+          "isCustomFont": true,
+          "glyphCount": 3
+        }
+      ],
+      "svg": {
+        "x": 12,
+        "y": 8,
+        "width": 119.8125,
+        "height": 77,
+        "advance": 119.8125
+      },
+      "pngSha256": "d919944774a374c6e6997cedbd7dbefab91f8f63e3fd86c0a9c43ab9bdaff238"
+    },
+    "interCyrillicExplicit": {
+      "selector": "#glyph-probe-text",
+      "text": "ааа",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+      "weight": "600",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "normal",
+      "features": "\"cv11\", \"ss03\"",
+      "synthesis": "weight style small-caps",
+      "width": 119.813,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Inter SemiBold",
+          "postScriptName": "Inter-SemiBold",
+          "isCustomFont": true,
+          "glyphCount": 3
+        }
+      ],
+      "svg": {
+        "x": 12,
+        "y": 8,
+        "width": 119.8125,
+        "height": 77,
+        "advance": 119.8125
+      },
+      "pngSha256": "d919944774a374c6e6997cedbd7dbefab91f8f63e3fd86c0a9c43ab9bdaff238"
+    },
+    "interCyrillicDefaultA": {
+      "selector": "#glyph-probe-text",
+      "text": "ааа",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Allo Title\", \"Studio Inter Title\", Allo, Inter, ui-sans-serif, system-ui, \"Segoe UI\", sans-serif",
+      "weight": "600",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "normal",
+      "features": "\"cv11\" 0, \"ss03\"",
+      "synthesis": "weight style small-caps",
+      "width": 110.25,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Inter SemiBold",
+          "postScriptName": "Inter-SemiBold",
+          "isCustomFont": true,
+          "glyphCount": 3
+        }
+      ],
+      "svg": {
+        "x": 12,
+        "y": 8,
+        "width": 110.25,
+        "height": 77,
+        "advance": 110.25
+      },
+      "pngSha256": "c90c741a5f7492fe09c02f6e9e2d74f4e1ce54b606dca5521cf7532c52a37daf"
+    },
+    "interPunctuationShipped": {
+      "selector": "#glyph-probe-text",
+      "text": "а “а”,а",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Inter Title\"",
+      "weight": "600",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "normal",
+      "features": "normal",
+      "synthesis": "weight style small-caps",
+      "width": 202.219,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Inter SemiBold",
+          "postScriptName": "Inter-SemiBold",
+          "isCustomFont": true,
+          "glyphCount": 7
+        }
+      ],
+      "svg": {
+        "x": 12,
+        "y": 8,
+        "width": 202.21875,
+        "height": 77,
+        "advance": 202.21875
+      },
+      "pngSha256": "0db2728b19eb69c0c88fbea2c993f9882a079927241fd20b3493f475c1dbbca1"
+    },
+    "interPunctuationExplicit": {
+      "selector": "#glyph-probe-text",
+      "text": "а “а”,а",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Inter Title\"",
+      "weight": "600",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "normal",
+      "features": "\"cv11\", \"ss03\"",
+      "synthesis": "weight style small-caps",
+      "width": 217.563,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Inter SemiBold",
+          "postScriptName": "Inter-SemiBold",
+          "isCustomFont": true,
+          "glyphCount": 7
+        }
+      ],
+      "svg": {
+        "x": 12,
+        "y": 8,
+        "width": 217.5625,
+        "height": 77,
+        "advance": 217.5625
+      },
+      "pngSha256": "0db2728b19eb69c0c88fbea2c993f9882a079927241fd20b3493f475c1dbbca1"
+    },
+    "interPunctuationDefault": {
+      "selector": "#glyph-probe-text",
+      "text": "а “а”,а",
+      "className": {},
+      "tag": "text",
+      "family": "\"Studio Inter Title\"",
+      "weight": "600",
+      "size": "64px",
+      "lineHeight": "81.4547px",
+      "tracking": "normal",
+      "variation": "normal",
+      "features": "\"cv11\", \"ss03\" 0",
+      "synthesis": "weight style small-caps",
+      "width": 211.656,
+      "height": 77,
+      "fonts": [
+        {
+          "familyName": "Inter SemiBold",
+          "postScriptName": "Inter-SemiBold",
+          "isCustomFont": true,
+          "glyphCount": 7
+        }
+      ],
+      "svg": {
+        "x": 12,
+        "y": 8,
+        "width": 211.65625,
+        "height": 77,
+        "advance": 211.65625
+      },
+      "pngSha256": "ee1e833724f8d404cfd44d8d8c80f0a1d4f330b6b2197d49c28a22aebe26d537"
+    }
+  },
+  "unchangedControls": [
+    "project-en/body",
+    "project-en/label",
+    "project-ru/body",
+    "project-ru/label",
+    "project-ru/nestedBadge",
+    "shell-en/label",
+    "shell-ru/label",
+    "plugin-en/body",
+    "plugin-en/label",
+    "plugin-ru/body",
+    "plugin-ru/label",
+    "documents-mixed/editorHeading",
+    "documents-mixed/editorBody",
+    "documents-mixed/mono"
+  ]
+}

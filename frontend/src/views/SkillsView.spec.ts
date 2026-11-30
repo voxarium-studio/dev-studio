@@ -86,7 +86,7 @@ function button(label: string, within: ParentNode = root): HTMLButtonElement {
 
 function card(name = 'tester'): HTMLLIElement {
   const found = [...root.querySelectorAll('li')].find((node) =>
-    node.querySelector(`[title=".voxarium_studio/skills/${name}"]`))
+    node.querySelector(`[data-vxs-tooltip=".voxarium_studio/skills/${name}"]`))
   expect(found, `skill card ${name}`).toBeDefined()
   return found!
 }
@@ -129,7 +129,7 @@ function expectRetainedEditor(field: HTMLTextAreaElement, text: string) {
   expect(field.selectionDirection).toBe('backward')
   expectDraft(text)
   expect(root.querySelectorAll('textarea.skill-mono')).toHaveLength(1)
-  expect(root.querySelectorAll('[title=".voxarium_studio/skills/tester"]')).toHaveLength(1)
+  expect(root.querySelectorAll('[data-vxs-tooltip=".voxarium_studio/skills/tester"]')).toHaveLength(1)
 }
 
 function gap(scope: Scope = { project_id: 'project-a', epoch: 'epoch-a' }) {
@@ -295,7 +295,7 @@ describe('SkillsView search during scoped inventory recovery', () => {
       expect(card().textContent).toContain(current.description)
       expect(card().textContent).toContain(current.warning)
       expect(card().textContent).not.toContain(original.description)
-      expect(card().querySelector('[title="reference-' + version + '.md"]')).not.toBeNull()
+      expect(card().querySelector('[data-vxs-tooltip="reference-' + version + '.md"]')).not.toBeNull()
       expect(card().textContent).not.toContain(t('skills.editor.deletedOnDisk', {
         name: 'tester', folder: '.voxarium_studio/skills',
       }))
@@ -317,7 +317,7 @@ describe('SkillsView search during scoped inventory recovery', () => {
     expect(window.confirm).toHaveBeenLastCalledWith(t('skills.editor.discardConfirm', { name: 'tester' }))
     await click(button(t('common.close')))
     expect(root.querySelector('textarea.skill-mono')).toBeNull()
-    expect(root.querySelector('[title=".voxarium_studio/skills/tester"]')).toBeNull()
+    expect(root.querySelector('[data-vxs-tooltip=".voxarium_studio/skills/tester"]')).toBeNull()
     expect(window.confirm).toHaveBeenCalledTimes(2)
     await searchFor('writer')
     await open('writer')
@@ -342,7 +342,7 @@ describe('SkillsView search during scoped inventory recovery', () => {
     expect(window.confirm).toHaveBeenCalledTimes(2)
     expect(api.skill).toHaveBeenLastCalledWith('writer')
     expect(root.querySelectorAll('textarea.skill-mono')).toHaveLength(1)
-    expect(root.querySelector('[title=".voxarium_studio/skills/tester"]')).toBeNull()
+    expect(root.querySelector('[data-vxs-tooltip=".voxarium_studio/skills/tester"]')).toBeNull()
     expect(api.saveSkill).not.toHaveBeenCalled()
   })
 
@@ -498,7 +498,7 @@ describe('SkillsView explicit destructive actions', () => {
     await open()
     await type('Draft intentionally deleted')
     api.deleteSkill.mockResolvedValue(page())
-    const remove = [...card().querySelectorAll('button')].find((node) => node.title === t('skills.list.deleteTitle'))
+    const remove = [...card().querySelectorAll('button')].find((node) => node.getAttribute('aria-label') === t('skills.list.deleteTitle'))
     expect(remove).toBeDefined()
     await click(remove!)
     const dialog = document.body.querySelector('[role="alertdialog"]')
@@ -631,7 +631,6 @@ describe('PipelineEditorView mounted close barrier', () => {
   beforeAll(async () => {
     vi.doMock('@/stores/pipelines', () => ({ usePipelinesStore: () => pipelineMocks.pipelines }))
     vi.doMock('@/stores/runs', () => ({ useRunsStore: () => pipelineMocks.runs }))
-    vi.doMock('@/stores/theme', () => ({ useThemeStore: () => ({ canvasGrid: 'none' }) }))
     vi.doMock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
     vi.doMock('@/plugin-runtime/loader', () => ({ pluginComponent: vi.fn() }))
     vi.doMock('@/plugin-runtime/node-params', () => ({ provideNodeParamWriter: () => () => {} }))
@@ -639,6 +638,7 @@ describe('PipelineEditorView mounted close barrier', () => {
       VueFlow: { render: () => null },
       useVueFlow: () => ({
         onConnect: () => {}, onNodeClick: () => {}, onPaneClick: () => {},
+        vueFlowRef: { value: document.createElement('div') },
         screenToFlowCoordinate: () => ({ x: 0, y: 0 }), fitView: () => {}, getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
       }),
     }))
@@ -667,7 +667,6 @@ describe('PipelineEditorView mounted close barrier', () => {
   afterAll(() => {
     vi.doUnmock('@/stores/pipelines')
     vi.doUnmock('@/stores/runs')
-    vi.doUnmock('@/stores/theme')
     vi.doUnmock('vue-router')
     vi.doUnmock('@/plugin-runtime/loader')
     vi.doUnmock('@/plugin-runtime/node-params')

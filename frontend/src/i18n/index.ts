@@ -49,7 +49,7 @@ export const LOCALES: readonly LocaleOption[] = [
 
 export const DEFAULT_LOCALE: Locale = 'en'
 
-const STORAGE_KEY = 'voxarium_studio.locale'
+export const LOCALE_STORAGE_KEY = 'voxarium_studio.locale'
 
 /** One text per plural category; `other` is the one every language has. */
 export type PluralMessage = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }
@@ -180,7 +180,7 @@ export function hasMessage(key: string): key is MessageKey {
 
 function storedLocale(): Locale | null {
   try {
-    const value = localStorage.getItem(STORAGE_KEY)
+    const value = localStorage.getItem(LOCALE_STORAGE_KEY)
     return LOCALES.some((option) => option.value === value) ? (value as Locale) : null
   } catch {
     // No storage (a test, a locked-down profile): the default is the only memory there is.
@@ -190,8 +190,8 @@ function storedLocale(): Locale | null {
 
 function remember(next: Locale): void {
   try {
-    if (next === DEFAULT_LOCALE) localStorage.removeItem(STORAGE_KEY)
-    else localStorage.setItem(STORAGE_KEY, next)
+    if (next === DEFAULT_LOCALE) localStorage.removeItem(LOCALE_STORAGE_KEY)
+    else localStorage.setItem(LOCALE_STORAGE_KEY, next)
   } catch {
     /* The language still changes; it just will not survive a reload. */
   }
@@ -220,14 +220,14 @@ async function catalogueFor(next: Locale): Promise<Catalogue> {
  * The messages arrive before anything changes on screen, so the page never flashes keys; if
  * two choices race, the later one wins whichever download finishes first.
  */
-export async function setLocale(next: Locale): Promise<void> {
+export async function setLocale(next: Locale, cache = true): Promise<void> {
   const request = ++latestRequest
   const catalogue = await catalogueFor(next)
   if (request !== latestRequest) return
   messages.value = catalogue
   current.value = next
   stampDocument(next)
-  remember(next)
+  if (cache) remember(next)
 }
 
 /**

@@ -58,7 +58,7 @@ function activate(node: DocTreeNode) {
         :folder-icon="node.isFolder ? (folderIcon(docs.folderStyle(node.path)?.icon)?.component ?? null) : null"
         :icon-color="node.isFolder ? folderColorValue(docs.folderStyle(node.path)?.color) : null"
         :vcs-path="vcsPath(node)"
-        :title="node.isFolder ? undefined : node.path"
+        :data-vxs-tooltip="node.isFolder ? undefined : node.path"
         focusable
         @click="activate(node)"
         @toggle="docs.toggleFolder(node.path)"

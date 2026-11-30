@@ -44,6 +44,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime
+from types import EllipsisType
 from typing import TYPE_CHECKING, Any
 
 from sqlmodel import col, delete, select
@@ -66,11 +67,14 @@ from .backends.base import (
     Inbox,
     QueuedMessage,
     RuntimeSessionKey,
+    available_backends,
     get_backend,
     runtime_session_owner,
     member_run_settings,
 )
 from .backends.recovery import recovery_prompt
+from .effort import effort_levels
+from .genui.instructions import chat_genui_instructions
 from .slots import agent_slot
 from .tools import build_toolset
 from .usage import RunUsage
@@ -128,6 +132,30 @@ def _awaiting_input(message: AgentChatMessage, input_at: datetime | None, input_
     return message.role == "user" and (
         message.created_at == input_at or message.id in input_ids or message.data.get("delivery") == QUEUED
     )
+
+
+def _validate_chat_model(backend_name: str | None, model: str | None) -> str | None:
+    if backend_name is not None and backend_name not in available_backends():
+        raise ValueError("Unknown agent backend")
+    model = model.strip() if model is not None else None
+    if model and not re.fullmatch(r"[A-Za-z0-9._-]+", model):
+        raise ValueError("A model id may only contain letters, digits, dots, dashes and underscores")
+    return model
+
+
+def _validate_chat_effort(effort: str | None) -> None:
+    if effort is not None and effort != "auto":
+        levels = effort_levels()
+        if effort not in levels:
+            raise ValueError(f"Unknown effort level. Available: auto, {', '.join(levels)}")
+
+
+def _chat_model(chat: AgentChat, member: TeamMember) -> str:
+    if chat.model is not None:
+        return chat.model
+    if not chat.agent_backend or chat.agent_backend == member.agent_backend:
+        return member.model
+    return ""
 
 
 class ChatBusy(RuntimeError):
@@ -305,14 +333,12 @@ class ChatService:
         async with self.db.session() as session:
             return await session.get(AgentChat, chat_id)
 
-    async def set_model(self, chat_id: str, backend_name: str | None, model: str | None) -> AgentChat:
-        """Save a chat's runtime choice and start a fresh session when it changes (§10.9)."""
-        from .backends.base import available_backends
-        if backend_name is not None and backend_name not in available_backends():
-            raise ValueError("Unknown agent backend")
-        model = model.strip() if model is not None else None
-        if model and not re.fullmatch(r"[A-Za-z0-9._-]+", model):
-            raise ValueError("A model id may only contain letters, digits, dots, dashes and underscores")
+    async def set_model(self, chat_id: str, backend_name: str | None, model: str | None, *,
+                        effort: str | None | EllipsisType = ..., preserve_model: bool = False) -> AgentChat:
+        """Save overrides, retaining the runtime where it can apply the new choice (§10.9)."""
+        model = _validate_chat_model(backend_name, model)
+        if effort is not ...:
+            _validate_chat_effort(effort)
         async with self.lock(chat_id):
             if self.is_running(chat_id):
                 raise ChatBusy("Wait for the current turn before changing the model")
@@ -320,10 +346,23 @@ class ChatService:
                 chat = await session.get(AgentChat, chat_id)
                 if chat is None:
                     raise KeyError(chat_id)
-                if (chat.agent_backend, chat.model) != (backend_name, model):
+                model_changed = not preserve_model and (chat.agent_backend, chat.model) != (backend_name, model)
+                effort_changed = False
+                if model_changed:
                     chat.agent_backend = backend_name
                     chat.model = model
                     chat.agent_session_id = None
+                if effort is not ... and chat.effort != effort:
+                    chat.effort = effort
+                    effort_changed = True
+                    if effort is None and chat.agent_session_id and chat.agent_backend in (None, "antigravity"):
+                        member = await session.get(TeamMember, chat.member_id)
+                        # Antigravity sets thought_level on the session and has no reset
+                        # operation. Omission cannot clear that setting on a resumed session.
+                        if (member and (chat.agent_backend or member.agent_backend) == "antigravity"
+                                and member.effort is None and _chat_model(chat, member) != "auto"):
+                            chat.agent_session_id = None
+                if model_changed or effort_changed:
                     session.add(chat)
                     await self.orchestrator._bump_local_revision(session, ResourceKind.CHAT, chat_id, 'model')
             await self._publish_chat(chat)
@@ -385,9 +424,7 @@ class ChatService:
         if (self.jobs.is_running(chat_id) or self.lock(chat_id).locked() or chat_id in self.compacting
                 or chat_id in self._ending or chat_id in self._inboxes):
             raise ProtocolError(ErrorCode.BUSY)
-        backend = chat.agent_backend or member.agent_backend
-        model = chat.model if chat.model is not None else (member.model if backend == member.agent_backend else '')
-        if model == 'auto':
+        if _chat_model(chat, member) == 'auto' or chat.effort == 'auto':
             raise ProtocolError(ErrorCode.DENIED)
         handle = self.jobs.try_reserve(chat_id, JOB_KIND, member_id=member.id, remote_run_id=run_id)
         if handle is None:
@@ -466,7 +503,8 @@ class ChatService:
 
 
     async def create_chat(self, member_id: str, *, title: str = "", producer_mode: bool = False,
-                          locale: str = "en") -> AgentChat:
+                          locale: str = "en", agent_backend: str | None = None,
+                          model: str | None = None, effort: str | None = None) -> AgentChat:
         """Open a chat with an agent member. ``KeyError`` for nobody, ``ValueError`` for a person."""
         if member_id in self.orchestrator.removing_members:
             raise ValueError("This member is being removed. Wait for the team to refresh.")
@@ -480,12 +518,15 @@ class ChatService:
                 )
             if producer_mode:
                 self._validate_producer_workspace(member, locale)
+            model = _validate_chat_model(agent_backend, model)
+            _validate_chat_effort(effort)
             # The workspace enables the mode at creation, without spending a turn on
             # a greeting. Its first user message starts the Producer session (§10.11).
             chat = AgentChat(
                 member_id=member_id, title=title.strip(), producer_mode=producer_mode,
                 producer_workspace=producer_mode, producer_locale=locale,
                 producer_state="discussing" if producer_mode else "off",
+                agent_backend=agent_backend, model=model, effort=effort,
             )
             session.add(chat)
         await self._publish_chat(chat)
@@ -883,8 +924,8 @@ class ChatService:
 
             runtime_member = member.model_copy(update={
                 "agent_backend": chat.agent_backend or member.agent_backend,
-                "model": chat.model if chat.model is not None else (
-                    member.model if not chat.agent_backend or chat.agent_backend == member.agent_backend else ""),
+                "model": _chat_model(chat, member),
+                "effort": member.effort if chat.effort in (None, "auto") else chat.effort,
             })
             backend = get_backend(runtime_member.agent_backend)
             # `None` for a backend without named personas. The identity travels in the
@@ -1005,6 +1046,10 @@ class ChatService:
                 # turn that was cancelled while it was still waiting to start.
                 earlier = await self._undelivered(chat_id) if remote is None else []
                 input_ids = {item.id for item in earlier}
+                # A user send supplies its persisted timestamp; Producer's
+                # autonomous wakeups do not. A wakeup that delivers queued user
+                # input is also a conversation turn.
+                chat_genui = input_at is not None or bool(earlier)
                 if earlier:
                     prompt = "\n\n".join([*(item.text for item in earlier), prompt])
                     request.prompt = required.prepend(prompt) if not resume_session_id else prompt
@@ -1012,12 +1057,13 @@ class ChatService:
                     if request.context_window_limit is None:
                         inbox.discard(input_ids)
                         await self._mark_delivered(earlier)
-                if request.model == "auto":
+                auto_model = request.model == "auto"
+                if auto_model or chat.effort == "auto":
                     if remote is not None:
                         raise ProtocolError(ErrorCode.DENIED)
-                    await self._select_auto_model(chat, request, prompt)
+                    await self._select_auto_runtime(chat, request, prompt, auto_model=auto_model)
                     resume_session_id = request.resume_session_id
-                    if not resume_session_id:
+                    if auto_model and not resume_session_id:
                         request.prompt = required.prepend(recovery_prompt(prompt, await self.messages(chat_id)))
                 if remote is None and request.resume_session_id and await self._auto_compact(
                     backend, request, chat_id, member_id, input_at=input_at, input_ids=input_ids,
@@ -1059,8 +1105,10 @@ class ChatService:
                 can_retry_overflow = chat.producer_mode and (request.context_window_limit is None or compact_at_boundary)
                 consumed = False
                 try:
-                    consumed = await self._consume(backend, request, chat_id, member_id, input_at=input_at,
-                                                   before_launch=remote[1] if remote else None)
+                    consumed = await self._consume(
+                        backend, request, chat_id, member_id, input_at=input_at,
+                        before_launch=remote[1] if remote else None, chat_genui=chat_genui,
+                    )
                 except Exception as exc:
                     from .producer import context_overflow
                     if not can_retry_overflow or not context_overflow(str(exc)):
@@ -1089,7 +1137,9 @@ class ChatService:
                             )
                             measured_from = utcnow()
                             await self._set_error(chat_id, None)
-                            consumed = await self._consume(backend, request, chat_id, member_id)
+                            consumed = await self._consume(
+                                backend, request, chat_id, member_id, chat_genui=chat_genui,
+                            )
                 if consumed and compact_at_boundary:
                     fresh = await self.get_chat(chat_id)
                     if fresh and not fresh.error:
@@ -1122,7 +1172,7 @@ class ChatService:
                         backend, request, fresh, text, required, input_ids={item.id for item in items},
                     )
                     measured_from = None if request.resume_session_id else utcnow()
-                    consumed = await self._consume(backend, request, chat_id, member_id)
+                    consumed = await self._consume(backend, request, chat_id, member_id, chat_genui=True)
                     if consumed and compact_at_boundary:
                         fresh = await self.get_chat(chat_id)
                         if fresh and not fresh.error:
@@ -1150,7 +1200,8 @@ class ChatService:
             finally:
                 self._ending.discard(chat_id)
 
-    async def _select_auto_model(self, chat: AgentChat, request: AgentRunRequest, prompt: str) -> None:
+    async def _select_auto_runtime(self, chat: AgentChat, request: AgentRunRequest, prompt: str, *,
+                                   auto_model: bool) -> None:
         """§10.11: Auto also applies to ordinary chats and Producer's own turns.
 
         Resolve before compaction (it too invokes the backend), and drop a runtime
@@ -1163,35 +1214,51 @@ class ChatService:
             evaluator = await session.get(TeamMember, f"{request.member.team_id}__{EFFORT_SOLVER_ID}")
         if evaluator is None:
             raise RuntimeError("The built-in Orchestrator is missing. Reload the team and retry.")
-        previous = next((message.data for message in reversed(await self.messages(chat.id))
-                         if message.kind == "effort_solver" and message.data.get("resolved_model")), {})
         solution = await solve_effort(
             evaluator, chat.title or "Chat turn", prompt,
             max_message_bytes=self.config.teams.max_message_bytes,
         )
-        selected = resolve_model(request.member.agent_backend, solution.model)
-        if (previous.get("resolved_model"), previous.get("backend")) != (selected, request.member.agent_backend):
-            request.resume_session_id = None
-            async with self.db.session() as session:
-                fresh = await session.get(AgentChat, chat.id)
-                if fresh is not None:
-                    fresh.agent_session_id = None
-                    session.add(fresh)
-        request.model = selected
-        request.member = request.member.model_copy(update={"model": selected})
-        if request.effort is None:
+        data = {**solution.result_data(), "backend": request.member.agent_backend}
+        if auto_model:
+            selected = resolve_model(request.member.agent_backend, solution.model)
+            if request.resume_session_id:
+                previous = next((message.data for message in reversed(await self.messages(chat.id))
+                                 if message.kind == "effort_solver" and "resolved_model" in message.data), {})
+                if (previous.get("resolved_model"), previous.get("backend")) != (
+                    selected, request.member.agent_backend,
+                ):
+                    request.resume_session_id = None
+                    async with self.db.session() as session:
+                        fresh = await session.get(AgentChat, chat.id)
+                        if fresh is not None:
+                            fresh.agent_session_id = None
+                            session.add(fresh)
+            request.model = selected
+            data["resolved_model"] = selected
+        # A null override retains the legacy Auto-model fallback, but not over a
+        # configured member effort. Explicit Auto ignores the member's effort.
+        if chat.effort == "auto" or request.effort is None:
             request.effort = solution.effort_level
-        await self.record(chat.id, chat.member_id, role="system", kind="effort_solver", data={
-            **solution.result_data(), "resolved_model": selected, "backend": request.member.agent_backend,
-        })
+        request.member = request.member.model_copy(update={"model": request.model, "effort": request.effort})
+        data["resolved_effort"] = request.effort
+        await self.record(chat.id, chat.member_id, role="system", kind="effort_solver", data=data)
         await self._store_result_stats(chat.id, solution.usage)
 
     async def _consume(
         self, backend: Any, request: AgentRunRequest, chat_id: str, member_id: str, *,
         input_at: datetime | None = None, before_launch: Callable[[], Awaitable[bool]] | None = None,
+        chat_genui: bool = False,
     ) -> bool:
         from .context_viewer import capture_request
 
+        # §10.9 / GenUI v1: user-facing chat (including Producer Mode) gets one
+        # system block per dispatch. Resume and retry use the undecorated request;
+        # internal compaction and solvers do not go through this chat boundary.
+        if chat_genui and not request.text_only:
+            request = replace(
+                request, chat_genui=True,
+                system_prompt="\n\n".join(filter(None, (request.system_prompt, chat_genui_instructions()))),
+            )
         await capture_request(self.db, chat_id, request, input_at=input_at if request.resume_session_id else None)
         # §10.11: publish durable live chat usage; results add only the uncredited balance.
         usage = RunUsage()

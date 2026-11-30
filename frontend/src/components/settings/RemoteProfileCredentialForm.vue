@@ -162,7 +162,7 @@ async function mutate(intent: 'save' | 'forget'): Promise<void> {
           v-model="credential"
           data-testid="remote-credential-key"
           type="password"
-          class="w-full rounded-md border border-line bg-canvas px-3 py-2 outline-none focus:border-accent"
+          class="vxs-field vxs-compact w-full"
           autocomplete="new-password"
           autocapitalize="none"
           spellcheck="false"
@@ -184,22 +184,22 @@ async function mutate(intent: 'save' | 'forget'): Promise<void> {
         <h4 class="text-small font-medium">{{ t('settings.remoteServers.credentials.forgetTitle') }}</h4>
         <p class="text-small text-warning">{{ t('settings.remoteServers.credentials.forgetWarning') }}</p>
         <div class="flex flex-wrap justify-end gap-2">
-          <button type="button" data-testid="remote-credential-forget-cancel" class="rounded-md border border-line px-3 py-1.5 hover:bg-hover" @click="cancelForget">
+          <button type="button" data-testid="remote-credential-forget-cancel" class="vxs-btn vxs-btn--outlined vxs-compact" @click="cancelForget">
             {{ t('settings.remoteServers.credentials.forgetCancel') }}
           </button>
-          <button type="button" data-testid="remote-credential-forget-confirm" class="rounded-md border border-line px-3 py-1.5 text-danger hover:bg-hover disabled:opacity-50" :disabled="writeDisabled" @click="mutate('forget')">
+          <button type="button" data-testid="remote-credential-forget-confirm" class="vxs-btn vxs-btn--text vxs-btn--danger vxs-compact" :disabled="writeDisabled" @click="mutate('forget')">
             {{ t('settings.remoteServers.credentials.forgetConfirm') }}
           </button>
         </div>
       </div>
       <div class="flex flex-wrap justify-end gap-2">
-        <button v-if="!confirmingForget" type="button" data-testid="remote-credential-forget" class="mr-auto rounded-md border border-line px-3 py-1.5 text-danger hover:bg-hover disabled:opacity-50" :disabled="writeDisabled" @click="askForget">
+        <button v-if="!confirmingForget" type="button" data-testid="remote-credential-forget" class="vxs-btn vxs-btn--text vxs-btn--danger vxs-compact mr-auto" :disabled="writeDisabled" @click="askForget">
           {{ t('settings.remoteServers.credentials.forget') }}
         </button>
-        <button type="button" data-testid="remote-credential-cancel" class="rounded-md border border-line px-3 py-1.5 hover:bg-hover" @click="close">
+        <button type="button" data-testid="remote-credential-cancel" class="vxs-btn vxs-btn--outlined vxs-compact" @click="close">
           {{ t('settings.remoteServers.credentials.cancel') }}
         </button>
-        <button type="submit" data-testid="remote-credential-submit" class="vxs-btn-primary flex items-center gap-2 px-3 py-1.5 disabled:opacity-50" :disabled="writeDisabled || confirmingForget || !credential.trim()">
+        <button type="submit" data-testid="remote-credential-submit" class="vxs-btn vxs-btn--filled flex items-center gap-2" :disabled="writeDisabled || confirmingForget || !credential.trim()">
           <Loader2 v-if="busy" class="size-3.5 animate-spin" aria-hidden="true" />
           {{ t(busy ? 'settings.remoteServers.credentials.saving' : 'settings.remoteServers.credentials.save') }}
         </button>

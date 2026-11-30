@@ -188,17 +188,17 @@ const vcsLine = computed(() =>
 
 <template>
   <footer class="studio-statusbar text-small text-secondary" :aria-label="t('nav.statusBar')">
-    <div v-for="backend in agentBackends" :key="backend.id" class="status-item" :title="backend.title">
+    <div v-for="backend in agentBackends" :key="backend.id" class="status-item" :data-vxs-tooltip="backend.title">
       <AgentBackendIcon :backend="backend.id" class="size-3 shrink-0" :style="{ color: backend.color }" />
       {{ backend.label }}<span class="backend-usage text-faint" :aria-label="backend.usageTitle">{{ backend.usage }}</span>
       <span v-if="backend.speedLabel" class="backend-speed text-faint" :aria-label="backend.speedTitle ?? undefined">{{ backend.speedLabel }}</span>
       <span class="sr-only">{{ backend.reason }}</span>
     </div>
-    <RouterLink to="/vcs" class="status-item hover:text-primary" :title="vcsLine.title">
+    <RouterLink to="/vcs" class="status-item hover:text-primary" :data-vxs-tooltip="vcsLine.title">
       <span class="size-2 rounded-full" :style="{ background: vcsLine.color }" />
       {{ t('nav.vcs', { name: vcsLine.label }) }}
     </RouterLink>
-    <div class="status-item connection" :title="footTitle">
+    <div class="status-item connection" :data-vxs-tooltip="footTitle">
       <span class="size-2 rounded-full" :class="{ 'vxs-dot-live': session.connection === 'open' }" :style="{ background: connectionColor }" />
       {{ connectionLabel }}
       <span v-if="buildLabel" class="max-w-28 truncate font-mono text-[10px] text-faint">{{ buildLabel }}</span>

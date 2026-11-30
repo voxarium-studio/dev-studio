@@ -42,6 +42,7 @@ from ..core.workspace import (
 from ..teams.backends.base import available_backends, get_backend
 from ..teams.backend_usage import get_token_speeds, get_usage_limits
 from ..vcs import candidate_backends
+from ..ws.events import EventType, publish_application_change
 from .deps import Ctx
 
 router = APIRouter(tags=["project"])
@@ -89,6 +90,7 @@ def _validate_orchestrator_models(value: Any) -> dict[str, dict[str, str]]:
 OrchestratorModelsUpdate = Annotated[
     dict[str, dict[str, str]], BeforeValidator(_validate_orchestrator_models),
 ]
+OrchestratorModelsPatch = dict[str, dict[Literal["1", "2", "3"], str]]
 
 
 class SettingsUpdate(BaseModel):
@@ -112,6 +114,7 @@ class SettingsUpdate(BaseModel):
     language: Literal["en", "ru"] | None = None
     respond_language: str | None = None
     orchestrator_models: OrchestratorModelsUpdate | None = None
+    orchestrator_models_patch: OrchestratorModelsPatch | None = None
 
 
 class ApplicationSettingsUpdate(BaseModel):
@@ -126,6 +129,7 @@ class ApplicationSettingsUpdate(BaseModel):
     language: Literal["en", "ru"] | None = None
     respond_language: str | None = None
     orchestrator_models: OrchestratorModelsUpdate | None = None
+    orchestrator_models_patch: OrchestratorModelsPatch | None = None
 
 
 class OpenProjectRequest(BaseModel):
@@ -365,7 +369,8 @@ async def list_api_backends() -> list[dict[str, Any]]:
 
 
 @router.put("/settings/api-backends/{connection_id}")
-async def put_api_backend(connection_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+@router.patch("/settings/api-backends/{connection_id}")
+async def put_api_backend(connection_id: str, payload: dict[str, Any], request: Request) -> dict[str, Any]:
     from ..core.api_backends import ApiBackendConfig
     from ..core.application_config import (
         application_config_transaction, _load_application_document, _write_application_document,
@@ -374,10 +379,12 @@ async def put_api_backend(connection_id: str, payload: dict[str, Any]) -> dict[s
         try:
             raw, application = _load_application_document()
             existing = next((c for c in application.api_backends if c.id == connection_id), None)
+            if existing is None and request.method == "PATCH":
+                raise HTTPException(404, "API backend not found")
             values = {**payload, "id": connection_id}
             if existing is not None:
                 # Omitted options stay unchanged; explicit empty keys or nulls still clear values.
-                for field in ("base_url", "api_key", "models", "api_mode", "use_limits", "tpm", "context_window", "icon"):
+                for field in ApiBackendConfig.model_fields:
                     values.setdefault(field, getattr(existing, field))
             connection = ApiBackendConfig.model_validate(values)
             items = [connection if c.id == connection_id else c for c in application.api_backends]
@@ -391,11 +398,12 @@ async def put_api_backend(connection_id: str, payload: dict[str, Any]) -> dict[s
             _write_application_document(raw)
         except (ValueError, OSError):
             raise HTTPException(400, "Could not save API backend. Check its name, URL and model.") from None
+    await publish_application_change(request.app.state, EventType.APPLICATION_API_BACKENDS_CHANGED)
     return connection.public()
 
 
 @router.delete("/settings/api-backends/{connection_id}")
-async def delete_api_backend(connection_id: str) -> dict[str, bool]:
+async def delete_api_backend(connection_id: str, request: Request) -> dict[str, bool]:
     from ..core.application_config import (
         application_config_transaction, _load_application_document, _write_application_document,
     )
@@ -408,6 +416,7 @@ async def delete_api_backend(connection_id: str) -> dict[str, bool]:
             _write_application_document(raw)
         except (ValueError, OSError):
             raise HTTPException(400, "Could not remove API backend.") from None
+    await publish_application_change(request.app.state, EventType.APPLICATION_API_BACKENDS_CHANGED)
     return {"deleted": True}
 
 
@@ -511,6 +520,21 @@ async def _save_settings(
     if payload.orchestrator_models is not None:
         application.orchestrator_models = payload.orchestrator_models
         application_changed = True
+    if payload.orchestrator_models_patch:
+        # §10.11: patch only edited cells against the latest stored mapping, so
+        # concurrently edited strengths (even in the same column) both survive.
+        if payload.orchestrator_models is not None:
+            raise HTTPException(422, "Use either a full mapping or a cell patch")
+        columns = application.orchestrator_models.copy()
+        api_defaults = {item.backend_id: {key: item.model for key in ("1", "2", "3")}
+                        for item in application.api_backends}
+        for backend, cells in payload.orchestrator_models_patch.items():
+            columns[backend] = {**columns.get(backend, api_defaults.get(backend, {})), **cells}
+        try:
+            application.orchestrator_models = _validate_orchestrator_models(columns)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        application_changed = True
 
     apply_application_config(draft, application)
     if project_changed:
@@ -537,6 +561,8 @@ async def _configure_application(ctx: AppContext, application: ApplicationConfig
         apply_application_config(resident.config, application)
     for resident in contexts:
         await resident.updates.configure(resident.config.updates)
+    for resident in contexts:
+        await resident.bus.publish(EventType.APPLICATION_SETTINGS_CHANGED)
 
 
 @router.get("/status")

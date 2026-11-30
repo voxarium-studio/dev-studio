@@ -36,10 +36,11 @@ const props = withDefaults(
     /** Shown when the value names nobody and there is no empty row: an id off the roster. */
     placeholder?: string
     disabled?: boolean
-    title?: string
+    /** Tooltip forwarded to the trigger, not to the wrapper or teleported list. */
+    dataVxsTooltip?: string
     label?: string
   }>(),
-  { emptyLabel: '', disabled: false, title: '' },
+  { emptyLabel: '', disabled: false },
 )
 const emit = defineEmits<{ 'update:modelValue': [string | null] }>()
 
@@ -251,13 +252,13 @@ watch(
     <button
       ref="anchor"
       type="button"
-      class="flex w-full items-center gap-2 rounded-md border border-line bg-inset px-2 py-1.5 text-left outline-none focus:border-accent disabled:cursor-not-allowed disabled:opacity-60"
+      class="vxs-btn vxs-btn--outlined vxs-compact w-full text-left"
       role="combobox"
       :aria-expanded="open"
       aria-haspopup="listbox"
       :aria-label="labelText"
       :disabled="disabled"
-      :title="title"
+      :data-vxs-tooltip="dataVxsTooltip"
       @click="toggle"
       @keydown="onKeydown"
     >
@@ -283,7 +284,7 @@ watch(
       <div
         v-if="open"
         ref="list"
-        class="vxs-card fixed z-[60] overflow-y-auto rounded-md border border-card bg-elevated py-1 shadow-lg"
+        class="vxs-menu fixed z-[60] overflow-y-auto"
         :style="listStyle"
         role="listbox"
         :aria-label="labelText"
@@ -295,8 +296,8 @@ watch(
           data-row
           type="button"
           role="option"
-          class="flex w-full items-center gap-2 px-2 py-1 text-left"
-          :class="index === active ? 'bg-hover' : ''"
+          class="vxs-list-action flex w-full items-center gap-2 px-2 text-left"
+          :class="{ 'member-option-active': index === active }"
           :aria-selected="row.id === modelValue"
           @mouseenter="active = index"
           @click="choose(row.id)"
@@ -322,3 +323,10 @@ watch(
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+/* Keyboard candidate is independent from the selected assignee. */
+.member-option-active {
+  --_control-layer: color-mix(in srgb, currentColor var(--vxs-state-hover), transparent);
+}
+</style>

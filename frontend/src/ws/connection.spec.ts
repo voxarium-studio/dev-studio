@@ -95,6 +95,29 @@ describe('immutable project event connections (§5.3.2)', () => {
     expect(new URL(third.url).searchParams.get('epoch')).toBe('epoch-1')
   })
 
+  it.each([false, true])('identifies fresh frames but never replay or a gap (legacy: %s)', (legacy) => {
+    const session = legacy ? new ProjectSession() : bound('A')
+    const client = connection(session)
+    const freshness: boolean[] = []
+    client.on('team.chat.message', (_, envelope) => freshness.push(client.isLiveEnvelope(envelope)))
+    client.connect()
+    const first = Socket.all[0]!
+    first.open()
+    hello(first, session, 4)
+    first.deliver(frame(session, 'team.chat.message', {}, 5))
+    first.drop()
+    vi.advanceTimersByTime(500)
+    const second = Socket.all[1]!
+    second.open()
+    hello(second, session, 8, 5)
+    second.deliver(frame(session, 'team.chat.message', {}, 6)) // from the replay buffer
+    second.deliver(frame(session, 'team.chat.message', {}, 9)) // first new event
+    second.deliver(frame(session, 'team.chat.message', {}, 9)) // legacy duplicates still reach the transcript
+    second.deliver(frame(session, 'system.dropped', { count: 1 }, 10))
+    second.deliver(frame(session, 'team.chat.message', {}, 11)) // unavailable without a trusted watermark
+    expect(freshness).toEqual(legacy ? [true, false, true, false, false] : [true, false, true, false])
+  })
+
   it('resyncs only its own subscribers and never loops on dropped/resync', () => {
     const a = bound('A'); const b = bound('B')
     const ca = connection(a); const cb = connection(b)

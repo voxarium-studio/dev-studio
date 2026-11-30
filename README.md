@@ -30,11 +30,30 @@ builds the NSIS installer, including the frontend, backend, built-in plugins and
 bundled Python/Node.js runtimes. The first build needs internet access for downloads;
 Python does not need to be installed separately. A failed step stops the build.
 
-The result is `desktop/dist/Voxarium-Studio-Setup-<build>.exe`, where `<build>` is
+The result is `desktop/dist/windows/Voxarium-Studio-Setup-<build>.exe`, where `<build>` is
 the release tag or commit label. The script builds locally without publishing and
 pauses before closing so the result stays visible. Use
 `.\build-installer.bat --no-pause` in automation; failures return a nonzero exit code.
 See [desktop setup](desktop/README.md) for installer and update details.
+
+## Build an Arch Linux package
+
+On Arch Linux x86_64, install the build tools and run `build.sh` as a regular user.
+
+```sh
+sudo pacman -S --needed base-devel git nodejs npm uv
+bash ./build.sh
+```
+
+The script prints the path of the `.pkg.tar.zst` in `desktop/dist/linux/`. Install or upgrade
+using `sudo pacman -U` with that path. The package includes the Python runtime,
+backend, web UI, built-in plugins and Teams dependencies. Run `voxarium_studio run`
+to open the last project or the demo in your browser. Pass a project directory to
+open it directly. After an upgrade, restart the running Studio process.
+
+The package version follows the release tag or the commit count since the last
+release. Use `PKGREL=2 bash ./build.sh` to give a rebuild of the same source version
+a higher package revision.
 
 ## Run from source
 

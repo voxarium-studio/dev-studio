@@ -36,6 +36,7 @@ const MESSAGES = {
       cached: 'Cached',
     },
     smoothing: {
+      pixelated: 'Pixelated preview',
       on: 'Interpolation on — click to draw pixels sharp, for pixel art',
       off: 'Interpolation off — pixels are drawn sharp. Click to smooth the image',
     },
@@ -47,8 +48,9 @@ const MESSAGES = {
       hovered: '{colour} — click to key it out',
       prompt: 'Click a background pixel',
       start: 'Pick',
-      cancel: 'Cancel',
-      title: 'Take the key colour off the image',
+      cancel: 'Stop sampling the image',
+      sample: 'Pick the key colour from the image',
+      keyboard: 'Use the key colour control to choose a colour without sampling the image.',
       unavailable: 'Run the node once, or type an image path, to sample from it',
     },
     caption: {
@@ -69,6 +71,7 @@ const MESSAGES = {
       cached: 'Из кэша',
     },
     smoothing: {
+      pixelated: 'Чёткие пиксели',
       on: 'Интерполяция включена — нажмите, чтобы рисовать пиксели чётко, для пиксель-арта',
       off: 'Интерполяция выключена — пиксели рисуются чётко. Нажмите, чтобы сгладить изображение',
     },
@@ -80,8 +83,9 @@ const MESSAGES = {
       hovered: '{colour} — нажмите, чтобы убрать',
       prompt: 'Нажмите на пиксель фона',
       start: 'Взять',
-      cancel: 'Отмена',
-      title: 'Взять ключевой цвет с изображения',
+      cancel: 'Прекратить выбор цвета с изображения',
+      sample: 'Взять ключевой цвет с изображения',
+      keyboard: 'Чтобы выбрать цвет без пипетки, используйте поле «Ключевой цвет».',
       unavailable: 'Запустите узел хотя бы раз или укажите путь к изображению, чтобы взять с него цвет',
     },
     caption: {
@@ -173,7 +177,7 @@ export default function ({ vue, vueFlow, rawFileBytes, setNodeParams, i18n }) {
   function pixels() {
     return h(
       'svg',
-      { width: '11', height: '11', viewBox: '0 0 24 24', fill: 'currentColor' },
+      { width: '16', height: '16', viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' },
       [
         h('rect', { x: '3', y: '3', width: '8', height: '8', rx: '1' }),
         h('rect', { x: '13', y: '3', width: '8', height: '8', rx: '1' }),
@@ -189,28 +193,17 @@ export default function ({ vue, vueFlow, rawFileBytes, setNodeParams, i18n }) {
       'button',
       {
         type: 'button',
-        class: 'nodrag',
+        // The elevated surface keeps the control readable over the image (§7).
+        class: 'nodrag vxs-icon-btn vxs-icon-btn--compact vxs-btn--elevated',
         style: {
           position: 'absolute',
           top: '4px',
           left: '4px',
           zIndex: '1',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: '18px',
-          height: '18px',
-          padding: '0',
-          borderRadius: 'var(--vxs-radius-sm, 4px)',
-          border: '1px solid rgba(255,255,255,0.25)',
-          background: smooth ? 'rgba(0,0,0,0.55)' : 'var(--node-accent)',
-          color: '#fff',
-          opacity: smooth ? 0.65 : 1,
-          cursor: 'pointer',
-          font: 'inherit',
-          lineHeight: '0',
         },
-        title: smooth ? t('smoothing.on') : t('smoothing.off'),
+        'aria-label': t('smoothing.pixelated'),
+        'aria-pressed': !smooth,
+        'data-vxs-tooltip': smooth ? t('smoothing.on') : t('smoothing.off'),
         onClick: (event) => {
           // This viewport *is* a click target — it is what the eyedropper samples on — so
           // the toggle has to stop the event before it reads as a pick.
@@ -232,6 +225,7 @@ export default function ({ vue, vueFlow, rawFileBytes, setNodeParams, i18n }) {
         viewBox: '0 0 24 24',
         fill: 'none',
         stroke: 'currentColor',
+        'aria-hidden': 'true',
         'stroke-width': '2',
         'stroke-linecap': 'round',
         'stroke-linejoin': 'round',
@@ -521,7 +515,7 @@ export default function ({ vue, vueFlow, rawFileBytes, setNodeParams, i18n }) {
             key: `${type}-${port.id}`,
             class: 'vxs-node-port',
             style: position === Position.Right ? { justifyContent: 'flex-end' } : null,
-            title: `${port.label || port.id} (${port.type})`,
+            'data-vxs-tooltip': `${port.label || port.id} (${port.type})`,
           },
           [
             h(Handle, { type, position, id: port.id, style: { background: 'var(--node-accent)' } }),
@@ -589,8 +583,11 @@ export default function ({ vue, vueFlow, rawFileBytes, setNodeParams, i18n }) {
               status.value
                 ? h(
                     'span',
-                    { class: 'vxs-node-chip', title: props.data.error ?? undefined },
-                    statusText.value,
+                    { class: 'vxs-node-chip', 'data-vxs-tooltip': props.data.error ?? undefined },
+                    [
+                      statusText.value,
+                      props.data.error ? h('span', { class: 'sr-only' }, `: ${props.data.error}`) : null,
+                    ],
                   )
                 : null,
             ]),
@@ -641,6 +638,7 @@ export default function ({ vue, vueFlow, rawFileBytes, setNodeParams, i18n }) {
                   class: 'nodrag',
                   style: {
                     display: 'flex',
+                    flexWrap: 'wrap',
                     alignItems: 'center',
                     gap: '6px',
                     margin: '6px 0 0',
@@ -650,61 +648,48 @@ export default function ({ vue, vueFlow, rawFileBytes, setNodeParams, i18n }) {
                   },
                 },
                 [
-                  // A label wrapping a transparent colour input: clicking the swatch opens
-                  // the platform picker, for the times the colour is known rather than seen.
-                  h(
-                    'label',
-                    {
-                      style: { position: 'relative', display: 'flex', cursor: 'pointer' },
-                      title: t('keyColour'),
-                    },
-                    [
-                      swatch(keyColor.value, '14px'),
-                      h('input', {
-                        type: 'color',
-                        value: keyColor.value,
-                        style: {
-                          position: 'absolute',
-                          inset: '0',
-                          width: '100%',
-                          height: '100%',
-                          opacity: 0,
-                          cursor: 'pointer',
-                        },
-                        onInput: (event) =>
-                          setNodeParams(props.id, { key_color: event.target.value }),
-                      }),
-                    ],
-                  ),
+                  // A visible, keyboard-focusable swatch opens the native colour picker.
+                  h('input', {
+                    type: 'color',
+                    class: 'vxs-swatch',
+                    style: { flex: 'none' },
+                    value: keyColor.value,
+                    'aria-label': t('keyColour'),
+                    'data-vxs-tooltip': t('keyColour'),
+                    onClick: (event) => event.stopPropagation(),
+                    onInput: (event) => setNodeParams(props.id, { key_color: event.target.value }),
+                  }),
                   h('span', keyColor.value),
                   h('span', { style: { opacity: 0.7 } }, `±${tolerance.value}%`),
                   h(
                     'button',
                     {
                       type: 'button',
+                      class: [
+                        'vxs-btn vxs-compact',
+                        picking.value ? 'vxs-btn--tonal' : 'vxs-btn--outlined',
+                      ],
                       disabled: !sourcePath.value,
-                      style: {
-                        marginLeft: 'auto',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '1px 6px',
-                        borderRadius: 'var(--vxs-radius-sm, 4px)',
-                        border: '1px solid var(--vxs-border)',
-                        background: picking.value ? 'var(--node-accent)' : 'transparent',
-                        color: picking.value ? '#fff' : 'var(--vxs-text-secondary)',
-                        cursor: sourcePath.value ? 'pointer' : 'not-allowed',
-                        opacity: sourcePath.value ? 1 : 0.5,
-                        font: 'inherit',
-                      },
-                      title: sourcePath.value ? t('pick.title') : t('pick.unavailable'),
+                      style: { marginInlineStart: 'auto' },
+                      'aria-pressed': picking.value,
+                      'aria-label': t('pick.sample'),
+                      'aria-description': sourcePath.value
+                        ? t('pick.keyboard')
+                        : [t('pick.unavailable'), t('pick.keyboard')].join(' '),
+                      'data-vxs-tooltip': t(
+                        !sourcePath.value
+                          ? 'pick.unavailable'
+                          : picking.value
+                            ? 'pick.cancel'
+                            : 'pick.sample',
+                      ),
                       onClick: (event) => {
                         event.stopPropagation()
                         picking.value = !picking.value
                         hovered.value = null
                       },
                     },
-                    [pipette(), picking.value ? t('pick.cancel') : t('pick.start')],
+                    [pipette(), t('pick.start')],
                   ),
                 ],
               ),
@@ -732,19 +717,31 @@ export default function ({ vue, vueFlow, rawFileBytes, setNodeParams, i18n }) {
                   {
                     class: [
                       'vxs-node-progress',
-                      progress.value.percent === null ? 'vxs-node-progress-unknown' : null,
+                      progress.value.percent == null ? 'vxs-node-progress-unknown' : null,
                     ],
                   },
                   [
-                    h('div', { class: 'vxs-node-progress-track' }, [
-                      h('div', {
-                        class: 'vxs-node-progress-fill',
-                        style:
-                          progress.value.percent === null
-                            ? null
-                            : { width: `${progress.value.percent}%` },
-                      }),
-                    ]),
+                    h(
+                      'div',
+                      {
+                        class: 'vxs-progress vxs-node-progress-track',
+                        role: 'progressbar',
+                        'aria-label':
+                          [progress.value.label, progress.value.detail].filter(Boolean).join(' · ') ||
+                          t('status.running'),
+                        'aria-valuenow': progress.value.percent ?? undefined,
+                      },
+                      [
+                        h('div', {
+                          class: 'vxs-progress-fill vxs-node-progress-fill',
+                          'aria-hidden': 'true',
+                          style:
+                            progress.value.percent == null
+                              ? undefined
+                              : { width: `${progress.value.percent}%` },
+                        }),
+                      ],
+                    ),
                     progress.value.label
                       ? h('p', { class: 'vxs-node-progress-text' }, [
                           h('span', progress.value.label),
@@ -763,7 +760,7 @@ export default function ({ vue, vueFlow, rawFileBytes, setNodeParams, i18n }) {
                   {
                     key: `out-${port.id}`,
                     class: 'vxs-node-port vxs-node-port-out',
-                    title: `${port.label || port.id} (${port.type})`,
+                    'data-vxs-tooltip': `${port.label || port.id} (${port.type})`,
                   },
                   [
                     h(Handle, {

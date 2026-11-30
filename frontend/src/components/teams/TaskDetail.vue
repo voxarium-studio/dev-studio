@@ -41,7 +41,7 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next'
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 import { taskAttachmentUrl, uploadTaskAttachment, api } from '@/api/client'
 import type {
@@ -54,6 +54,7 @@ import type {
 import DependencyPicker from '@/components/teams/DependencyPicker.vue'
 import MemberMark from '@/components/teams/MemberMark.vue'
 import MemberSelect from '@/components/teams/MemberSelect.vue'
+import RequiredContextEditor from '@/components/teams/RequiredContextEditor.vue'
 import RunOverrides from '@/components/teams/RunOverrides.vue'
 import SessionStatus from '@/components/teams/SessionStatus.vue'
 import SubagentSummary from '@/components/teams/SubagentSummary.vue'
@@ -146,6 +147,15 @@ const attachmentsKey = computed(() => projectStorageKey(projectRoot, `${ATTACHME
 const attachments = ref<TaskAttachment[]>([])
 const uploading = ref(0)
 const briefUploading = ref(false)
+const requirementsError = ref<{ taskId: string; message: string } | null>(null)
+
+async function updateRequirements(patch: Pick<TaskUpdate, 'required_skills' | 'required_documents'>) {
+  const taskId = props.task.id
+  requirementsError.value = null
+  if (!(await teams.updateTask(taskId, patch)) && teams.error && props.task.id === taskId) {
+    requirementsError.value = { taskId, message: teams.error }
+  }
+}
 const attachmentError = ref<string | null>(null)
 const filePicker = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
@@ -505,6 +515,16 @@ const writtenDocs = computed(() => {
  * to one task's checkout and would otherwise be requested against the next one's.
  */
 const selectedFile = ref<string | null>(null)
+const showStatus = ref(false)
+const statusId = useId()
+const transcriptBack = ref<HTMLButtonElement | null>(null)
+
+function selectFile(path: string | null): void {
+  selectedFile.value = path
+  if (!showStatus.value || !path) return
+  showStatus.value = false
+  void nextTick(() => transcriptBack.value?.focus())
+}
 
 watch(() => props.task.id, () => (selectedFile.value = null))
 
@@ -613,6 +633,7 @@ const dirty = computed(() => Object.keys(patch.value).length > 0)
 const editSaving = ref(false)
 
 function openEditor() {
+  showStatus.value = false
   draft.value = draftOf()
   briefFailed.value = false
   editing.value = true
@@ -867,30 +888,18 @@ async function complete() {
   <!-- No border, no rounding and no background of its own: the dialog panel draws all
        three — two hairlines side by side is a double border, and a surface painted over
        the panel's own would hide the card fill it is drawn on. -->
-  <div class="flex min-h-0 flex-1">
-    <div class="flex min-w-0 flex-1 flex-col" :class="{ 'overflow-y-auto': embedded }">
-      <header class="border-b border-line px-pane py-2">
-        <div class="flex items-start gap-2">
-          <div class="min-w-0 flex-1">
+  <div class="task-detail flex min-h-0 min-w-0 flex-1">
+    <div class="task-detail-layout flex min-h-0 min-w-0 flex-1"
+      :class="{ 'task-detail-layout--dialog': !embedded, 'task-detail-layout--status': showStatus }">
+    <div class="task-detail-main flex min-w-0 flex-1 flex-col" :class="{ 'overflow-y-auto': embedded }">
+      <header class="task-detail-header shrink-0 border-b border-line px-pane py-2">
+        <div>
+          <div class="flex min-w-0 items-center gap-2">
             <!-- Read-only, and there is nothing behind it to edit: the number is assigned
                  once at creation and is in no patch the API accepts (§10.2). The edit form
                  below has fields for everything that *is* editable, and no field for this. -->
-            <p class="font-mono text-small text-faint">{{ task.display_id }}</p>
-            <p class="truncate font-medium">{{ task.title }}</p>
-            <p class="flex items-center gap-1.5 truncate text-small text-faint">
-              <MemberMark :member="teams.memberById.get(task.assignee_id) ?? null" />
-              <span class="truncate">
-                {{ teams.memberById.get(task.assignee_id)?.name ?? task.assignee_id }}
-                <template v-if="isHuman">{{ t('taskDetail.header.person') }}</template>
-                <template v-if="delegatedBy">
-                  · {{ t('taskDetail.header.from', { name: delegatedBy.name }) }}
-                </template>
-                <template v-if="manager">
-                  · {{ t('taskDetail.header.reviewedBy', { name: manager.name }) }}
-                </template>
-              </span>
-            </p>
-          </div>
+            <p class="vxs-type-label min-w-0 flex-1 font-mono text-muted">{{ task.display_id }}</p>
+            <div class="task-detail-heading-actions flex shrink-0 items-center gap-2">
           <!-- §10.8: one header control in every task surface, no persistent footer widget. -->
           <TaskRemoteControl
             v-if="!isHuman"
@@ -902,31 +911,46 @@ async function complete() {
             @toggle="teams.remoteControl(task.id, $event)"
           />
           <button
-            class="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-            :class="editing ? 'bg-hover text-primary' : ''"
-            :title="t('taskDetail.header.edit')"
+            class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+            :aria-pressed="editing"
+            :data-vxs-tooltip="t('taskDetail.header.edit')"
+            :aria-label="t('taskDetail.header.edit')"
             @click="editing ? closeEditor() : openEditor()"
           >
             <Pencil class="size-3.5" />
           </button>
           <slot name="header-action">
             <button
-              class="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-              :title="t('common.close')"
+              class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+              :data-vxs-tooltip="t('common.close')"
+              :aria-label="t('common.close')"
               @click="emit('close')"
             >
               <X class="size-3.5" />
             </button>
           </slot>
+          </div>
+          </div>
+          <h2 class="vxs-type-title [overflow-wrap:anywhere]">{{ task.title }}</h2>
+          <p class="vxs-type-label flex items-center gap-1.5 text-muted">
+            <MemberMark :member="teams.memberById.get(task.assignee_id) ?? null" />
+            <span class="min-w-0 [overflow-wrap:anywhere]">
+              {{ teams.memberById.get(task.assignee_id)?.name ?? task.assignee_id }}
+              <template v-if="isHuman">{{ t('taskDetail.header.person') }}</template>
+              <template v-if="delegatedBy"> · {{ t('taskDetail.header.from', { name: delegatedBy.name }) }}</template>
+              <template v-if="manager"> · {{ t('taskDetail.header.reviewedBy', { name: manager.name }) }}</template>
+            </span>
+          </p>
         </div>
 
         <div class="mt-2 flex flex-wrap items-center gap-2">
           <!-- The status is set here as well as reached through the lifecycle buttons: a
                person's task spends most of its life in states no button covers. -->
-          <label class="relative inline-flex items-center" :title="t('taskDetail.header.move')">
+          <label class="relative inline-flex min-h-8 items-center rounded-pill has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--vxs-control-primary)]" :data-vxs-tooltip="t('taskDetail.header.move')">
             <StatusBadge :status="task.status" />
             <select
               :value="task.status"
+              :aria-label="t('taskDetail.header.move')"
               class="absolute inset-0 cursor-pointer opacity-0"
               :disabled="teams.busy || task.is_running"
               @change="setStatus(($event.target as HTMLSelectElement).value as TaskStatus)"
@@ -944,7 +968,7 @@ async function complete() {
             v-if="task.result_type"
             class="vxs-badge inline-flex items-center gap-1.5 rounded-pill px-2 py-0.5 text-small font-medium"
             :style="{ color: resultTypeColor(task.result_type) }"
-            :title="resultTypeHint(task.result_type)"
+            :data-vxs-tooltip="resultTypeHint(task.result_type)"
           >
             <span
               class="size-1.5 rounded-full"
@@ -955,7 +979,7 @@ async function complete() {
           <span
             v-else-if="task.status === 'needs_review' && !isHuman"
             class="vxs-badge inline-flex items-center gap-1.5 rounded-pill px-2 py-0.5 text-small text-faint"
-            :title="t('resultType.missingHint')"
+            :data-vxs-tooltip="t('resultType.missingHint')"
           >
             {{ t('resultType.missing') }}
           </span>
@@ -965,7 +989,7 @@ async function complete() {
           <span
             v-if="task.archived"
             class="inline-flex items-center gap-1 rounded-pill bg-inset px-2 py-0.5 text-small text-faint"
-            :title="t('taskDetail.header.archivedHint')"
+            :data-vxs-tooltip="t('taskDetail.header.archivedHint')"
           >
             <Archive class="size-3" /> {{ t('taskDetail.header.archived') }}
           </span>
@@ -973,7 +997,7 @@ async function complete() {
           <span
             v-if="task.worktree_path"
             class="inline-flex items-center gap-1 text-small text-info"
-            :title="task.worktree_path"
+            :data-vxs-tooltip="task.worktree_path"
           >
             <GitBranch class="size-3" /> {{ t('taskDetail.header.isolatedWorktree') }}
           </span>
@@ -982,11 +1006,11 @@ async function complete() {
                why this card cost something other than the member's others did (§10.3). -->
           <span
             v-if="runSettings"
-            class="inline-flex items-center gap-2 text-small"
+            class="inline-flex min-w-0 max-w-full flex-wrap items-center gap-2 text-small"
             :class="runSettings.overridden ? 'text-info' : 'text-faint'"
-            :title="runSettings.title"
+            :data-vxs-tooltip="runSettings.title"
           >
-            <span v-if="runSettings.model" class="inline-flex items-center gap-1">
+            <span v-if="runSettings.model" class="inline-flex min-w-0 items-center gap-1 [overflow-wrap:anywhere]">
               <AgentBackendIcon :backend="runSettings.backend" class="size-3" /> {{ runSettings.model }}
             </span>
             <ModelEffortSlider
@@ -1001,6 +1025,7 @@ async function complete() {
             :tokens="usage.contextTokens" :window="usage.contextWindow" :target="{ teamId: task.team_id, taskId: task.id }" />
           <TokenUsageChip
             v-if="!isHuman"
+            class="task-detail-usage"
             :input-tokens="usage.inputTokens"
             :output-tokens="usage.outputTokens"
             :cached-tokens="usage.cacheReadTokens"
@@ -1015,11 +1040,17 @@ async function complete() {
             v-if="limitWait"
             class="inline-flex items-center gap-1 text-small"
             :class="limitWait.armed ? 'text-warning' : 'text-faint'"
-            :title="limitWait.title"
+            :data-vxs-tooltip="limitWait.title"
           >
             <Hourglass class="size-3" /> {{ limitWait.text }}
           </span>
         </div>
+
+        <button v-if="!embedded" type="button" class="task-detail-status-toggle vxs-btn vxs-btn--outlined vxs-compact mt-2"
+          :aria-expanded="showStatus" :aria-controls="statusId" @click="showStatus = !showStatus"
+        >
+          {{ t('taskDetail.status.title') }}
+        </button>
 
         <!-- A Producer page card has no Status column, so what the run has delegated stays
              under its telemetry (§10.3, §10.11); the task dialog shows it in the column. -->
@@ -1030,6 +1061,7 @@ async function complete() {
         />
       </header>
 
+      <div class="task-detail-content flex min-h-0 min-w-0 flex-1 flex-col">
       <form
         v-if="editing"
         class="shrink-0 border-b border-line bg-elevated p-pane"
@@ -1038,14 +1070,16 @@ async function complete() {
         <div class="space-y-2">
           <input
             v-model="draft.title"
+            :aria-label="t('taskDetail.edit.titlePlaceholder')"
             :placeholder="t('taskDetail.edit.titlePlaceholder')"
-            class="w-full rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+            class="vxs-field vxs-compact w-full"
           />
           <textarea
             v-model="draft.brief"
             rows="3"
+            :aria-label="t('taskDetail.edit.briefPlaceholder')"
             :placeholder="t('taskDetail.edit.briefPlaceholder')"
-            class="w-full resize-y rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+            class="vxs-field vxs-compact w-full resize-y"
           />
 
           <TaskWritePaths v-model="draft.write_paths" :disabled="task.is_running" />
@@ -1062,7 +1096,7 @@ async function complete() {
               :members="teams.members"
               :label="t('taskDetail.edit.assignedTo')"
               :disabled="task.is_running"
-              :title="task.is_running ? t('taskDetail.edit.reassignWhileRunning') : ''"
+              :data-vxs-tooltip="task.is_running ? t('taskDetail.edit.reassignWhileRunning') : ''"
               @update:model-value="draft.assignee_id = $event ?? draft.assignee_id"
             />
           </div>
@@ -1082,7 +1116,7 @@ async function complete() {
             <label
               class="flex items-center gap-2"
               :class="draftAssigneeIsHuman ? 'cursor-not-allowed text-faint' : 'cursor-pointer'"
-              :title="
+              :data-vxs-tooltip="
                 draftAssigneeIsHuman
                   ? t('taskDetail.edit.autoStartPerson')
                   : t('taskDetail.edit.autoStartAgent')
@@ -1092,7 +1126,7 @@ async function complete() {
                 v-model="draft.auto_start"
                 type="checkbox"
                 :disabled="draftAssigneeIsHuman"
-                class="accent-[var(--vxs-accent)]"
+                class="vxs-check"
               />
               {{ t('taskDetail.edit.autoStart') }}
             </label>
@@ -1103,7 +1137,7 @@ async function complete() {
             <p
               class="ml-auto shrink-0 text-small"
               :class="briefFailed ? 'text-warning' : 'text-faint'"
-              :title="
+              :data-vxs-tooltip="
                 briefFailed
                   ? (teams.error ?? t('taskDetail.edit.briefFailedHint'))
                   : t('taskDetail.edit.briefHint')
@@ -1117,14 +1151,14 @@ async function complete() {
             </p>
             <button
               type="submit"
-              class="vxs-btn-primary px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+              class="vxs-btn vxs-btn--filled"
               :disabled="teams.busy || !dirty || !draft.title.trim()"
             >
               {{ dirty ? t('common.save') : t('common.saved') }}
             </button>
             <button
               type="button"
-              class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+              class="vxs-btn vxs-btn--text"
               @click="closeEditor()"
             >
               {{ t('common.cancel') }}
@@ -1136,16 +1170,17 @@ async function complete() {
       <!-- Picking a file in the column beside this swaps the pane rather than opening a
            second one: a patch wants the width the transcript has, and the two are read one
            at a time. The switch back is the same control that got here. -->
+      <div class="task-detail-conversation flex min-h-0 flex-1 flex-col">
       <ConversationPanel :conversation-id="task.id" :messages="task.messages" :task-status="task.status"
         :compressing="isCompressing || task.is_compressing_context === true"
         :embedded="embedded" :empty-text="isHuman ? t('taskDetail.transcript.emptyPerson')
           : task.status === 'todo' ? t('taskDetail.transcript.emptyTodo') : t('taskDetail.transcript.emptyAgent')">
         <template v-if="selectedFile" #alternative>
-          <div class="flex min-h-0 flex-1 flex-col">
+          <div class="task-detail-diff flex min-h-0 flex-1 flex-col">
             <div class="shrink-0 border-b border-line-subtle px-pane py-1">
               <div class="flex items-center gap-1">
-                <button
-                  class="rounded-sm px-2 py-0.5 text-small text-faint hover:bg-hover hover:text-primary"
+                <button ref="transcriptBack"
+                  class="vxs-btn vxs-btn--text vxs-compact text-small"
                   @click="selectedFile = null"
                 >
                   {{ t('taskDetail.view.transcript') }}
@@ -1162,30 +1197,42 @@ async function complete() {
         </template>
         <template #before>
           <section class="rounded-md bg-inset p-2">
-            <p class="mb-1 text-small font-semibold tracking-wide text-faint uppercase">
+            <h3 class="vxs-type-title mb-1">
               {{ t('taskDetail.sections.brief') }}
-            </p>
+            </h3>
             <MarkdownText :text="task.brief || '—'" />
-            <AttachmentPicker :key="task.id" :model-value="task.attachments ?? []" :disabled="teams.busy" @busy="briefUploading = $event" @update:model-value="teams.updateTask(task.id, { attachments: $event.map(entry => entry.reference) })" />
+            <AttachmentPicker :key="task.id" :model-value="task.attachments ?? []" :disabled="teams.busy"
+              @busy="briefUploading = $event" @update:model-value="teams.updateTask(task.id, { attachments: $event.map(entry => entry.reference) })">
+              <template #actions>
+                <RequiredContextEditor compact :skills="task.required_skills ?? []" :documents="task.required_documents ?? []"
+                  :backend="task.agent_backend ?? task.assignee?.agent_backend"
+                  :disabled="teams.busy || briefUploading"
+                  @update:skills="updateRequirements({ required_skills: $event })"
+                  @update:documents="updateRequirements({ required_documents: $event })" />
+              </template>
+            </AttachmentPicker>
+            <p v-if="requirementsError?.taskId === task.id" class="text-small text-danger" role="alert">
+              {{ requirementsError.message }}
+            </p>
           </section>
 
           <section class="rounded-md bg-inset p-2">
-            <p class="mb-1 text-small font-semibold tracking-wide text-faint uppercase">
+            <h3 class="vxs-type-title mb-1">
               {{ t('tasks.writePaths.label') }}
-            </p>
+            </h3>
             <p v-if="task.write_paths?.length" class="font-mono text-small break-all whitespace-pre-wrap">{{ task.write_paths.join('\n') }}</p>
             <p v-else class="text-small text-faint">{{ t('tasks.writePaths.empty') }}</p>
           </section>
 
           <section v-if="dependencies.length" class="rounded-md bg-inset p-2">
-            <p class="mb-1 text-small font-semibold tracking-wide text-faint uppercase">
+            <h3 class="vxs-type-title mb-1">
               {{ t('taskDetail.sections.waitsFor') }}
-            </p>
-            <p v-for="entry in dependencies" :key="entry.id" class="flex items-baseline gap-2">
+            </h3>
+            <p v-for="entry in dependencies" :key="entry.id" class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span v-if="entry.displayId" class="shrink-0 font-mono text-small text-faint">
                 {{ entry.displayId }}
               </span>
-              <span class="truncate" :class="entry.met ? 'text-faint line-through' : ''">
+              <span class="min-w-0 [overflow-wrap:anywhere]" :class="entry.met ? 'text-faint line-through' : ''">
                 {{ entry.title }}
               </span>
               <span class="ml-auto shrink-0 text-small text-faint">
@@ -1202,9 +1249,9 @@ async function complete() {
           </section>
 
           <section v-if="writtenDocs.length" class="rounded-md bg-inset p-2">
-            <p class="mb-1 text-small font-semibold tracking-wide text-faint uppercase">
+            <h3 class="vxs-type-title mb-1">
               {{ t('taskDetail.sections.documentsWritten') }}
-            </p>
+            </h3>
             <RouterLink
               v-for="doc in writtenDocs"
               :key="doc.path"
@@ -1212,11 +1259,11 @@ async function complete() {
               class="flex items-center gap-1.5 text-info hover:underline"
             >
               <FileText class="size-3 shrink-0" />
-              <span class="truncate">{{ doc.title }}</span>
+              <span class="min-w-0 [overflow-wrap:anywhere]">{{ doc.title }}</span>
             </RouterLink>
           </section>
 
-          <p v-if="task.error" class="rounded-md bg-danger-soft p-2 font-mono text-small text-danger">
+          <p v-if="task.error" class="rounded-md bg-danger-soft p-2 font-mono text-small text-danger [overflow-wrap:anywhere]">
             {{ task.error }}
           </p>
         </template>
@@ -1234,8 +1281,8 @@ async function complete() {
                 :href="attachmentUrl(entry.name)"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex max-w-72 items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-small hover:bg-hover"
-                :title="`${entry.name} · ${formatBytes(entry.size)}`"
+                class="vxs-btn vxs-btn--outlined vxs-compact max-w-72 text-small"
+                :data-vxs-tooltip="`${entry.name} · ${formatBytes(entry.size)}`"
               >
                 <img
                   v-if="entry.image"
@@ -1251,7 +1298,7 @@ async function complete() {
         </template>
         <template v-if="usage.totalTokens > 0" #usage>
           <TokenUsageChip
-            class="ml-auto"
+            class="task-detail-usage ml-auto"
             :input-tokens="usage.inputTokens"
             :output-tokens="usage.outputTokens"
             :cached-tokens="usage.cacheReadTokens"
@@ -1269,11 +1316,11 @@ async function complete() {
           <label
             v-if="canWaitOutLimit"
             class="flex cursor-pointer items-center gap-2"
-            :title="t('taskDetail.limit.resumeOnResetHint')"
+            :data-vxs-tooltip="t('taskDetail.limit.resumeOnResetHint')"
           >
             <input
               type="checkbox"
-              class="accent-[var(--vxs-accent)]"
+              class="vxs-check"
               :checked="task.resume_on_limit"
               :disabled="teams.busy"
               @change="setResumeOnLimit(($event.target as HTMLInputElement).checked)"
@@ -1282,8 +1329,9 @@ async function complete() {
           </label>
         </template>
       </ConversationPanel>
+      </div>
 
-      <footer class="space-y-2 border-t border-line p-2">
+      <footer class="shrink-0 space-y-2 border-t border-line p-2">
         <!-- The review box takes files as well as words (§10.4): dropped onto it, pasted
              into it with Ctrl+V, or picked with the clip. Each is uploaded as it arrives and
              shown as a chip; the review names them when it is sent. The drop target is the
@@ -1295,6 +1343,8 @@ async function complete() {
           <span class="text-small text-faint">{{ t('resultType.label') }}</span>
           <SegmentedControl
             v-model="resultType"
+            class="task-detail-result"
+            :aria-label="t('resultType.label')"
             :options="resultChoices"
             :disabled="teams.busy"
           />
@@ -1311,14 +1361,16 @@ async function complete() {
             <textarea
               v-model="comment"
               rows="2"
+              :aria-label="t('taskDetail.message.placeholder', { name: task.assignee?.name ?? '' })"
               :placeholder="t('taskDetail.message.placeholder', { name: task.assignee?.name ?? '' })"
-              class="block min-h-9 flex-1 resize-y rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+              class="vxs-field vxs-compact min-h-9 min-w-0 flex-1 resize-y"
               @keydown="onMessageKeydown"
             />
             <button
-              class="vxs-btn-primary grid size-9 shrink-0 place-items-center disabled:opacity-50"
+              class="vxs-icon-btn vxs-icon-btn--tonal shrink-0"
               :disabled="messaging || !comment.trim()"
-              :title="t('taskDetail.message.send')"
+              :data-vxs-tooltip="t('taskDetail.message.send')"
+              :aria-label="t('taskDetail.message.send')"
               @click="sendMessage"
             >
               <Send class="size-4" />
@@ -1337,12 +1389,13 @@ async function complete() {
           <textarea
             v-model="comment"
             rows="4"
+            :aria-label="canReview ? t('taskDetail.review.commentPlaceholder') : t('taskDetail.review.summaryPlaceholder')"
             :placeholder="
               canReview
                 ? t('taskDetail.review.commentPlaceholder')
                 : t('taskDetail.review.summaryPlaceholder')
             "
-            class="block w-full resize-y rounded-md border border-line bg-inset px-2 py-1 outline-none focus:border-accent"
+            class="vxs-field vxs-compact w-full resize-y"
             :class="canReview ? 'rounded-b-none border-b-0' : ''"
             @paste="canReview && onPaste($event)"
           />
@@ -1351,8 +1404,8 @@ async function complete() {
             class="flex flex-wrap items-center gap-1.5 rounded-b-md border border-line bg-inset px-2 py-1"
           >
             <button
-              class="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-small text-faint hover:bg-hover hover:text-primary"
-              :title="t('taskDetail.review.attachHint')"
+              class="vxs-btn vxs-btn--text vxs-compact text-small"
+              :data-vxs-tooltip="t('taskDetail.review.attachHint')"
               :disabled="teams.busy"
               @click="filePicker?.click()"
             >
@@ -1368,8 +1421,8 @@ async function complete() {
             <span
               v-for="entry in attachments"
               :key="entry.name"
-              class="inline-flex max-w-64 items-center gap-1 rounded-pill border border-line bg-surface px-2 py-0.5 text-small"
-              :title="`${entry.name} · ${formatBytes(entry.size)}`"
+              class="inline-flex max-w-[min(100%,16rem)] items-center gap-1 rounded-pill border border-line bg-surface px-2 py-0.5 text-small"
+              :data-vxs-tooltip="`${entry.name} · ${formatBytes(entry.size)}`"
             >
               <img
                 v-if="entry.image"
@@ -1380,8 +1433,9 @@ async function complete() {
               <FileText v-else class="size-3.5 shrink-0 text-faint" />
               <span class="truncate">{{ entry.name }}</span>
               <button
-                class="grid size-4 shrink-0 place-items-center rounded-sm text-faint hover:bg-hover hover:text-primary"
-                :title="t('taskDetail.review.remove', { name: entry.name })"
+                class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
+                :data-vxs-tooltip="t('taskDetail.review.remove', { name: entry.name })"
+                :aria-label="t('taskDetail.review.remove', { name: entry.name })"
                 :disabled="teams.busy"
                 @click="removeAttachment(entry)"
               >
@@ -1404,9 +1458,9 @@ async function complete() {
         <div class="flex flex-wrap gap-2">
           <button
             v-if="canClaim"
-            class="flex flex-1 items-center justify-center gap-1.5 vxs-btn-primary px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+            class="vxs-btn vxs-btn--filled flex-1"
             :disabled="teams.busy || blockedBy.length > 0"
-            :title="
+            :data-vxs-tooltip="
               blockedBy.length
                 ? t('taskDetail.actions.waitingFor', {
                     tasks: blockedBy.map((entry) => entry.title).join(', '),
@@ -1419,9 +1473,9 @@ async function complete() {
           </button>
           <button
             v-if="canComplete"
-            class="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-success px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+            class="vxs-btn vxs-btn--filled flex-1"
             :disabled="teams.busy"
-            :title="
+            :data-vxs-tooltip="
               manager
                 ? t('taskDetail.actions.submitHint', { name: manager.name })
                 : t('taskDetail.actions.markDoneHint')
@@ -1434,7 +1488,7 @@ async function complete() {
 
           <button
             v-if="canReview"
-            class="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-success px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+            class="vxs-btn vxs-btn--filled flex-1"
             :disabled="teams.busy"
             @click="review('approve')"
           >
@@ -1442,7 +1496,7 @@ async function complete() {
           </button>
           <button
             v-if="canReview"
-            class="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+            class="vxs-btn vxs-btn--outlined flex-1"
             :disabled="teams.busy || !comment.trim()"
             @click="review('request-changes')"
           >
@@ -1451,9 +1505,9 @@ async function complete() {
 
           <button
             v-if="canRelease"
-            class="flex flex-1 items-center justify-center gap-1.5 vxs-btn-primary px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+            class="vxs-btn vxs-btn--filled flex-1"
             :disabled="teams.busy"
-            :title="releaseHint"
+            :data-vxs-tooltip="releaseHint"
             @click="setStatus('pending')"
           >
             <ArrowRight class="size-3.5" /> {{ releaseLabel }}
@@ -1461,9 +1515,9 @@ async function complete() {
 
           <button
             v-if="canStart"
-            class="flex flex-1 items-center justify-center gap-1.5 vxs-btn-primary px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+            class="vxs-btn vxs-btn--filled flex-1"
             :disabled="teams.busy || blockedBy.length > 0"
-            :title="startHint"
+            :data-vxs-tooltip="startHint"
             @click="teams.act('start', task.id)"
           >
             <Play class="size-3.5" />
@@ -1476,7 +1530,7 @@ async function complete() {
 
           <button
             v-if="task.is_running && !isCompressing"
-            class="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-danger hover:bg-danger-soft"
+            class="vxs-btn vxs-btn--danger flex-1"
             :disabled="teams.busy"
             @click="teams.act('cancel', task.id)"
           >
@@ -1485,9 +1539,9 @@ async function complete() {
 
           <button
             v-if="isCompressing"
-            class="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-danger hover:bg-danger-soft disabled:opacity-50"
+            class="vxs-btn vxs-btn--danger flex-1"
             :disabled="!task.is_compacting || teams.cancellingCompressionTaskId === task.id"
-            :title="t('taskDetail.compression.cancelHint')"
+            :data-vxs-tooltip="t('taskDetail.compression.cancelHint')"
             @click="teams.cancelCompression(task.id)"
           >
             <Ban class="size-3.5" /> {{ t('taskDetail.compression.cancel') }}
@@ -1495,10 +1549,10 @@ async function complete() {
 
           <button
             v-if="!isHuman"
-            class="flex items-center justify-center gap-1.5 rounded-md border border-line px-3 py-1.5 hover:bg-hover disabled:opacity-50"
+            class="vxs-btn vxs-btn--outlined"
             :disabled="teams.busy || task.is_running || isCompressing || !hasCompressibleDialogue"
             :aria-busy="isCompressing"
-            :title="compressionHint"
+            :data-vxs-tooltip="compressionHint"
             @click="teams.act('compress', task.id)"
           >
             <LoaderCircle v-if="isCompressing" class="size-3.5 animate-spin" aria-hidden="true" />
@@ -1510,90 +1564,140 @@ async function complete() {
                one step apart in how much: Reset keeps the card, Delete does not. -->
           <button
             v-if="!confirmingReset && !confirmingRemoval"
-            class="grid shrink-0 place-items-center rounded-md border border-line px-2 py-1.5 text-faint hover:bg-hover hover:text-primary disabled:opacity-50"
+            class="vxs-icon-btn vxs-icon-btn--compact shrink-0"
             :disabled="task.is_running"
-            :title="
+            :data-vxs-tooltip="
               isCompressing
                 ? t('taskDetail.compression.inProgress')
                 : task.is_running
                 ? t('taskDetail.actions.cancelRunFirst')
                 : t('taskDetail.actions.resetHint')
             "
+            :aria-label="t('common.reset')"
             @click="ask('reset')"
           >
             <ListRestart class="size-3.5" />
           </button>
           <button
             v-if="!confirmingReset && !confirmingRemoval"
-            class="grid shrink-0 place-items-center rounded-md border border-line px-2 py-1.5 text-danger hover:bg-danger-soft disabled:opacity-50"
+            class="vxs-btn vxs-btn--danger vxs-compact shrink-0"
             :disabled="task.is_running"
-            :title="
+            :data-vxs-tooltip="
               isCompressing
                 ? t('taskDetail.compression.inProgress')
                 : task.is_running
                 ? t('taskDetail.actions.cancelRunFirst')
                 : t('taskDetail.actions.deleteHint')
             "
+            :aria-label="t('common.delete')"
             @click="ask('removal')"
           >
             <Trash2 class="size-3.5" />
           </button>
         </div>
 
-        <div v-if="confirmingReset" class="flex items-center gap-2">
-          <p class="flex-1 text-small text-faint">
+        <div v-if="confirmingReset" class="flex flex-wrap items-center gap-2">
+          <p class="flex-[1_1_16rem] text-small text-faint">
             {{ t('taskDetail.actions.resetConfirm') }}
           </p>
           <button
-            class="rounded-md bg-danger px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+            class="vxs-btn vxs-btn--danger"
             :disabled="teams.busy"
             @click="reset"
           >
             {{ t('common.reset') }}
           </button>
           <button
-            class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+            class="vxs-btn vxs-btn--outlined"
             @click="confirmingReset = false"
           >
             {{ t('taskDetail.actions.keep') }}
           </button>
         </div>
 
-        <div v-if="confirmingRemoval" class="flex items-center gap-2">
-          <p class="flex-1 text-small text-faint">
+        <div v-if="confirmingRemoval" class="flex flex-wrap items-center gap-2">
+          <p class="flex-[1_1_16rem] text-small text-faint">
             {{ t('taskDetail.actions.deleteConfirm') }}
           </p>
           <button
-            class="rounded-md bg-danger px-3 py-1.5 font-medium text-on-accent disabled:opacity-50"
+            class="vxs-btn vxs-btn--danger"
             :disabled="teams.busy"
             @click="remove"
           >
             {{ t('common.delete') }}
           </button>
           <button
-            class="rounded-md border border-line px-3 py-1.5 hover:bg-hover"
+            class="vxs-btn vxs-btn--outlined"
             @click="confirmingRemoval = false"
           >
             {{ t('taskDetail.actions.keep') }}
           </button>
         </div>
       </footer>
+      </div>
     </div>
 
     <!-- Full height beside the whole dialog, not inside the transcript: the session's
          status — its sub-agents, skills, MCP servers, the files it declared and the files it
          touched — is a property
          of the task rather than of the conversation, and a reviewer reads the two together. -->
-    <aside v-if="!embedded" class="w-[298px] shrink-0 border-l border-line">
+    <aside v-if="!embedded" :id="statusId" class="task-detail-status w-[298px] shrink-0 border-l border-line"
+      :aria-label="t('taskDetail.status.title')">
       <SessionStatus :messages="task.messages" :subagents="delegated" :write-paths="task.write_paths ?? []">
         <TaskChanges
           :team-id="task.team_id"
           :task-id="task.id"
           :revision="changesRevision"
           :selected="selectedFile"
-          @select="selectedFile = $event"
+          @select="selectFile"
         />
       </SessionStatus>
     </aside>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.task-detail { container: task-detail / inline-size; }
+.task-detail-status-toggle { display: none; }
+.task-detail-usage { max-inline-size: 100%; flex-wrap: wrap; }
+
+@container task-detail (width < 46rem) {
+  .task-detail-layout--dialog {
+    flex-direction: column;
+    overflow: auto;
+  }
+  .task-detail-layout--dialog .task-detail-main { display: contents; }
+  .task-detail-status-toggle { display: inline-flex; }
+  .task-detail-status { display: none; }
+  .task-detail-layout--status .task-detail-content { display: none; }
+  .task-detail-layout--status .task-detail-status {
+    display: block;
+    flex: 1 0 12rem;
+    inline-size: 100%;
+    min-block-size: 0;
+    border-inline-start: 0;
+  }
+
+  /* Large or edited headers and multi-line review actions must not reduce the
+     transcript to zero height; its own scroll/follow controls still work. */
+  .task-detail-layout--dialog .task-detail-content { flex: 1 0 auto; }
+  .task-detail-layout--dialog .task-detail-conversation { flex: 1 0 auto; }
+  .task-detail-layout--dialog :deep([data-conversation-transcript]),
+  .task-detail-diff { block-size: clamp(10rem, 38vh, 22rem); flex-basis: auto; }
+  .task-detail-conversation :deep(label:has(> select)) { flex-wrap: wrap; min-inline-size: 0; }
+  .task-detail-conversation :deep(label > select) { min-inline-size: 0; max-inline-size: 100%; }
+  .task-detail-result { max-inline-size: 100%; flex-wrap: wrap; }
+  .task-detail-result :deep(button) { white-space: normal; }
+}
+
+@media (height < 620px) {
+  @container task-detail (width >= 46rem) {
+    .task-detail-layout--dialog .task-detail-main { overflow: auto; }
+    .task-detail-layout--dialog .task-detail-content { flex: 1 0 auto; }
+    .task-detail-layout--dialog .task-detail-conversation { flex: 1 0 auto; }
+    .task-detail-layout--dialog :deep([data-conversation-transcript]),
+    .task-detail-diff { block-size: clamp(10rem, 38vh, 22rem); flex-basis: auto; }
+  }
+}
+</style>

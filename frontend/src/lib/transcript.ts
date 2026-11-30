@@ -584,7 +584,11 @@ export function tailLine(message: TranscriptMessage): string {
  * Tokens are counted at every level and over every message, since nothing about a level
  * changes what a run has cost.
  */
-export function liveLine(messages: TranscriptMessage[], verbosity: Verbosity): LiveLine {
+export function liveLine(
+  messages: TranscriptMessage[],
+  verbosity: Verbosity,
+  preview: (message: TranscriptMessage) => string = tailLine,
+): LiveLine {
   const line: LiveLine = { activity: '', seq: 0, tokens: 0 }
   let thinking = 0
   let segmentOutput = 0
@@ -619,7 +623,7 @@ export function liveLine(messages: TranscriptMessage[], verbosity: Verbosity): L
   for (const message of messages) {
     if (message.kind === 'system' && message.text === 'thinking_tokens') continue
     if (verbosity === 'verbose') continue
-    const text = tailLine(message)
+    const text = preview(message)
     if (!text) continue
     line.activity = text
     line.seq += 1
